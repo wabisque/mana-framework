@@ -1,0 +1,38 @@
+{
+  "name": "@ighx/mana",
+  "version": "0.0.0",
+  "description": "A framework for creating web client applications",
+  "type": "module",
+  "main": "build/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "engines": {
+    "node": ">=25.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innova-ghx/mana-framework.git"
+  },
+  "keywords": [
+    "mana",
+    "framework",
+    "web",
+    "browser",
+    "client",
+    "application",
+    "app",
+    "frontend"
+  ],
+  "author": "Innova GHX",
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/innova-ghx/mana-framework/issues"
+  },
+  "homepage": "https://github.com/innova-ghx/mana-framework#readme",
+  "devDependencies": {
+    "@types/node": "^25.7.0",
+    "typescript": "^6.0.3"
+  }
+}

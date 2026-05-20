@@ -9,4 +9,3 @@ export type SignalSubscriber = () => void;
 
 export * from '#compiler';
 export * from '#reactivity';
-export * from '#util';

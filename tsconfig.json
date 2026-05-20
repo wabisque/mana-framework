@@ -7,17 +7,14 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "outDir": "./build",
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "resolvePackageJsonImports": true,
     "rewriteRelativeImportExtensions": true,
     "rootDir": "./src",
     "skipLibCheck": true,
     "strict": true,
-    "target": "esnext",
-    "types": [
-      "node"
-    ]
+    "target": "esnext"
   },
   "include": [
     "./src/**/*"

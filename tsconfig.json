@@ -6,6 +6,10 @@
     "declarationMap": true,
     "esModuleInterop": true,
     "isolatedModules": true,
+    "lib": [
+      "ES2025",
+      "DOM"
+    ],
     "outDir": "./build",
     "module": "esnext",
     "moduleResolution": "bundler",

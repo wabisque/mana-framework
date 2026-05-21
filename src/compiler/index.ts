@@ -1,1 +1,1 @@
-export { default as Parser } from './Parser.ts';
+export { default as TemplateParser } from './TemplateParser.ts';

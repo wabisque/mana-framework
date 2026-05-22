@@ -2,7 +2,7 @@ import { SignalSubscriber } from '#!';
 import Signal from './Signal.ts';
 
 export default class Effect {
-  private subscriber: SignalSubscriber;
+  private readonly subscriber: SignalSubscriber;
 
   constructor(subscriber: SignalSubscriber) {
     this.subscriber = subscriber;

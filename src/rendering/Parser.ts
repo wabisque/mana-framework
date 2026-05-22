@@ -1,7 +1,7 @@
 import { FiniteAutomaton, type FiniteAutomatonTransition } from '@ighx/util';
-import type { TemplateContext, TemplateElementToken, TemplateTokenAttribute, TemplateExpressionToken, TemplateToken } from '#!';
+import type { ParseContext, ParseElementToken, ParseAttribute, ParseToken } from '#!';
 
-export default class TemplateParser {
+export default class Parser {
   private static readonly BRACE_ENDS = {
     ')': '(',
     ']': '[',
@@ -28,7 +28,7 @@ export default class TemplateParser {
       }
 
       context.body += char;
-    }) as FiniteAutomatonTransition<TemplateContext, string>,
+    }) as FiniteAutomatonTransition<ParseContext, string>,
     EXPRESSION_START: ((context, char = '') => {
       if (!char) {
         context.mode = 'TEXT';
@@ -46,7 +46,7 @@ export default class TemplateParser {
       context.mode = 'TEXT';
 
       return 'TEXT';
-    }) as FiniteAutomatonTransition<TemplateContext, string>,
+    }) as FiniteAutomatonTransition<ParseContext, string>,
     EXPRESSION: ((context, char = '') => {
       if (!char) {
         context.mode = 'TEXT';
@@ -90,7 +90,7 @@ export default class TemplateParser {
         default:
           return;
       }
-    }) as FiniteAutomatonTransition<TemplateContext, string>,
+    }) as FiniteAutomatonTransition<ParseContext, string>,
     EXPRESSION_ESCAPE: ((context, char = '') => {
       if (!char) {
         context.mode = 'TEXT';
@@ -103,7 +103,7 @@ export default class TemplateParser {
       context.body += char;
 
       return 'EXPRESSION';
-    }) as FiniteAutomatonTransition<TemplateContext, string>,
+    }) as FiniteAutomatonTransition<ParseContext, string>,
     EXPRESSION_INTERPOLATION: ((context, char = '') => {
       if (!char) {
         context.mode = 'TEXT';
@@ -117,7 +117,7 @@ export default class TemplateParser {
       context.braces += char == '{' ? char : '';
 
       return char == '\\' ? 'EXPRESSION_ESCAPE' : 'EXPRESSION';
-    }) as FiniteAutomatonTransition<TemplateContext, string>,
+    }) as FiniteAutomatonTransition<ParseContext, string>,
     EXPRESSION_CAP: ((context, char = '') => {
       if (!char) {
         context.mode = 'TEXT';
@@ -135,10 +135,10 @@ export default class TemplateParser {
       context.mode = 'TEXT';
 
       return 'TEXT';
-    }) as FiniteAutomatonTransition<TemplateContext, string>,
+    }) as FiniteAutomatonTransition<ParseContext, string>,
   } as const;
 
-  private static converge(context: TemplateContext): void {
+  private static converge(context: ParseContext): void {
     const content = context.body.trim();
 
     if (content) {
@@ -155,14 +155,14 @@ export default class TemplateParser {
         if (context.mode == 'EXPRESSION')
           token.source = content;
 
-        context.tokens.push(token as TemplateToken);
+        context.tokens.push(token as ParseToken);
       }
 
       context.body = '';
     }
   }
 
-  private static createContext(): TemplateContext {
+  private static createContext(): ParseContext {
     return {
       mode: 'TEXT',
       body: '',
@@ -171,14 +171,14 @@ export default class TemplateParser {
     };
   }
 
-  private source: string;
-  private tokens?: TemplateToken[];
+  private readonly source: string;
+  private tokens?: ParseToken[];
 
   constructor(source: string) {
     this.source = source;
   }
 
-  parse(): TemplateToken[] {
+  parse(): ParseToken[] {
     if (!this.tokens) {
       this.tokens = [];
 
@@ -192,7 +192,7 @@ export default class TemplateParser {
     return this.tokens;
   }
 
-  private attribute(name: string, value: string | null): TemplateTokenAttribute {
+  private attribute(name: string, value: string | null): ParseAttribute {
     if (/^(m-bind(:|$)|:)/.test(name)) {
       return {
         type: 'BINDING',
@@ -210,7 +210,7 @@ export default class TemplateParser {
     };
   }
 
-  private extract(node: Node, target: TemplateToken[] = this.tokens!): void {
+  private extract(node: Node, target: ParseToken[] = this.tokens!): void {
     switch (node.nodeType) {
       case Node.TEXT_NODE:
         this.extractTextNode(node as Text, target);
@@ -221,8 +221,8 @@ export default class TemplateParser {
     }
   }
 
-  private extractElementNode(element: HTMLElement, target: TemplateToken[]): void {
-    const token: TemplateElementToken = {
+  private extractElementNode(element: HTMLElement, target: ParseToken[]): void {
+    const token: ParseElementToken = {
       type: 'ELEMENT',
       tag: element.localName,
       attributes: element.getAttributeNames().map(name => this.attribute(name, element.getAttribute(name))),
@@ -235,11 +235,11 @@ export default class TemplateParser {
     target.push(token);
   }
 
-  private extractTextNode(text: Text, target: TemplateToken[]): void {
+  private extractTextNode(text: Text, target: ParseToken[]): void {
     const content = text.textContent;
 
     if (content) {
-      const ctor = this.constructor as typeof TemplateParser;
+      const ctor = this.constructor as typeof Parser;
       const automaton = new FiniteAutomaton(
         ctor.createContext(),
         ctor.TRANSITIONS,

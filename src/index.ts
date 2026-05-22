@@ -1,39 +1,33 @@
-export type SignalGetter<TValue> = () => TValue;
-
-export type SignalSetter<TValue> = (value: TValue) => void;
-
-export type SignalSubscriber = () => void;
-
-export interface TemplateContext {
+export interface ParseContext {
   mode: 'TEXT' | 'EXPRESSION';
   body: string;
   braces: string;
-  tokens: TemplateToken[];
+  tokens: ParseToken[];
 }
 
-export interface TemplateElementToken {
+export interface ParseElementToken {
   type: 'ELEMENT';
   tag: string;
-  attributes: TemplateTokenAttribute[];
-  children: TemplateToken[];
+  attributes: ParseAttribute[];
+  children: ParseToken[];
 }
 
-export interface TemplateExpressionToken {
+export interface ParseExpressionToken {
   type: 'EXPRESSION';
   value: string;
 }
 
-export interface TemplateTextToken {
+export interface ParseTextToken {
   type: 'TEXT';
   source: string;
   value: string;
 }
 
-export type TemplateToken = TemplateElementToken | TemplateExpressionToken | TemplateTextToken;
+export type ParseToken = ParseElementToken | ParseExpressionToken | ParseTextToken;
 
-export type TemplateTokenAttribute = TemplateTokenBindingAttribute | TemplateTokenStaticAttribute;
+export type ParseAttribute = ParseBindingAttribute | ParseStaticAttribute;
 
-export interface TemplateTokenBindingAttribute {
+export interface ParseBindingAttribute {
   type: 'BINDING';
   source: string;
   name: string | null;
@@ -41,11 +35,17 @@ export interface TemplateTokenBindingAttribute {
   general: boolean;
 }
 
-export interface TemplateTokenStaticAttribute {
+export interface ParseStaticAttribute {
   type: 'STATIC';
   name: string;
   value: string | null;
 }
 
-export * from '#compiler';
+export type SignalGetter<TValue> = () => TValue;
+
+export type SignalSetter<TValue> = (value: TValue) => void;
+
+export type SignalSubscriber = () => void;
+
 export * from '#reactivity';
+export * from '#rendering';

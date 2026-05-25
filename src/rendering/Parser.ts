@@ -1,5 +1,5 @@
-import { FiniteAutomaton, type FiniteAutomatonTransition } from '@ighx/util';
-import type { ParseContext, ParseElementToken, ParseAttribute, ParseToken } from '#!';
+import { ParseAttribute, ParseContext, ParseElementToken, ParseToken } from "#!";
+import { FiniteAutomaton, FiniteAutomatonTransition } from "@ighx/util";
 
 export default class Parser {
   private static readonly BRACE_ENDS = {
@@ -139,23 +139,18 @@ export default class Parser {
   } as const;
 
   private static converge(context: ParseContext): void {
-    const content = context.body.trim();
-
-    if (content) {
+    if (context.body) {
       const last = context.tokens.at(-1);
 
       if (context.mode == 'TEXT' && last?.type == 'TEXT')
-        last!.value += content;
-      else {
-        const token: Record<string, any> = {
+        last!.value += context.body;
+      else if (context.mode == 'TEXT' || context.body.trim()) {
+        context.tokens.push({
           type: context.mode,
-          value: context.mode == 'EXPRESSION' ? content.slice(2, -2).trim() : content,
-        };
-
-        if (context.mode == 'EXPRESSION')
-          token.source = content;
-
-        context.tokens.push(token as ParseToken);
+          value: context.mode == 'EXPRESSION'
+            ? context.body.trim().slice(2, -2).trim()
+            : context.body,
+        } as ParseToken);
       }
 
       context.body = '';
@@ -171,10 +166,10 @@ export default class Parser {
     };
   }
 
-  private readonly source: string;
+  private readonly source: Node[];
   private tokens?: ParseToken[];
 
-  constructor(source: string) {
+  constructor(source: Node[]) {
     this.source = source;
   }
 
@@ -182,24 +177,32 @@ export default class Parser {
     if (!this.tokens) {
       this.tokens = [];
 
-      const template = document.createElement('template');
-      template.innerHTML = this.source;
-
-      for (const node of template.content.childNodes)
+      for (const node of this.source)
         this.extract(node);
     }
 
     return this.tokens;
   }
 
-  private attribute(name: string, value: string | null): ParseAttribute {
-    if (/^(m-bind(:|$)|:)/.test(name)) {
+  private attribute(name: string, value: string): ParseAttribute {
+    if (/^(m-bind:.+|:.+)/.test(name)) {
       return {
         type: 'BINDING',
-        source: name,
-        name: name.replace(/^(m-bind(:|$)|:)/g, '') || null,
+        name: name.replace(/^(m-bind:|:)/g, ''),
         value,
-        general: name == 'm-bind',
+      };
+    }
+
+    if (/^(m-on:.+|@.+)/.test(name)) {
+      const [event, ...modifiers] = name
+        .replace(/^(m-on:|@)/g, '')
+        .split('.');
+
+      return {
+        type: 'EVENT',
+        name: event,
+        value,
+        modifiers,
       };
     }
 
@@ -225,7 +228,7 @@ export default class Parser {
     const token: ParseElementToken = {
       type: 'ELEMENT',
       tag: element.localName,
-      attributes: element.getAttributeNames().map(name => this.attribute(name, element.getAttribute(name))),
+      attributes: element.getAttributeNames().map(name => this.attribute(name, element.getAttribute(name) ?? '')),
       children: [],
     };
 

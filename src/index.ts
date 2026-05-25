@@ -1,3 +1,14 @@
+export interface ComponentMountOptions {
+  props?: { readonly [key: string]: any; };
+  registry: Record<string, ComponentOptions>;
+}
+
+export interface ComponentOptions<TContext extends Object = any> {
+  components?: Record<string, ComponentOptions>;
+  setup(props: { readonly [key: string]: any; }): TContext;
+  template?: string;
+}
+
 export interface ParseContext {
   mode: 'TEXT' | 'EXPRESSION';
   body: string;
@@ -25,20 +36,25 @@ export interface ParseTextToken {
 
 export type ParseToken = ParseElementToken | ParseExpressionToken | ParseTextToken;
 
-export type ParseAttribute = ParseBindingAttribute | ParseStaticAttribute;
+export type ParseAttribute = ParseBindingAttribute | ParseEventAttribute | ParseStaticAttribute;
 
 export interface ParseBindingAttribute {
   type: 'BINDING';
-  source: string;
-  name: string | null;
-  value: string | null;
-  general: boolean;
+  name: string;
+  value: string;
+}
+
+export interface ParseEventAttribute {
+  type: 'EVENT';
+  name: string;
+  value: string;
+  modifiers: string[];
 }
 
 export interface ParseStaticAttribute {
   type: 'STATIC';
   name: string;
-  value: string | null;
+  value: string;
 }
 
 export type SignalGetter<TValue> = () => TValue;
@@ -47,5 +63,6 @@ export type SignalSetter<TValue> = (value: TValue) => void;
 
 export type SignalSubscriber = () => void;
 
+export * from '#core';
 export * from '#reactivity';
-export * from '#rendering';
+export * from '#util';

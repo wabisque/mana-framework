@@ -4,7 +4,7 @@ import Signal from './Signal.ts';
 
 export default class Computed<TValue> extends Signal {
   private readonly effect: Effect;
-  private iValue!: TValue;
+  private state!: TValue;
 
   constructor(getter: SignalGetter<TValue>) {
     super();
@@ -12,8 +12,8 @@ export default class Computed<TValue> extends Signal {
     this.effect = new Effect(() => {
       const value = getter();
 
-      if (this.iValue !== value) {
-        this.iValue = value;
+      if (this.state !== value) {
+        this.state = value;
 
         this.trigger();
       }
@@ -23,6 +23,6 @@ export default class Computed<TValue> extends Signal {
   get value(): TValue {
     this.track();
 
-    return this.iValue;
+    return this.state;
   }
 }

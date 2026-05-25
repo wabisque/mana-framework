@@ -1,6 +1,6 @@
 import type { SignalSubscriber } from '#!';
 
-export default class Signal {
+export default abstract class Signal {
   private static activeSubscriber: SignalSubscriber | null;
 
   static {

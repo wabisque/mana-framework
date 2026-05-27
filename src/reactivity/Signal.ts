@@ -1,32 +1,29 @@
-import type { SignalSubscriber } from '#!';
+import type { Subscriber } from '#!';
 
 export default abstract class Signal {
-  private static activeSubscriber: SignalSubscriber | null;
+  private static subscriber: Subscriber | null;
 
   static {
-    this.activeSubscriber = null;
+    this.subscriber = null;
   }
 
-  static subscribe(subscriber: SignalSubscriber): void {
-    this.activeSubscriber = subscriber;
+  static subscribe(subscriber: Subscriber | null): void {
+    this.subscriber = subscriber;
   }
 
-  static unsubscribe(): void {
-    this.activeSubscriber = null;
-  }
-
-  private subscribers: Set<SignalSubscriber>;
+  private readonly callbacks: Set<Subscriber>;
 
   constructor() {
-    this.subscribers = new Set;
+    this.callbacks = new Set;
   }
 
   protected track(): void {
-    if (Signal.activeSubscriber)
-      this.subscribers.add(Signal.activeSubscriber);
+    if (Signal.subscriber)
+      this.callbacks.add(Signal.subscriber);
   }
 
   protected trigger(): void {
-    this.subscribers.forEach(subscriber => subscriber());
+    for (const callback of this.callbacks)
+      callback();
   }
 }

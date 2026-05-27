@@ -1,11 +1,11 @@
-import { SignalSubscriber } from '#!';
+import type { Subscriber } from '#!';
 import Signal from './Signal.ts';
 
 export default class Effect {
-  private readonly subscriber: SignalSubscriber;
+  private readonly subscriber: Subscriber;
 
-  constructor(subscriber: SignalSubscriber) {
-    this.subscriber = subscriber;
+  constructor(callback: Subscriber) {
+    this.subscriber = callback;
 
     this.run();
   }
@@ -18,7 +18,7 @@ export default class Effect {
     } catch (error: any) {
       throw error;
     } finally {
-      Signal.unsubscribe();
+      Signal.subscribe(null);
     }
   }
 }

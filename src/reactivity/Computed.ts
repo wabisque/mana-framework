@@ -1,15 +1,14 @@
-import { SignalGetter } from '#!';
+import type { Getter } from '#!';
 import Effect from './Effect.ts';
 import Signal from './Signal.ts';
 
-export default class Computed<TValue> extends Signal {
-  private readonly effect: Effect;
+export default class Computed<TValue = any> extends Signal {
   private state!: TValue;
 
-  constructor(getter: SignalGetter<TValue>) {
+  constructor(getter: Getter<TValue>) {
     super();
 
-    this.effect = new Effect(() => {
+    new Effect(() => {
       const value = getter();
 
       if (this.state !== value) {

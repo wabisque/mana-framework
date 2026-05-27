@@ -1,23 +1,23 @@
 import Signal from './Signal.ts';
 
-export default class Ref<TValue> extends Signal {
-  private iValue: TValue;
+export default class Ref<TValue = any> extends Signal {
+  private state: TValue;
 
   constructor(value: TValue) {
     super();
 
-    this.iValue = value;
+    this.state = value;
   }
 
   get value(): TValue {
     this.track();
 
-    return this.iValue;
+    return this.state;
   }
 
   set value(value: TValue) {
-    if (this.iValue !== value) {
-      this.iValue = value;
+    if (this.state !== value) {
+      this.state = value;
 
       this.trigger();
     }

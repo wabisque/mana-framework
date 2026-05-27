@@ -1,68 +1,103 @@
-export interface ComponentMountOptions {
-  props?: { readonly [key: string]: any; };
-  registry: Record<string, ComponentOptions>;
-}
-
-export interface ComponentOptions<TContext extends Object = any> {
-  components?: Record<string, ComponentOptions>;
-  setup(props: { readonly [key: string]: any; }): TContext;
-  template?: string;
-}
-
-export interface ParseContext {
-  mode: 'TEXT' | 'EXPRESSION';
-  body: string;
-  braces: string;
-  tokens: ParseToken[];
-}
-
-export interface ParseElementToken {
-  type: 'ELEMENT';
+export interface EntityToken {
+  type: 'ENTITY';
   tag: string;
-  attributes: ParseAttribute[];
-  children: ParseToken[];
+  attributes: TokenAttribute[];
+  directives: TokenDirective[];
+  children: Token[];
 }
 
-export interface ParseExpressionToken {
+export interface ExpressionToken {
   type: 'EXPRESSION';
   value: string;
 }
 
-export interface ParseTextToken {
-  type: 'TEXT';
-  source: string;
+export type Getter<TValue = any> = () => TValue;
+
+export interface PlainToken {
+  type: 'PLAIN';
   value: string;
 }
 
-export type ParseToken = ParseElementToken | ParseExpressionToken | ParseTextToken;
+export type Subscriber = () => void;
 
-export type ParseAttribute = ParseBindingAttribute | ParseEventAttribute | ParseStaticAttribute;
+export type Token = EntityToken | ExpressionToken | PlainToken;
 
-export interface ParseBindingAttribute {
-  type: 'BINDING';
+export interface TokenAttribute {
   name: string;
   value: string;
 }
 
-export interface ParseEventAttribute {
+export interface TokenBindDirective {
+  type: 'BIND';
+  name: string;
+  value: string;
+}
+
+export type TokenDirective = TokenBindDirective | TokenElseDirective | TokenElseIfDirective | TokenEventDirective | TokenIfDirective;
+
+export interface TokenElseIfDirective {
+  type: 'ELSE_IF';
+  value: string;
+}
+
+export interface TokenElseDirective {
+  type: 'ELSE';
+}
+
+export interface TokenEventDirective {
   type: 'EVENT';
   name: string;
-  value: string;
   modifiers: string[];
+  value: string;
 }
 
-export interface ParseStaticAttribute {
-  type: 'STATIC';
+export interface TokenIfDirective {
+  type: 'IF';
+  value: string;
+}
+
+export interface TokenModelDirective {
+  type: 'MODEL';
   name: string;
   value: string;
 }
 
-export type SignalGetter<TValue> = () => TValue;
+export type Tokenizer = (source: string, start: number, peek: TokenizerPeek, bail?: RegExp) => TokenizerResult | null;
 
-export type SignalSetter<TValue> = (value: TValue) => void;
+export interface TokenizerEntityContext {
+  source: string;
+  attributeName: string;
+  attributeValue: string;
+  tab: string;
+  tag: string;
+  cap: string;
+  braces: string;
+  index: number;
+  children: Token[];
+  attributes: Record<string, string>;
+  cancelled: boolean;
+  peek: TokenizerPeek;
+}
 
-export type SignalSubscriber = () => void;
+export interface TokenizerExpressionContext {
+  buffer: string;
+  tab: string;
+  cap: string;
+  braces: string;
+  index: number;
+  cancelled: boolean;
+}
+
+export type TokenizerPeek = (source: string, start: number, options?: TokenizerPeekOptions) => TokenizerResult | null;
+
+export interface TokenizerPeekOptions {
+  pure?: boolean;
+  bail?: RegExp;
+}
+
+export type TokenizerResult = [tokens: Token[], offset: number];
 
 export * from '#core';
 export * from '#reactivity';
+export * from '#rendering';
 export * from '#util';

@@ -1,21 +1,15 @@
-import { ComponentOptions, SignalGetter, SignalSubscriber } from '#!';
-import { Application } from '#core';
+import type { Subscriber, Getter } from '#!';
 import { Computed, Effect, Ref } from '#reactivity';
 
-export function computed<TValue>(getter: SignalGetter<TValue>): Computed<TValue> {
+export function computed<TValue = any>(getter: Getter<TValue>): Computed<TValue> {
   return new Computed(getter);
 }
 
-export function createApp<TContext extends Object = any>(options: ComponentOptions<TContext>): Application<TContext> {
-  return new Application<TContext>(options);
-
+export function effect(callback: Subscriber): Effect {
+  return new Effect(callback);
 }
 
-export function effect(subscriber: SignalSubscriber): Effect {
-  return new Effect(subscriber);
-}
-
-export function ref<TValue>(value: TValue): Ref<TValue> {
+export function ref<TValue = any>(value: TValue): Ref<TValue> {
   return new Ref(value);
 }
 

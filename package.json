@@ -5,12 +5,62 @@
   "type": "module",
   "main": "build/index.js",
   "imports": {
-    "#!": "./build/index.js"
+    "#!": "./build/index.js",
+    "#compilation": "./build/compilation/index.js",
+    "#core": "./build/core/index.js",
+    "#reactivity": "./build/reactivity/index.js",
+    "#rendering": "./build/rendering/index.js",
+    "#util": "./build/util/index.js"
   },
   "exports": {
     ".": {
       "types": "./build/index.d.ts",
       "default": "./build/index.js"
+    },
+    "./compilation": {
+      "types": "./build/compilation/index.d.ts",
+      "default": "./build/compilation/index.js"
+    },
+    "./compilation/index.js": null,
+    "./compilation/*": {
+      "types": "./build/compilation/*.d.ts",
+      "default": "./build/compilation/*.js"
+    },
+    "./core": {
+      "types": "./build/core/index.d.ts",
+      "default": "./build/core/index.js"
+    },
+    "./core/index.js": null,
+    "./core/*": {
+      "types": "./build/core/*.d.ts",
+      "default": "./build/core/*.js"
+    },
+    "./reactivity": {
+      "types": "./build/reactivity/index.d.ts",
+      "default": "./build/reactivity/index.js"
+    },
+    "./reactivity/index.js": null,
+    "./reactivity/*": {
+      "types": "./build/rendering/*.d.ts",
+      "default": "./build/rendering/*.js"
+    },
+    "./rendering": {
+      "types": "./build/rendering/index.d.ts",
+      "default": "./build/rendering/index.js"
+    },
+    "./rendering/index.js": null,
+    "./rendering/*": {
+      "types": "./build/rendering/*.d.ts",
+      "default": "./build/rendering/*.js"
+    },
+    "./util": {
+      "types": "./build/util/index.d.ts",
+      "default": "./build/util/index.js"
+    },
+    "./util/index.js": null,
+    "./util/*": {
+      "types": "./build/util/*.d.ts",
+      "default": "./build/util/*.js"
     }
   },
   "scripts": {

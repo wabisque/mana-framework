@@ -1,0 +1,28 @@
+import { ParseNode } from '#compilation';
+import Resolver from './Resolver.ts';
+import type { Entity } from './types.ts';
+
+export default class Renderer {
+  private readonly context: Record<string, unknown>;
+  private entities?: Entity[];
+  private readonly nodes: ParseNode[];
+  private readonly resolver: Resolver;
+
+  constructor(nodes: ParseNode[], context: Record<string, unknown>) {
+    this.nodes = nodes;
+    this.context = context;
+
+    this.resolver = new Resolver(this.context);
+  }
+
+  render(): Entity[] {
+    if (!this.entities) {
+      this.entities = [];
+
+      for (const node of this.nodes)
+        this.entities.push(this.resolver.resolve(node));
+    }
+
+    return this.entities;
+  }
+}

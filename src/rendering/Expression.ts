@@ -8,7 +8,7 @@ export default class Expression implements Entity {
   constructor(value: string, context: Record<string, unknown>) {
     this.root = document.createTextNode(value);
 
-    const evaluate = new Function(`return () => { with(this) return String(${value}); };`).apply(context);
+    const evaluate = new Function(`with (this) return () => (${value});`).apply(context);
 
     this.effect = new Effect(() => void (this.root.textContent = evaluate()));
   }

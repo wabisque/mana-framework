@@ -13,12 +13,12 @@ import type { LexMode, LexExecutionOptions, LexStrategy, LexToken } from './type
 
 export default class Lexer {
   private static readonly strategies: readonly LexStrategy[] = [
-    new LexTagAssignStrategy,
-    new LexTagValueStrategy,
-    new LexTagAttributeStrategy,
     new LexTagTabStrategy,
     new LexTagCapStrategy,
     new LexTagSpaceStrategy,
+    new LexTagAssignStrategy,
+    new LexTagValueStrategy,
+    new LexTagAttributeStrategy,
     new LexTagStrategy,
     new LexExpressionTabStrategy,
     new LexExpressionCapStrategy,

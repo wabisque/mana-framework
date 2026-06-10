@@ -10,7 +10,7 @@ export default class ParseExpressionStrategy implements ParseStrategy {
   readonly priority: number;
 
   constructor() {
-    this.priority = 0;
+    this.priority = 1;
   }
 
   execute(tokens: LexToken[], index: number): ParseExecutionResult {
@@ -18,7 +18,7 @@ export default class ParseExpressionStrategy implements ParseStrategy {
       throw new Error('Invalid expression');
 
     return {
-      next: index + 1,
+      next: index + ParseExpressionStrategy.MATCH_ARRAY.length,
       node: {
         type: 'EXPRESSION',
         value: tokens[index + 1]!.value,

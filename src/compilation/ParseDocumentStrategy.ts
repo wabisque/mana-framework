@@ -1,0 +1,143 @@
+import type { LexToken, ParseExecutionOptions, ParseExecutionResult, ParseNode, ParseStrategy } from './types.ts';
+
+type ExecutionMode = 'CONTENT' | 'END' | 'END_TAG' | 'PROP' | 'PROP_ASSIGNED' | 'PROP_WAITING';
+
+export default class ParseDocumentStrategy implements ParseStrategy {
+  readonly priority: number;
+
+  constructor() {
+    this.priority = 1;
+  }
+
+  execute(tokens: LexToken[], index: number, options: ParseExecutionOptions): ParseExecutionResult {
+    const tag = tokens[++index];
+
+    if (tag.type == 'VOID_TAG')
+      throw new Error('Invalid tag name');
+
+    const attributes: Record<string, string> = Object.create(null);
+    const children: ParseNode[] = [];
+    let mode: ExecutionMode = 'PROP';
+    let prop: LexToken | null = null;
+
+    index++;
+
+    loop: do {
+      const token = tokens[index];
+
+      switch (mode) {
+        case 'CONTENT': {
+          const result = options.peek(index);
+
+          if (result) {
+            children.push(result.node);
+            index = result.next;
+
+            continue loop;
+          }
+
+          if (token.type == 'TAG_SLASHED_TAB') {
+            mode = 'END';
+            index++;
+
+            continue loop;
+          }
+
+          throw new Error(`Unexpected token ${token.type}`);
+        }
+        case 'END':
+          if (token.type == 'TAG' && token.value == tag.value) {
+            mode = 'END_TAG';
+            index++;
+
+            continue loop;
+          }
+
+          throw new Error(`Unexpected token ${token.type}`);
+        case 'END_TAG':
+          switch (token.type) {
+            case 'TAG_CAP':
+            case 'TAG_SPACE':
+              index++;
+
+              if (token.type == 'TAG_CAP')
+                break loop;
+
+              break;
+            default:
+              throw new Error(`Unexpected token ${token.type}`);
+          }
+        case 'PROP':
+        case 'PROP_WAITING':
+          switch (token.type) {
+            case 'TAG_SPACE':
+              break;
+            case 'TAG_ATTRIBUTE':
+            case 'TAG_CAP':
+            case 'TAG_SLASHED_CAP':
+            case 'TAG_VALUE':
+              if (mode == 'PROP' && token.type == 'TAG_VALUE')
+                throw new Error(`Unexpected token ${token.type}`);
+
+              if (prop && !(prop.value in attributes))
+                attributes[prop.value] = token.type == 'TAG_VALUE' ? token.value : '';
+
+              mode = token.type == 'TAG_CAP' ? 'CONTENT' : mode;
+              prop = token.type == 'TAG_ATTRIBUTE' ? token : null;
+
+              if (token.type == 'TAG_SLASHED_CAP')
+                break loop;
+
+              break;
+            case 'TAG_ASSIGN':
+            default:
+              if (!prop)
+                throw new Error(`Unexpected token ${token.type}`);
+
+              mode = token.type == 'TAG_ASSIGN' ? 'PROP_ASSIGNED' : mode;
+          }
+
+          index++;
+          break;
+        case 'PROP_ASSIGNED':
+          switch (token.type) {
+            case 'TAG_CAP':
+            case 'TAG_SLASHED_CAP':
+            case 'TAG_VALUE':
+              if (!(prop!.value in attributes))
+                attributes[prop!.value] = token.type == 'TAG_VALUE' ? token.value : '';
+
+              mode = token.type == 'TAG_CAP' ? 'CONTENT' : 'PROP';
+              prop = null;
+
+              if (token.type == 'TAG_SLASHED_CAP')
+                break loop;
+
+              break;
+            case 'TAG_SPACE':
+              mode = 'PROP_WAITING';
+              break;
+            default:
+              throw new Error(`Unexpected token ${token.type}`);
+          }
+
+          index++;
+          break;
+      }
+    } while (index < tokens.length);
+
+    return {
+      next: index,
+      node: {
+        type: 'ELEMENT',
+        tag: tag.value,
+        attributes,
+        children,
+      },
+    };
+  }
+
+  matches(tokens: LexToken[], index: number): boolean {
+    return tokens[index]?.type == 'TAG_TAB' && (tokens[index + 1]?.type == 'TAG' || tokens[index + 1]?.type == 'VOID_TAG');
+  }
+}

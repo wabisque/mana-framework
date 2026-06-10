@@ -46,10 +46,9 @@ export default class Component implements Entity {
     if (!this.root) {
       const context = new Proxy(this.definition.setup(), Component.CONTEXT_PROXY_HANDLER);
       const tokens = new Lexer(this.definition.template ?? '').tokenize();
-      const nodes = new Parser(tokens).parse();
-      const children = new Renderer(nodes, context).render();
+      const children = new Parser(tokens).parse();
 
-      this.root = new Fragment(children);
+      this.root = new Fragment({ children, context });
     }
   }
 }

@@ -1,13 +1,15 @@
-import type { Entity } from './types.ts';
+import Renderer from './Renderer.ts';
+import type { Entity, EntityOptions } from './types.ts';
 
 export default class Fragment implements Entity {
   private readonly children: readonly Entity[];
   private readonly root: DocumentFragment;
 
-  constructor(children: Entity[]) {
-    this.children = children;
-
+  constructor(options: EntityOptions) {
     this.root = document.createDocumentFragment();
+    this.children = options.children
+      ? new Renderer(options.children, options.context).render()
+      : [];
   }
 
   mount(parent: ParentNode): void {

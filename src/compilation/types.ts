@@ -32,6 +32,18 @@ export interface ParseComponentNode {
   definition: ComponentDefinition;
 }
 
+export interface ParseElementNode {
+  type: 'ELEMENT';
+  tag: string;
+  attributes: Record<string, string>;
+  children: ParseNode[];
+}
+
+export interface ParseExecutionOptions {
+  fetch(index: number): ParseStrategy | null;
+  peek(index: number): ParseExecutionResult | null;
+}
+
 export interface ParseExecutionResult {
   next: number;
   node: ParseNode;
@@ -42,12 +54,12 @@ export interface ParseExpressionNode {
   value: string;
 }
 
-export type ParseNode = ParseComponentNode | ParseExpressionNode | ParseTextNode;
+export type ParseNode = ParseComponentNode | ParseElementNode | ParseExpressionNode | ParseTextNode;
 
 export interface ParseStrategy {
   readonly priority: number;
-  execute(tokens: LexToken[], index: number): ParseExecutionResult | null;
-  matches(tokens: LexToken[], index: number): boolean;
+  execute(tokens: LexToken[], index: number, options: ParseExecutionOptions): ParseExecutionResult | null;
+  matches(tokens: LexToken[], index: number, options: ParseExecutionOptions): boolean;
 }
 
 export interface ParseTextNode {

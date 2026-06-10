@@ -1,5 +1,6 @@
 import { ParseNode } from '#compilation';
 import Component from './Component';
+import Element from './Element.ts';
 import Expression from './Expression.ts';
 import Text from './Text.ts';
 import { Entity } from './types.ts';
@@ -15,6 +16,12 @@ export default class Resolver {
     switch (node.type) {
       case 'COMPONENT':
         return new Component(node.definition);
+      case 'ELEMENT':
+        return new Element(node.tag, {
+          attributes: node.attributes,
+          children: node.children,
+          context: this.context,
+        });
       case 'EXPRESSION':
         return new Expression(node.value, this.context);
       case 'TEXT':

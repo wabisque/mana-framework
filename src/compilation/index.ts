@@ -13,5 +13,6 @@ export { default as LexTagTabStrategy } from './LexTagTabStrategy.ts';
 export { default as LexTagValueStrategy } from './LexTagValueStrategy.ts';
 export { default as LexTextStrategy } from './LexTextStrategy.ts';
 export { default as Parser } from './Parser.ts';
+export { default as ParseDocumentStrategy } from './ParseDocumentStrategy.ts';
 export { default as ParseExpressionStrategy } from './ParseExpressionStrategy.ts';
 export { default as ParseTextStrategy } from './ParseTextStrategy.ts';

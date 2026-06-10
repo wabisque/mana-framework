@@ -1,16 +1,30 @@
 import LexExpressionCapStrategy from './LexExpressionCapStrategy.ts';
 import LexExpressionStrategy from './LexExpressionStrategy.ts';
 import LexExpressionTabStrategy from './LexExpressionTabStrategy.ts';
+import LexTagAssignStrategy from './LexTagAssignStrategy.ts';
+import LexTagAttributeStrategy from './LexTagAttributeStrategy.ts';
+import LexTagCapStrategy from './LexTagCapStrategy.ts';
+import LexTagSpaceStrategy from './LexTagSpaceStrategy.ts';
+import LexTagStrategy from './LexTagStrategy.ts';
+import LexTagTabStrategy from './LexTagTabStrategy.ts';
+import LexTagValueStrategy from './LexTagValueStrategy.ts';
 import LexTextStrategy from './LexTextStrategy.ts';
 import type { LexMode, LexExecutionOptions, LexStrategy, LexToken } from './types.ts';
 
 export default class Lexer {
   private static readonly strategies: readonly LexStrategy[] = [
+    new LexTagAssignStrategy,
+    new LexTagValueStrategy,
+    new LexTagAttributeStrategy,
+    new LexTagTabStrategy,
+    new LexTagCapStrategy,
+    new LexTagSpaceStrategy,
+    new LexTagStrategy,
     new LexExpressionTabStrategy,
     new LexExpressionCapStrategy,
     new LexExpressionStrategy,
     new LexTextStrategy,
-  ] as const;
+  ];
 
   private readonly fetch: (index?: number) => LexStrategy | null;
   private index: number;

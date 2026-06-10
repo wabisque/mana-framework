@@ -8,13 +8,17 @@ export default class LexExpressionCapStrategy implements LexStrategy {
   }
 
   execute(source: string, index: number, options: LexExecutionOptions): LexExecutionResult | null {
+    const next = index + 2;
+    const value = source.slice(index, next);
+
     options.switch('DEFAULT');
 
     return {
-      next: index + 2,
+      next,
       token: {
         type: 'EXPRESSION_CAP',
-        value: '}}',
+        value,
+        source: value,
       },
     };
   }

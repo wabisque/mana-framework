@@ -77,6 +77,7 @@ export default class LexExpressionStrategy implements LexStrategy {
       token: {
         type: 'EXPRESSION',
         value: buffer.trim(),
+        source: buffer,
       },
     };
   }

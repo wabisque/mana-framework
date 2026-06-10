@@ -1,6 +1,7 @@
 export interface ComponentDefinition {
-  template?: string;
+  component?: Record<string, ComponentDefinition>;
   setup(): Record<string, unknown>;
+  template?: string;
 }
 
 export interface Entity {

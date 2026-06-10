@@ -7,14 +7,18 @@ export default class LexExpressionTabStrategy implements LexStrategy {
     this.priority = 0;
   }
 
-  execute(source: string, index: number, options: LexExecutionOptions): LexExecutionResult | null {
+  execute(source: string, index: number, options: LexExecutionOptions): LexExecutionResult {
+    const next = index + 2;
+    const value = source.slice(index, next)
+
     options.switch('EXPRESSION');
 
     return {
-      next: index + 2,
+      next,
       token: {
         type: 'EXPRESSION_TAB',
-        value: '{{',
+        value,
+        source: value,
       },
     };
   }

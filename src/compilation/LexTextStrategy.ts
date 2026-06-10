@@ -21,7 +21,8 @@ export default class LexTextStrategy implements LexStrategy {
       next: index,
       token: {
         type: 'TEXT',
-        value: buffer
+        value: buffer,
+        source: buffer,
       },
     };
   }

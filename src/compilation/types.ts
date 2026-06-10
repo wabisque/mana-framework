@@ -1,6 +1,6 @@
 import type { ComponentDefinition } from "#rendering";
 
-export type LexMode = 'DEFAULT' | 'EXPRESSION';
+export type LexMode = 'DEFAULT' | 'EXPRESSION' | 'TAG' | 'TAG_ATTRIBUTE' | 'TAG_VALUE';
 
 export interface LexExecutionOptions {
   mode: LexMode;
@@ -19,11 +19,12 @@ export interface LexStrategy {
   matches(source: string, index: number, options: LexExecutionOptions): boolean;
 }
 
-export type LexTokenType = 'EXPRESSION' | 'EXPRESSION_CAP' | 'EXPRESSION_TAB' | 'TEXT';
+export type LexTokenType = 'EXPRESSION' | 'EXPRESSION_CAP' | 'EXPRESSION_TAB' | 'TAG' | 'TAG_ASSIGN' | 'TAG_ATTRIBUTE' | 'TAG_CAP' | 'TAG_SLASHED_CAP' | 'TAG_SLASHED_TAB' | 'TAG_SPACE' | 'TAG_TAB' | 'TAG_VALUE' | 'TEXT' | 'VOID_TAG' | 'VOID_TAG_VALUE';
 
 export interface LexToken {
   type: LexTokenType;
   value: string;
+  source: string;
 }
 
 export interface ParseComponentNode {

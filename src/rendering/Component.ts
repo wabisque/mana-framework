@@ -15,7 +15,7 @@ export default class Component implements Entity {
       if (typeof key == 'string') {
         if (target[key] instanceof Signal)
           target[key].value = value;
-        else
+        else if (typeof target[key] != 'function')
           target[key] = value;
       }
 

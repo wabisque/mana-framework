@@ -1,27 +1,28 @@
 import { Effect } from '#reactivity';
-import type { Entity } from './types.ts';
+import type { Entity, EntityOptions, EntityProxiedContext } from './types.ts';
 
 export default class Expression implements Entity {
-  private effect: Effect;
+  private readonly context: EntityProxiedContext;
+  private readonly effect: Effect;
+  private readonly evaluate: () => unknown;
   private readonly root: Text;
 
-  constructor(value: string, context: Record<string, unknown>) {
+  constructor(value: string, options: Pick<EntityOptions, 'context'>) {
+    this.context = options.context;
+
     this.root = document.createTextNode(value);
 
-    const evaluate = new Function(`with (this) return () => (${value});`).apply(context);
-
-    this.effect = new Effect(() => void (this.root.textContent = evaluate()));
+    this.evaluate = new Function(`with (this) return () => (${value});`).apply(this.context);
+    this.effect = new Effect(() => void (this.root.textContent = this.evaluate() as any));
   }
 
   mount(parent: ParentNode): void {
     this.effect.engage();
-
     parent.appendChild(this.root);
   }
 
   unmount(): void {
     this.effect.disengage();
-
-    this.root.parentElement?.removeChild(this.root);
+    this.root.remove();
   }
 }

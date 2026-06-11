@@ -1,3 +1,4 @@
+import { ENTITY_CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import { isValidIdentifier, toKebabCase } from '#util';
 import type { AttributePair, AttributeStrategy, EntityProxiedContext } from './types.ts';
 
@@ -34,7 +35,7 @@ export default class AttributeEventStrategy implements AttributeStrategy {
     return {
       type: 'EVENT',
       name: toKebabCase(match[1]),
-      value: isValidIdentifier(value) && typeof context()[value] == 'function' ? context[value]
+      value: isValidIdentifier(value) && typeof context[ENTITY_CONTEXT_PROXY_SYMBOL][value] == 'function' ? context[value]
         : new Function(`with (this) return ${this.isFunctionExpression(value) ? `(${value});`
           : `function($event) { ${value} };`}`).apply(context),
     };

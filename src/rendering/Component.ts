@@ -1,34 +1,19 @@
 import { Lexer, Parser } from '#compilation';
-import { Signal } from '#reactivity';
 import { proxify } from '#util';
+import Element from './Element.ts';
 import Fragment from './Fragment.ts';
-import type { ComponentDefinition, Entity, EntityContext, EntityProxiedContext } from './types.ts';
+import type { ComponentDefinition, ComponentRegistry, Entity, EntityOptions, EntityProxiedContext } from './types.ts';
 
 export default class Component implements Entity {
-  private static readonly CONTEXT_PROXY_HANDLER = {
-    has: (target, key) => Object.hasOwn(target, key),
-    get: (target, key) => {
-      if (typeof key == 'string')
-        return target[key] instanceof Signal ? target[key].value : target[key];
-    },
-    set: (target, key, value) => {
-      if (typeof key == 'string') {
-        if (target[key] instanceof Signal)
-          target[key].value = value;
-        else if (typeof target[key] != 'function')
-          target[key] = value;
-      }
-
-      return true;
-    },
-    apply: target => target,
-  } satisfies ProxyHandler<EntityContext>;
-
+  private readonly context: EntityProxiedContext;
   private readonly definition: ComponentDefinition;
+  private readonly registry: ComponentRegistry;
   private root: Entity | null;
 
-  constructor(definition: ComponentDefinition) {
+  constructor(definition: ComponentDefinition, options: EntityOptions) {
     this.definition = definition;
+    this.context = options.context;
+    this.registry = options.registry;
 
     this.root = null;
   }
@@ -47,9 +32,34 @@ export default class Component implements Entity {
     if (!this.root) {
       const context = proxify(this.definition.setup());
       const tokens = new Lexer(this.definition.template ?? '').tokenize();
-      const children = new Parser(tokens).parse();
+      const nodes = new Parser(tokens, {
+        globalRegistry: this.registry,
+        localRegistry: this.definition.components,
+      }).parse();
 
-      this.root = new Fragment({ children, context });
+      const options = {
+        attributes: {},
+        children: nodes,
+        context,
+        registry: this.registry
+      } satisfies EntityOptions;
+
+      if (nodes.length == 1) {
+        const node = nodes[0];
+
+        switch (node.type) {
+          case 'COMPONENT':
+          case 'ELEMENT':
+            options.attributes = node.attributes;
+            options.children = node.children;
+
+            this.root = node.type == 'COMPONENT'
+              ? new Component(node.definition, options)
+              : new Element(node.tag, options);
+        }
+      }
+
+      this.root ??= new Fragment(options);
     }
   }
 }

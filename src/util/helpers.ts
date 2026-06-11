@@ -1,10 +1,14 @@
 import { Application } from '#core';
+import { ENTITY_CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import { Computed, Effect, Ref, Signal, type SignalListener, type SignalGetter } from '#reactivity';
 import { type ComponentDefinition, type EntityContext, type EntityProxiedContext } from '#rendering';
 
 const ENTITY_CONTEXT_PROXY_HANDLER = {
-  has: (target, key) => Object.hasOwn(target, key),
+  has: (target, key) => typeof key == 'string' && Object.hasOwn(target, key),
   get: (target, key) => {
+    if (key == ENTITY_CONTEXT_PROXY_SYMBOL)
+      return target;
+
     if (typeof key == 'string')
       return target[key] instanceof Signal ? target[key].value : target[key];
   },
@@ -49,9 +53,7 @@ export function isValidPropName(string: string): boolean {
 }
 
 export function proxify(context: EntityContext): EntityProxiedContext {
-  const target = function () {
-    return context;
-  } as EntityProxiedContext;
+  const target = Object.create(null);
 
   for (const key in context)
     target[key] = context[key];

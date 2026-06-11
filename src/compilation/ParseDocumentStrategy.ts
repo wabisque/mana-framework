@@ -1,4 +1,4 @@
-import type { LexToken, ParseExecutionOptions, ParseExecutionResult, ParseNode, ParseStrategy } from './types.ts';
+import type { LexToken, ParseAttributeMap, ParseExecutionOptions, ParseExecutionResult, ParseNode, ParseStrategy } from './types.ts';
 
 type ExecutionMode = 'CONTENT' | 'END' | 'END_TAG' | 'PROP' | 'PROP_ASSIGNED' | 'PROP_WAITING';
 
@@ -15,7 +15,7 @@ export default class ParseDocumentStrategy implements ParseStrategy {
     if (tag.type == 'VOID_TAG')
       throw new Error('Invalid tag name');
 
-    const attributes: Record<string, string> = Object.create(null);
+    const attributes: ParseAttributeMap = Object.create(null);
     const children: ParseNode[] = [];
     let mode: ExecutionMode = 'PROP';
     let prop: LexToken | null = null;
@@ -126,14 +126,29 @@ export default class ParseDocumentStrategy implements ParseStrategy {
       }
     } while (index < tokens.length);
 
-    return {
-      next: index,
-      node: {
+    const definition = options.define(tag.value);
+    let node: ParseNode;
+
+    if (definition) {
+      node = {
+        type: 'COMPONENT',
+        definition,
+        tag: tag.value,
+        attributes,
+        children,
+      };
+    } else {
+      node = {
         type: 'ELEMENT',
         tag: tag.value,
         attributes,
         children,
-      },
+      };
+    }
+
+    return {
+      next: index,
+      node,
     };
   }
 

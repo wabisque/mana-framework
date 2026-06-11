@@ -1,24 +1,25 @@
+import type { ParseAttributeMap } from '#compilation';
 import AttributeEventStrategy from './AttributeEventStrategy.ts';
-import type { AttributeResult, AttributeStrategy, EntityProxiedContext } from './types.ts';
+import type { AttributeResult, AttributeStrategy, EntityOptions, EntityProxiedContext } from './types.ts';
 
 export default class Attributer {
   private static readonly strategies: readonly AttributeStrategy[] = [
     new AttributeEventStrategy,
   ];
 
-  private readonly attributes: Record<string, string>;
+  private readonly attributes: ParseAttributeMap;
   private readonly context: EntityProxiedContext;
   private done: boolean;
   private readonly fetch: (key: string) => AttributeStrategy | null;
   private readonly result: AttributeResult;
 
-  constructor(attributes: Record<string, string>, context: EntityProxiedContext) {
-    this.attributes = attributes;
-    this.context = context;
+  constructor(options: Pick<EntityOptions, 'attributes' | 'context'>) {
+    this.attributes = options.attributes;
+    this.context = options.context;
 
     this.result = {
       props: Object.create(null),
-      events: Object.create(null),
+      emits: Object.create(null),
     };
     this.done = false;
 
@@ -46,7 +47,7 @@ export default class Attributer {
         if (result) {
           switch (result.type) {
             case 'EVENT':
-              this.result.events[result.name] = result.value;
+              this.result.emits[result.name] = result.value;
               break;
             case 'PROP':
               this.result.props[result.name] = result.value;

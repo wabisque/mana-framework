@@ -1,4 +1,4 @@
-import type { ComponentDefinition } from "#rendering";
+import type { ComponentDefinition, ComponentRegistry } from '#rendering';
 
 export type LexMode = 'DEFAULT' | 'EXPRESSION' | 'TAG' | 'TAG_ATTRIBUTE' | 'TAG_VALUE';
 
@@ -27,19 +27,27 @@ export interface LexToken {
   source: string;
 }
 
+export interface ParseAttributeMap {
+  [key: string]: string;
+}
+
 export interface ParseComponentNode {
   type: 'COMPONENT';
   definition: ComponentDefinition;
+  tag: string;
+  attributes: ParseAttributeMap;
+  children: ParseNode[];
 }
 
 export interface ParseElementNode {
   type: 'ELEMENT';
   tag: string;
-  attributes: Record<string, string>;
+  attributes: ParseAttributeMap;
   children: ParseNode[];
 }
 
 export interface ParseExecutionOptions {
+  define(name: string): ComponentDefinition | null;
   fetch(index: number): ParseStrategy | null;
   peek(index: number): ParseExecutionResult | null;
 }
@@ -55,6 +63,11 @@ export interface ParseExpressionNode {
 }
 
 export type ParseNode = ParseComponentNode | ParseElementNode | ParseExpressionNode | ParseTextNode;
+
+export interface ParserOptions {
+  globalRegistry: ComponentRegistry;
+  localRegistry?: ComponentRegistry;
+}
 
 export interface ParseStrategy {
   readonly priority: number;

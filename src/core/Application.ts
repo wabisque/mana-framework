@@ -1,23 +1,18 @@
-import { Component, type ComponentDefinition } from '#rendering';
-import { isValidPropName, toKebabCase } from '#util';
+import { Component, type ComponentRegistry, type EntityOptions, type ComponentDefinition } from '#rendering';
+import { proxify } from '#util';
 
 export default class Application {
-  private readonly options: ComponentDefinition;
-  private readonly registry: Record<string, ComponentDefinition>;
+  private readonly definition: ComponentDefinition;
+  private readonly registry: ComponentRegistry;
   private root?: Component;
 
   constructor(options: ComponentDefinition) {
-    this.options = options;
+    this.definition = options;
 
     this.registry = {};
   }
 
   component(name: string, definition: ComponentDefinition): this {
-    name = toKebabCase(name);
-
-    if (!isValidPropName(name))
-      throw new Error('Invalid component name.');
-
     this.registry[name] = definition;
 
     return this;
@@ -32,10 +27,19 @@ export default class Application {
     if (!targetEl)
       throw new Error('Target element not found.');
 
-    this.root = new Component({
-      ...this.options,
-      template: this.options.template || targetEl.innerHTML,
-    });
+    const definition = {
+      ...this.definition,
+      template: this.definition.template || targetEl.innerHTML,
+    };
+    const options = {
+      attributes: {},
+      context: proxify({}),
+      registry: this.registry
+    } satisfies EntityOptions;
+
+    this.root = new Component(definition, options);
+
+    console.log(this.root);
 
     targetEl.replaceChildren();
 

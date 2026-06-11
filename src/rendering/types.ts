@@ -1,13 +1,13 @@
-import type { ParseNode } from '#compilation';
+import type { ParseAttributeMap, ParseNode } from '#compilation';
 import type { Ref } from '#reactivity';
 
-export interface AttributeEventPair {
+export interface AttributeEmitPair {
   type: 'EVENT';
   name: string;
   value: (event: Event) => void;
 }
 
-export type AttributePair = AttributeEventPair | AttributePropPair;
+export type AttributePair = AttributeEmitPair | AttributePropPair;
 
 export interface AttributePropPair {
   type: 'PROP';
@@ -16,7 +16,7 @@ export interface AttributePropPair {
 }
 
 export interface AttributeResult {
-  events: Record<string, (event: Event) => void>;
+  emits: Record<string, (event: Event) => void>;
   props: Record<string, string | (() => unknown)>
 }
 
@@ -27,9 +27,13 @@ export interface AttributeStrategy {
 }
 
 export interface ComponentDefinition {
-  component?: Record<string, ComponentDefinition>;
+  components?: ComponentRegistry;
   setup(): EntityContext;
   template?: string;
+}
+
+export interface ComponentRegistry {
+  [key: string]: ComponentDefinition;
 }
 
 export interface EntityContext {
@@ -38,7 +42,7 @@ export interface EntityContext {
 
 export interface EntityProxiedContext<TContext extends EntityContext = EntityContext> {
   [key: string]: TContext[keyof TContext] extends Ref<infer IValue> ? IValue : TContext[keyof TContext];
-  (): TContext;
+  [hidden: symbol]: TContext;
 }
 
 export interface Entity {
@@ -46,8 +50,13 @@ export interface Entity {
   unmount(): void;
 }
 
+export interface EntityEmitMap {
+  [key: string]: (...args: any[]) => any;
+}
+
 export interface EntityOptions {
-  attributes: Record<string, string>;
+  attributes: ParseAttributeMap;
   children?: ParseNode[];
   context: EntityProxiedContext;
+  registry: Readonly<ComponentRegistry>;
 }

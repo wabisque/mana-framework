@@ -1,6 +1,28 @@
 import { Application } from '#core';
-import { Computed, Effect, Ref, SignalListener, type SignalGetter } from '#reactivity';
-import { type ComponentDefinition } from '#rendering';
+import { Computed, Effect, Ref, Signal, type SignalListener, type SignalGetter } from '#reactivity';
+import { type ComponentDefinition, type EntityContext, type EntityProxiedContext } from '#rendering';
+
+const ENTITY_CONTEXT_PROXY_HANDLER = {
+  has: (target, key) => Object.hasOwn(target, key),
+  get: (target, key) => {
+    if (typeof key == 'string')
+      return target[key] instanceof Signal ? target[key].value : target[key];
+  },
+  set: (target, key, value) => {
+    if (typeof key == 'string') {
+      if (target[key] instanceof Signal)
+        target[key].value = value;
+      else if (typeof target[key] != 'function')
+        target[key] = value;
+    }
+
+    return true;
+  },
+  deleteProperty: () => false,
+} satisfies ProxyHandler<EntityContext>;
+
+const VALID_IDENTIFIER_REGEXP = /^[A-Za-z_$][A-Za-z\d_$]*$/;
+const VALID_PROP_NAME_REGEXP = /^[A-Za-z_$][A-Za-z\d_$]*(-[A-Za-z\d_$]+)*$/;
 
 export function createApp(options: ComponentDefinition): Application {
   return new Application(options);
@@ -18,8 +40,23 @@ export function ref<TValue>(value: TValue): Ref<TValue> {
   return new Ref(value);
 }
 
+export function isValidIdentifier(string: string): boolean {
+  return VALID_IDENTIFIER_REGEXP.test(string);
+}
+
 export function isValidPropName(string: string): boolean {
-  return /^[A-Za-z_$][A-Za-z\d_$]*(-[A-Za-z\d_$]+)*$/.test(toKebabCase(string));
+  return VALID_PROP_NAME_REGEXP.test(toKebabCase(string));
+}
+
+export function proxify(context: EntityContext): EntityProxiedContext {
+  const target = function () {
+    return context;
+  } as EntityProxiedContext;
+
+  for (const key in context)
+    target[key] = context[key];
+
+  return new Proxy(target, ENTITY_CONTEXT_PROXY_HANDLER) as EntityProxiedContext;
 }
 
 export function toCamelCase(string: string): string {

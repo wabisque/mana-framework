@@ -39,7 +39,8 @@ export default class LexTagValueStrategy implements LexStrategy {
           if (!brace || LexTagValueStrategy.BRACKET_BRACE_REGEXP.test(brace)) {
             if (!brace && slice.startsWith(marker))
               break loop;
-            else if (LexTagValueStrategy.ALL_BRACE_REGEXP.test(slice))
+
+            if (LexTagValueStrategy.ALL_BRACE_REGEXP.test(slice))
               braces += slice[0];
             else if (brace && brace == LexTagValueStrategy.BRACE_ENDS[slice[0] as keyof typeof LexTagValueStrategy.BRACE_ENDS])
               braces = braces.slice(0, -1);

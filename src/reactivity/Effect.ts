@@ -1,7 +1,11 @@
-import Signal from './Signal.ts';
+import { drop, pin, TRIGGER_EFFECT, unpin } from '#internal/reactivity';
 import type { SignalListener } from './types.ts';
 
 export default class Effect {
+  static trigger(effect: Effect) {
+    effect.listener();
+  }
+
   private engaged: boolean;
   private readonly listener: SignalListener;
 
@@ -14,7 +18,7 @@ export default class Effect {
   }
 
   disengage(): void {
-    Signal.drop(this);
+    drop(this);
 
     this.engaged = false;
   }
@@ -23,20 +27,20 @@ export default class Effect {
     if (this.engaged)
       return;
 
-    Signal.pin(this);
+    pin(this);
 
     try {
-      this.trigger();
+      this.listener();
     } catch (error: any) {
       throw error;
     } finally {
-      Signal.unpin();
+      unpin();
 
       this.engaged = true;
     }
   }
 
-  trigger() {
+  [TRIGGER_EFFECT](): void {
     this.listener();
   }
 }

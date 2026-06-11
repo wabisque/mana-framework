@@ -5,7 +5,7 @@ export default class Fragment implements Entity {
   private readonly children: readonly Entity[];
   private readonly root: DocumentFragment;
 
-  constructor(options: EntityOptions) {
+  constructor(options: Pick<EntityOptions, 'children' | 'context'>) {
     this.root = document.createDocumentFragment();
     this.children = options.children
       ? new Renderer(options.children, options.context).render()
@@ -22,7 +22,5 @@ export default class Fragment implements Entity {
   unmount(): void {
     for (const child of this.children)
       child.unmount();
-
-    this.root.parentElement?.removeChild(this.root);
   }
 }

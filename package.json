@@ -8,6 +8,7 @@
     "#!": "./build/index.js",
     "#compilation": "./build/compilation/index.js",
     "#core": "./build/core/index.js",
+    "#internal/*": "./build/internal/*.js",
     "#reactivity": "./build/reactivity/index.js",
     "#rendering": "./build/rendering/index.js",
     "#util": "./build/util/index.js"

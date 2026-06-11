@@ -29,7 +29,7 @@ export default class LexExpressionStrategy implements LexStrategy {
       const brace = braces.at(-1) ?? '';
       const slice = source.slice(index++);
 
-      buffer += slice[0] ?? '';
+      buffer += slice[0];
 
       switch (mode) {
         case 'DEFAULT':
@@ -38,8 +38,8 @@ export default class LexExpressionStrategy implements LexStrategy {
               braces += slice[0];
             else if (brace && brace == LexExpressionStrategy.BRACE_ENDS[slice[0] as keyof typeof LexExpressionStrategy.BRACE_ENDS])
               braces = braces.slice(0, -1);
-            else if (source.slice(index).startsWith('/*')) {
-              buffer += slice.slice(1, 2);
+            else if (slice.startsWith('/*')) {
+              buffer += slice[1];
               index++;
               mode = 'COMMENTING';
             }

@@ -1,10 +1,11 @@
-import { Effect } from '#reactivity';
+import Attributer from './Attributer.ts';
 import Renderer from './Renderer.ts';
 import type { EntityOptions, Entity } from './types.ts';
 
 export default class Element implements Entity {
   private readonly events: Record<string, (...args: any[]) => any>;
   private readonly children: readonly Entity[];
+  private initialized: boolean;
   private readonly options: EntityOptions;
   private readonly tag: string;
   private readonly root: globalThis.Element;
@@ -19,11 +20,12 @@ export default class Element implements Entity {
       : [];
 
     this.events = {};
-
-    this.create();
+    this.initialized = false;
   }
 
   mount(parent: ParentNode): void {
+    this.initialize();
+
     for (const type in this.events)
       this.root.addEventListener(type, this.events[type]);
 
@@ -40,24 +42,18 @@ export default class Element implements Entity {
     for (const child of this.children)
       child.unmount();
 
-    this.root.parentElement?.removeChild(this.root);
+    this.root.remove();
   }
 
-  private create(): void {
-    for (const name in this.options.attributes) {
-      const value = this.options.attributes[name];
+  private initialize(): void {
+    if (this.initialized)
+      return;
 
-      if (name.startsWith('v-on:')) {
-        const [type] = name
-          .replace('v-on:', '')
-          .split('.');
+    const result = new Attributer(this.options.attributes, this.options.context).process();
 
-        if (type) {
-          const listener = new Function(`with (this) return function($event) { ${value} };`).apply(this.options.context);
+    for (const type in result.events)
+      this.events[type] = result.events[type];
 
-          this.events[type] = listener;
-        }
-      }
-    }
+    this.initialized = true;
   }
 }

@@ -1,8 +1,8 @@
 import { Lexer, Parser } from '#compilation';
 import { Signal } from '#reactivity';
+import { proxify } from '#util';
 import Fragment from './Fragment.ts';
-import Renderer from './Renderer.ts';
-import type { ComponentDefinition, Entity } from './types.ts';
+import type { ComponentDefinition, Entity, EntityContext, EntityProxiedContext } from './types.ts';
 
 export default class Component implements Entity {
   private static readonly CONTEXT_PROXY_HANDLER = {
@@ -21,7 +21,8 @@ export default class Component implements Entity {
 
       return true;
     },
-  } satisfies ProxyHandler<Record<string, unknown>>;
+    apply: target => target,
+  } satisfies ProxyHandler<EntityContext>;
 
   private readonly definition: ComponentDefinition;
   private root: Entity | null;
@@ -44,7 +45,7 @@ export default class Component implements Entity {
 
   private create(): void {
     if (!this.root) {
-      const context = new Proxy(this.definition.setup(), Component.CONTEXT_PROXY_HANDLER);
+      const context = proxify(this.definition.setup());
       const tokens = new Lexer(this.definition.template ?? '').tokenize();
       const children = new Parser(tokens).parse();
 

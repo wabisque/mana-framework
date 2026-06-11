@@ -1,14 +1,14 @@
-import { ParseNode } from '#compilation';
+import type { ParseNode } from '#compilation';
 import Component from './Component';
 import Element from './Element.ts';
 import Expression from './Expression.ts';
 import Text from './Text.ts';
-import { Entity } from './types.ts';
+import type { Entity, EntityProxiedContext } from './types.ts';
 
 export default class Resolver {
-  private readonly context: Record<string, unknown>;
+  private readonly context: EntityProxiedContext;
 
-  constructor(context: Record<string, unknown>) {
+  constructor(context: EntityProxiedContext) {
     this.context = context;
   }
 

@@ -4,7 +4,7 @@ import type { Entity, EntityOptions, EntityProxiedContext } from './types.ts';
 export default class Expression implements Entity {
   private readonly context: EntityProxiedContext;
   private readonly effect: Effect;
-  private readonly evaluate: () => unknown;
+  private readonly evaluate: () => any;
   private readonly root: Text;
 
   constructor(value: string, options: Pick<EntityOptions, 'context'>) {
@@ -13,7 +13,7 @@ export default class Expression implements Entity {
     this.root = document.createTextNode(value);
 
     this.evaluate = new Function(`with (this) return () => (${value});`).apply(this.context);
-    this.effect = new Effect(() => void (this.root.textContent = this.evaluate() as any));
+    this.effect = new Effect(() => void (this.root.textContent = this.evaluate()));
   }
 
   mount(parent: ParentNode): void {

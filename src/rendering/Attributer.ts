@@ -1,27 +1,23 @@
 import type { ParseAttributeMap } from '#compilation';
+import { proxifyAttributeAttrContext } from '#util';
+import AttributeBindStrategy from './AttributeBindStrategy.ts';
 import AttributeEventStrategy from './AttributeEventStrategy.ts';
-import type { AttributeResult, AttributeStrategy, EntityOptions, EntityProxiedContext } from './types.ts';
+import type { AttributeAttrContext, AttributeEventContext, AttributeResult, AttributeStrategy, EntityOptions, EntityProxiedContext } from './types.ts';
 
 export default class Attributer {
   private static readonly strategies: readonly AttributeStrategy[] = [
+    new AttributeBindStrategy,
     new AttributeEventStrategy,
   ];
 
   private readonly attributes: ParseAttributeMap;
   private readonly context: EntityProxiedContext;
-  private done: boolean;
   private readonly fetch: (key: string) => AttributeStrategy | null;
-  private readonly result: AttributeResult;
+  private result?: AttributeResult;
 
   constructor(options: Pick<EntityOptions, 'attributes' | 'context'>) {
     this.attributes = options.attributes;
     this.context = options.context;
-
-    this.result = {
-      props: Object.create(null),
-      emits: Object.create(null),
-    };
-    this.done = false;
 
     this.fetch = (key: string) => {
       let found: AttributeStrategy | null = null;
@@ -37,7 +33,10 @@ export default class Attributer {
   }
 
   process(): AttributeResult {
-    if (!this.done) {
+    if (!this.result) {
+      const attrs: AttributeAttrContext = {};
+      const events: AttributeEventContext = {};
+
       for (const key in this.attributes) {
         const strategy = this.fetch(key);
         const result = strategy
@@ -47,16 +46,19 @@ export default class Attributer {
         if (result) {
           switch (result.type) {
             case 'EVENT':
-              this.result.emits[result.name] = result.value;
+              events[result.name] = result.value;
               break;
-            case 'PROP':
-              this.result.props[result.name] = result.value;
+            case 'ATTR':
+              attrs[result.name] = result.value;
               break;
           }
         }
       }
 
-      this.done = true;
+      this.result = {
+        attrs: proxifyAttributeAttrContext(attrs),
+        events,
+      };
     }
 
     return this.result;

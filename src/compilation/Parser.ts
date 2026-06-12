@@ -24,7 +24,7 @@ export default class Parser {
   constructor(tokens: LexToken[], options: ParserOptions) {
     this.tokens = tokens;
     this.globalRegistry = options.globalRegistry;
-    this.localRegistry = options.localRegistry ?? Object.create(null);
+    this.localRegistry = options.localRegistry ?? {};
 
     this.index = 0;
 

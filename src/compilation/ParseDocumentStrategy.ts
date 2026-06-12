@@ -15,7 +15,7 @@ export default class ParseDocumentStrategy implements ParseStrategy {
     if (tag.type == 'VOID_TAG')
       throw new Error('Invalid tag name');
 
-    const attributes: ParseAttributeMap = Object.create(null);
+    const attributes: ParseAttributeMap = {};
     const children: ParseNode[] = [];
     let mode: ExecutionMode = 'PROP';
     let prop: LexToken | null = null;
@@ -79,7 +79,7 @@ export default class ParseDocumentStrategy implements ParseStrategy {
               if (mode == 'PROP' && token.type == 'TAG_VALUE')
                 throw new Error(`Unexpected token ${token.type}`);
 
-              if (prop && !(prop.value in attributes))
+              if (prop && !Object.hasOwn(attributes, prop.value))
                 attributes[prop.value] = token.type == 'TAG_VALUE' ? token.value : '';
 
               mode = token.type == 'TAG_CAP' ? 'CONTENT' : mode;
@@ -104,7 +104,7 @@ export default class ParseDocumentStrategy implements ParseStrategy {
             case 'TAG_CAP':
             case 'TAG_SLASHED_CAP':
             case 'TAG_VALUE':
-              if (!(prop!.value in attributes))
+              if (!Object.hasOwn(attributes, prop!.value))
                 attributes[prop!.value] = token.type == 'TAG_VALUE' ? token.value : '';
 
               mode = token.type == 'TAG_CAP' ? 'CONTENT' : 'PROP';

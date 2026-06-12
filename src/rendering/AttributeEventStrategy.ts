@@ -1,6 +1,6 @@
-import { ENTITY_CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
+import { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import { isValidIdentifier, toKebabCase } from '#util';
-import type { AttributePair, AttributeStrategy, EntityProxiedContext } from './types.ts';
+import type { AttributeEventPair, AttributeStrategy, EntityProxiedContext } from './types.ts';
 
 type FunctionCheckMode = 'ARROW' | 'ARROW_ARGS' | 'ARROW_BODY' | 'ARROW_COMMENT' | 'ARROW_COMMENT_ARGS' | 'ARROW_END' | 'FUNCTION' | 'FUNCTION_ARGS' | 'FUNCTION_BODY' | 'FUNCTION_COMMENT' | 'FUNCTION_COMMENT_ARGS' | 'FUNCTION_END' | 'FUNCTION_NAME' | 'FUNCTION_SCOPE' | 'START';
 
@@ -26,16 +26,16 @@ export default class AttributeEventStrategy implements AttributeStrategy {
   readonly priority: number;
 
   constructor() {
-    this.priority = 0;
+    this.priority = 1;
   }
 
-  execute(key: string, value: string, context: EntityProxiedContext): AttributePair {
+  execute(key: string, value: string, context: EntityProxiedContext): AttributeEventPair {
     const match = key.match(AttributeEventStrategy.MATCH_REGEXP)!;
 
     return {
       type: 'EVENT',
       name: toKebabCase(match[1]),
-      value: isValidIdentifier(value) && typeof context[ENTITY_CONTEXT_PROXY_SYMBOL][value] == 'function' ? context[value]
+      value: isValidIdentifier(value) && typeof context[CONTEXT_PROXY_SYMBOL][value] == 'function' ? context[value]
         : new Function(`with (this) return ${this.isFunctionExpression(value) ? `(${value});`
           : `function($event) { ${value} };`}`).apply(context),
     };

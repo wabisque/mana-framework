@@ -1,5 +1,5 @@
 import { Component, type ComponentRegistry, type EntityOptions, type ComponentDefinition } from '#rendering';
-import { proxify } from '#util';
+import { proxifyEntityContext } from '#util';
 
 export default class Application {
   private readonly definition: ComponentDefinition;
@@ -33,7 +33,7 @@ export default class Application {
     };
     const options = {
       attributes: {},
-      context: proxify({}),
+      context: proxifyEntityContext({}),
       registry: this.registry
     } satisfies EntityOptions;
 

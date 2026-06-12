@@ -1,12 +1,25 @@
 import { Application } from '#core';
-import { ENTITY_CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
+import { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import { Computed, Effect, Ref, Signal, type SignalListener, type SignalGetter } from '#reactivity';
-import { type ComponentDefinition, type EntityContext, type EntityProxiedContext } from '#rendering';
+import { AttributeAttrContext, AttributeAttrProxiedContext, type ComponentDefinition, type EntityContext, type EntityProxiedContext } from '#rendering';
+
+const ATTRIBUTE_ATTR_CONTEXT_PROXY_HANDLER = {
+  has: (target, key) => typeof key == 'string' && Object.hasOwn(target, key),
+  get: (target, key) => {
+    if (key == CONTEXT_PROXY_SYMBOL)
+      return target;
+
+    if (typeof key == 'string')
+      return typeof target[key] == 'function' ? target[key]() : target[key];
+  },
+  set: () => false,
+  deleteProperty: () => false,
+} satisfies ProxyHandler<AttributeAttrContext>;
 
 const ENTITY_CONTEXT_PROXY_HANDLER = {
   has: (target, key) => typeof key == 'string' && Object.hasOwn(target, key),
   get: (target, key) => {
-    if (key == ENTITY_CONTEXT_PROXY_SYMBOL)
+    if (key == CONTEXT_PROXY_SYMBOL)
       return target;
 
     if (typeof key == 'string')
@@ -52,13 +65,12 @@ export function isValidPropName(string: string): boolean {
   return VALID_PROP_NAME_REGEXP.test(toKebabCase(string));
 }
 
-export function proxify(context: EntityContext): EntityProxiedContext {
-  const target = Object.create(null);
+export function proxifyAttributeAttrContext(context: AttributeAttrContext): AttributeAttrProxiedContext {
+  return new Proxy(context, ATTRIBUTE_ATTR_CONTEXT_PROXY_HANDLER) as AttributeAttrProxiedContext;
+}
 
-  for (const key in context)
-    target[key] = context[key];
-
-  return new Proxy(target, ENTITY_CONTEXT_PROXY_HANDLER) as EntityProxiedContext;
+export function proxifyEntityContext(context: EntityContext): EntityProxiedContext {
+  return new Proxy(context, ENTITY_CONTEXT_PROXY_HANDLER) as EntityProxiedContext;
 }
 
 export function toCamelCase(string: string): string {

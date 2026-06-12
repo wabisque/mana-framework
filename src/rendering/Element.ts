@@ -1,12 +1,12 @@
 import type { ParseAttributeMap } from '#compilation';
 import Attributer from './Attributer.ts';
 import Renderer from './Renderer.ts';
-import type { EntityOptions, Entity, EntityProxiedContext, ComponentDefinition, EntityEmitMap, ComponentRegistry } from './types.ts';
+import type { EntityOptions, Entity, EntityProxiedContext, ComponentRegistry, AttributeEventContext } from './types.ts';
 
 export default class Element implements Entity {
   private readonly attributes: ParseAttributeMap;
   private readonly context: EntityProxiedContext;
-  private readonly emits: EntityEmitMap;
+  private readonly events: AttributeEventContext;
   private readonly children: readonly Entity[];
   private initialized: boolean;
   private readonly tag: string;
@@ -24,15 +24,21 @@ export default class Element implements Entity {
       ? new Renderer(options.children, options).render()
       : [];
 
-    this.emits = {};
+    const result = new Attributer({
+      attributes: this.attributes,
+      context: this.context,
+    }).process();
+
+    this.events = result.events;
+
     this.initialized = false;
   }
 
   mount(parent: ParentNode): void {
     this.initialize();
 
-    for (const type in this.emits)
-      this.root.addEventListener(type, this.emits[type]);
+    for (const type in this.events)
+      this.root.addEventListener(type, this.events[type]);
 
     for (const child of this.children)
       child.mount(this.root);
@@ -41,8 +47,8 @@ export default class Element implements Entity {
   }
 
   unmount(): void {
-    for (const type in this.emits)
-      this.root.removeEventListener(type, this.emits[type]);
+    for (const type in this.events)
+      this.root.removeEventListener(type, this.events[type]);
 
     for (const child of this.children)
       child.unmount();
@@ -53,14 +59,6 @@ export default class Element implements Entity {
   private initialize(): void {
     if (this.initialized)
       return;
-
-    const result = new Attributer({
-      attributes: this.attributes,
-      context: this.context,
-    }).process();
-
-    for (const type in result.emits)
-      this.emits[type] = result.emits[type];
 
     this.initialized = true;
   }

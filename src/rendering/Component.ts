@@ -1,10 +1,13 @@
-import { Lexer, Parser } from '#compilation';
-import { proxify } from '#util';
+import { Lexer, ParseAttributeMap, Parser } from '#compilation';
+import { proxifyEntityContext } from '#util';
+import Attributer from './Attributer.ts';
 import Element from './Element.ts';
 import Fragment from './Fragment.ts';
-import type { ComponentDefinition, ComponentRegistry, Entity, EntityOptions, EntityProxiedContext } from './types.ts';
+import type { AttributeAttrProxiedContext, ComponentDefinition, ComponentRegistry, Entity, EntityOptions, EntityProxiedContext } from './types.ts';
 
 export default class Component implements Entity {
+  private readonly attributes: ParseAttributeMap;
+  private readonly attrs: AttributeAttrProxiedContext;
   private readonly context: EntityProxiedContext;
   private readonly definition: ComponentDefinition;
   private readonly registry: ComponentRegistry;
@@ -12,10 +15,18 @@ export default class Component implements Entity {
 
   constructor(definition: ComponentDefinition, options: EntityOptions) {
     this.definition = definition;
+    this.attributes = options.attributes;
     this.context = options.context;
     this.registry = options.registry;
 
     this.root = null;
+
+    const result = new Attributer({
+      attributes: this.attributes,
+      context: this.context,
+    }).process();
+
+    this.attrs = result.attrs;
   }
 
   mount(parent: ParentNode): void {
@@ -30,7 +41,7 @@ export default class Component implements Entity {
 
   private create(): void {
     if (!this.root) {
-      const context = proxify(this.definition.setup());
+      const context = this.setup();
       const tokens = new Lexer(this.definition.template ?? '').tokenize();
       const nodes = new Parser(tokens, {
         globalRegistry: this.registry,
@@ -61,5 +72,11 @@ export default class Component implements Entity {
 
       this.root ??= new Fragment(options);
     }
+  }
+
+  private setup() {
+    return proxifyEntityContext(this.definition.setup({
+      attrs: this.attrs,
+    }));
   }
 }

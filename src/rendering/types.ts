@@ -1,23 +1,37 @@
 import type { ParseAttributeMap, ParseNode } from '#compilation';
+import type { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import type { Ref } from '#reactivity';
 
-export interface AttributeEmitPair {
+export type AttributeAttrProxiedContext<TContext extends AttributeAttrContext = AttributeAttrContext> = {
+  readonly [key in keyof TContext]: ReturnType<TContext[key]>;
+}
+  & { readonly [CONTEXT_PROXY_SYMBOL]: TContext };
+
+export interface AttributeAttrContext {
+  [key: string]: () => any;
+}
+
+export interface AttributeAttrPair {
+  type: 'ATTR';
+  name: string;
+  value: () => any;
+}
+
+export interface AttributeEventContext {
+  [key: string]: (event: Event) => void;
+}
+
+export interface AttributeEventPair {
   type: 'EVENT';
   name: string;
   value: (event: Event) => void;
 }
 
-export type AttributePair = AttributeEmitPair | AttributePropPair;
-
-export interface AttributePropPair {
-  type: 'PROP';
-  name: string;
-  value: string | (() => unknown);
-}
+export type AttributePair = AttributeAttrPair | AttributeEventPair;
 
 export interface AttributeResult {
-  emits: Record<string, (event: Event) => void>;
-  props: Record<string, string | (() => unknown)>
+  attrs: AttributeAttrProxiedContext;
+  events: AttributeEventContext;
 }
 
 export interface AttributeStrategy {
@@ -28,7 +42,7 @@ export interface AttributeStrategy {
 
 export interface ComponentDefinition {
   components?: ComponentRegistry;
-  setup(): EntityContext;
+  setup(options: ComponentSetupOptions): EntityContext;
   template?: string;
 }
 
@@ -36,22 +50,24 @@ export interface ComponentRegistry {
   [key: string]: ComponentDefinition;
 }
 
-export interface EntityContext {
-  [key: string]: unknown;
+export interface ComponentSetupOptions {
+  attrs: AttributeAttrProxiedContext;
 }
 
-export interface EntityProxiedContext<TContext extends EntityContext = EntityContext> {
-  [key: string]: TContext[keyof TContext] extends Ref<infer IValue> ? IValue : TContext[keyof TContext];
-  [hidden: symbol]: TContext;
+export interface EntityContext {
+  [key: string]: any;
 }
+
+export type EntityProxiedContext<TContext extends EntityContext = EntityContext> = {
+  [key in keyof TContext]: TContext[key] extends Ref<infer IValue>
+  ? IValue
+  : TContext[key];
+}
+  & { [CONTEXT_PROXY_SYMBOL]: TContext; };
 
 export interface Entity {
   mount(parent: ParentNode): void;
   unmount(): void;
-}
-
-export interface EntityEmitMap {
-  [key: string]: (...args: any[]) => any;
 }
 
 export interface EntityOptions {

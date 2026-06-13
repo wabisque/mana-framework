@@ -78,6 +78,12 @@ export default class Lexer {
         } else
           this.index++;
       }
+
+      if (this.tokens[0]?.type == 'TEXT' && !this.tokens[0].value.trim())
+        this.tokens.shift();
+
+      if (this.tokens.at(-1)?.type == 'TEXT' && !this.tokens.at(-1)!.value.trim())
+        this.tokens.pop();
     }
 
     return this.tokens;

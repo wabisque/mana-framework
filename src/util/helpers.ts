@@ -69,8 +69,19 @@ export function proxifyAttributeAttrContext(context: AttributeAttrContext): Attr
   return new Proxy(context, ATTRIBUTE_ATTR_CONTEXT_PROXY_HANDLER) as AttributeAttrProxiedContext;
 }
 
-export function proxifyEntityContext(context: EntityContext): EntityProxiedContext {
-  return new Proxy(context, ENTITY_CONTEXT_PROXY_HANDLER) as EntityProxiedContext;
+export function proxifyEntityContext<TContext extends EntityContext = any>(context: TContext): EntityProxiedContext<TContext> {
+  return new Proxy(context, ENTITY_CONTEXT_PROXY_HANDLER) as EntityProxiedContext<TContext>;
+}
+
+export function stringify(value: any): string {
+  if (typeof value == 'string')
+    return value;
+
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
 }
 
 export function toCamelCase(string: string): string {

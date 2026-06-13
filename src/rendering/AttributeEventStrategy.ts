@@ -5,7 +5,7 @@ import type { AttributeEventPair, AttributeStrategy, EntityProxiedContext } from
 type FunctionCheckMode = 'ARROW' | 'ARROW_ARGS' | 'ARROW_BODY' | 'ARROW_COMMENT' | 'ARROW_COMMENT_ARGS' | 'ARROW_END' | 'FUNCTION' | 'FUNCTION_ARGS' | 'FUNCTION_BODY' | 'FUNCTION_COMMENT' | 'FUNCTION_COMMENT_ARGS' | 'FUNCTION_END' | 'FUNCTION_NAME' | 'FUNCTION_SCOPE' | 'START';
 
 export default class AttributeEventStrategy implements AttributeStrategy {
-  private static readonly MATCH_REGEXP: RegExp = /^(?:m-on:|@)([^.[]+)(?:\.(.+))?$/;
+  private static readonly MATCH_REGEXP: RegExp = /^(?:m-on:|@)([^.[]+)(?:\.(.*))?$/;
 
   private static readonly CHECK_ALL_BRACE_REGEXP: RegExp = /^[{[('"`]/;
   private static readonly CHECK_BRACKET_BRACE_REGEXP: RegExp = /^[{[(]/;
@@ -30,14 +30,30 @@ export default class AttributeEventStrategy implements AttributeStrategy {
   }
 
   execute(key: string, value: string, context: EntityProxiedContext): AttributeEventPair {
-    const match = key.match(AttributeEventStrategy.MATCH_REGEXP)!;
+    value = value.trim();
+
+    const [, name, rest] = key.match(AttributeEventStrategy.MATCH_REGEXP)!;
+    const modifiers = rest.split('.').filter(Boolean);
+    const callback: EventListener | null = !value ? null
+      : (isValidIdentifier(value) && typeof context[CONTEXT_PROXY_SYMBOL][value] == 'function' ? context[value]
+        : new Function(`with (this) return ${this.isFunctionExpression(value) ? `(${value});`
+          : `function($event) { ${value} };`}`).apply(context));
 
     return {
       type: 'EVENT',
-      name: toKebabCase(match[1]),
-      value: isValidIdentifier(value) && typeof context[CONTEXT_PROXY_SYMBOL][value] == 'function' ? context[value]
-        : new Function(`with (this) return ${this.isFunctionExpression(value) ? `(${value});`
-          : `function($event) { ${value} };`}`).apply(context),
+      name: toKebabCase(name),
+      value: function (event) {
+        if (modifiers.includes('stop'))
+          event.stopPropagation();
+
+        if (modifiers.includes('prevent'))
+          event.preventDefault();
+
+        if (modifiers.includes('self') && event.target != event.currentTarget)
+          return;
+
+        return callback?.call(this, event);
+      },
     };
   }
 

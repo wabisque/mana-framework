@@ -11,6 +11,8 @@ export default class AttributeBindStrategy implements AttributeStrategy {
   }
 
   execute(key: string, value: string, context: EntityProxiedContext): AttributeAttrPair {
+    value = value.trim();
+
     const match = key.match(AttributeBindStrategy.MATCH_REGEXP)!;
 
     return {

@@ -83,7 +83,7 @@ export default class LexTagValueStrategy implements LexStrategy {
       next: index,
       token: {
         type: valid ? 'TAG_VALUE' : 'VOID_TAG_VALUE',
-        value: valid ? buffer.slice(1, -1).trim() : buffer,
+        value: valid ? buffer.slice(1, -1) : buffer,
         source: buffer,
       },
     };

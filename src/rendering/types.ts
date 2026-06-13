@@ -3,18 +3,18 @@ import type { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import type { Ref } from '#reactivity';
 
 export type AttributeAttrProxiedContext<TContext extends AttributeAttrContext = AttributeAttrContext> = {
-  readonly [key in keyof TContext]: ReturnType<TContext[key]>;
+  readonly [key in keyof TContext]: TContext[key] extends () => any ? ReturnType<TContext[key]> : TContext[key];
 }
   & { readonly [CONTEXT_PROXY_SYMBOL]: TContext };
 
 export interface AttributeAttrContext {
-  [key: string]: () => any;
+  [key: string]: string | (() => any);
 }
 
 export interface AttributeAttrPair {
   type: 'ATTR';
   name: string;
-  value: () => any;
+  value: string | (() => any);
 }
 
 export interface AttributeEventContext {
@@ -40,9 +40,9 @@ export interface AttributeStrategy {
   matches(key: string, value: string, context: EntityProxiedContext): boolean;
 }
 
-export interface ComponentDefinition {
+export interface ComponentDefinition<TContext extends EntityContext = any> {
   components?: ComponentRegistry;
-  setup(options: ComponentSetupOptions): EntityContext;
+  setup(options: ComponentSetupOptions): TContext;
   template?: string;
 }
 
@@ -58,12 +58,11 @@ export interface EntityContext {
   [key: string]: any;
 }
 
-export type EntityProxiedContext<TContext extends EntityContext = EntityContext> = {
+export type EntityProxiedContext<TContext extends EntityContext = any> = {
   [key in keyof TContext]: TContext[key] extends Ref<infer IValue>
   ? IValue
   : TContext[key];
-}
-  & { [CONTEXT_PROXY_SYMBOL]: TContext; };
+} & { [CONTEXT_PROXY_SYMBOL]: TContext; };
 
 export interface Entity {
   mount(parent: ParentNode): void;
@@ -74,5 +73,5 @@ export interface EntityOptions {
   attributes: ParseAttributeMap;
   children?: ParseNode[];
   context: EntityProxiedContext;
-  registry: Readonly<ComponentRegistry>;
+  registry: ComponentRegistry;
 }

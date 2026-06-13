@@ -13,7 +13,7 @@ export default class Expression implements Entity {
     this.root = document.createTextNode(value);
 
     this.evaluate = new Function(`with (this) return () => (${value});`).apply(this.context);
-    this.effect = new Effect(() => void (this.root.textContent = this.evaluate()));
+    this.effect = new Effect(() => this.root.textContent = this.evaluate());
   }
 
   mount(parent: ParentNode): void {

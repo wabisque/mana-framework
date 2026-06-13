@@ -2,12 +2,14 @@ import type { ParseAttributeMap } from '#compilation';
 import { proxifyAttributeAttrContext } from '#util';
 import AttributeBindStrategy from './AttributeBindStrategy.ts';
 import AttributeEventStrategy from './AttributeEventStrategy.ts';
+import AttributeStaticStrategy from './AttributeStaticStrategy.ts';
 import type { AttributeAttrContext, AttributeEventContext, AttributeResult, AttributeStrategy, EntityOptions, EntityProxiedContext } from './types.ts';
 
 export default class Attributer {
   private static readonly strategies: readonly AttributeStrategy[] = [
     new AttributeBindStrategy,
     new AttributeEventStrategy,
+    new AttributeStaticStrategy,
   ];
 
   private readonly attributes: ParseAttributeMap;
@@ -45,11 +47,11 @@ export default class Attributer {
 
         if (result) {
           switch (result.type) {
-            case 'EVENT':
-              events[result.name] = result.value;
-              break;
             case 'ATTR':
               attrs[result.name] = result.value;
+              break;
+            case 'EVENT':
+              events[result.name] = result.value;
               break;
           }
         }

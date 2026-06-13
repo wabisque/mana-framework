@@ -1,8 +1,13 @@
+import { toKebabCase } from '#util';
 import type { LexToken, ParseAttributeMap, ParseExecutionOptions, ParseExecutionResult, ParseNode, ParseStrategy } from './types.ts';
 
 type ExecutionMode = 'CONTENT' | 'END' | 'END_TAG' | 'PROP' | 'PROP_ASSIGNED' | 'PROP_WAITING';
 
 export default class ParseDocumentStrategy implements ParseStrategy {
+  private static readonly CONTENTLESS_TAGS: string[] = [
+    'input',
+  ];
+
   readonly priority: number;
 
   constructor() {
@@ -15,6 +20,7 @@ export default class ParseDocumentStrategy implements ParseStrategy {
     if (tag.type == 'VOID_TAG')
       throw new Error('Invalid tag name');
 
+    const definition = options.define(tag.value);
     const attributes: ParseAttributeMap = {};
     const children: ParseNode[] = [];
     let mode: ExecutionMode = 'PROP';
@@ -85,8 +91,11 @@ export default class ParseDocumentStrategy implements ParseStrategy {
               mode = token.type == 'TAG_CAP' ? 'CONTENT' : mode;
               prop = token.type == 'TAG_ATTRIBUTE' ? token : null;
 
-              if (token.type == 'TAG_SLASHED_CAP')
+              if (token.type == 'TAG_SLASHED_CAP' || token.type == 'TAG_CAP' && !definition && this.isContentless(tag.value)) {
+                index++;
+
                 break loop;
+              }
 
               break;
             case 'TAG_ASSIGN':
@@ -110,8 +119,11 @@ export default class ParseDocumentStrategy implements ParseStrategy {
               mode = token.type == 'TAG_CAP' ? 'CONTENT' : 'PROP';
               prop = null;
 
-              if (token.type == 'TAG_SLASHED_CAP')
+              if (token.type == 'TAG_SLASHED_CAP' || token.type == 'TAG_CAP' && !definition && this.isContentless(tag.value)) {
+                index++;
+
                 break loop;
+              }
 
               break;
             case 'TAG_SPACE':
@@ -126,7 +138,6 @@ export default class ParseDocumentStrategy implements ParseStrategy {
       }
     } while (index < tokens.length);
 
-    const definition = options.define(tag.value);
     let node: ParseNode;
 
     if (definition) {
@@ -154,5 +165,9 @@ export default class ParseDocumentStrategy implements ParseStrategy {
 
   matches(tokens: LexToken[], index: number): boolean {
     return tokens[index]?.type == 'TAG_TAB' && (tokens[index + 1]?.type == 'TAG' || tokens[index + 1]?.type == 'VOID_TAG');
+  }
+
+  private isContentless(tag: string): boolean {
+    return ParseDocumentStrategy.CONTENTLESS_TAGS.includes(tag);
   }
 }

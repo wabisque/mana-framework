@@ -3,11 +3,11 @@ import Component from './Component';
 import Element from './Element.ts';
 import Expression from './Expression.ts';
 import Text from './Text.ts';
-import type { ComponentDefinition, Entity, EntityOptions, EntityProxiedContext } from './types.ts';
+import type { ComponentDefinition, ComponentRegistry, Entity, EntityOptions, EntityProxiedContext } from './types.ts';
 
 export default class Resolver {
   private readonly context: EntityProxiedContext;
-  private readonly registry: Readonly<Record<string, ComponentDefinition>>;
+  private readonly registry: ComponentRegistry;
 
   constructor(options: Pick<EntityOptions, 'context' | 'registry'>) {
     this.context = options.context;

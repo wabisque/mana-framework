@@ -1,4 +1,4 @@
-import type { LexExecutionResult, LexExecutionOptions, LexStrategy } from './types.ts';
+import { LexExecutionResult, LexExecutionOptions, LexStrategy } from './types.ts';
 
 export default class LexTextStrategy implements LexStrategy {
   readonly priority: number;

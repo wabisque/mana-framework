@@ -1,5 +1,5 @@
 import { drop, pin, TRIGGER_EFFECT, unpin } from '#internal/reactivity';
-import type { SignalListener } from './types.ts';
+import { SignalListener } from './types.ts';
 
 export default class Effect {
   static trigger(effect: Effect) {

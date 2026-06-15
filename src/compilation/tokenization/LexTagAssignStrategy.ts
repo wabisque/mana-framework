@@ -1,4 +1,4 @@
-import type { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
+import { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
 
 export default class LexTagAssignStrategy implements LexStrategy {
   readonly priority: number;

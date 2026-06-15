@@ -1,4 +1,5 @@
-import type { LexToken, ParseExecutionResult, ParseStrategy } from './types.ts';
+import { LexToken } from '#compilation/tokenization';
+import { ParseExecutionResult, ParseStrategy } from './types.ts';
 
 export default class ParseTextStrategy implements ParseStrategy {
   readonly priority: number;

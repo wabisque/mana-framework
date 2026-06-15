@@ -1,7 +1,6 @@
-import { isValidPropName, toKebabCase } from '#util';
-import type { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
+import { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
 
-export default class LexTagStrategy implements LexStrategy {
+export default class LexTagAttributeStrategy implements LexStrategy {
   readonly priority: number;
 
   constructor() {
@@ -18,19 +17,17 @@ export default class LexTagStrategy implements LexStrategy {
     if (!buffer)
       return null;
 
-    options.switch('TAG_ATTRIBUTE');
-
     return {
       next: index,
       token: {
-        type: isValidPropName(buffer) ? 'TAG' : 'VOID_TAG',
-        value: toKebabCase(buffer),
+        type: 'TAG_ATTRIBUTE',
+        value: buffer,
         source: buffer,
       },
     };
   }
 
   matches(source: string, index: number, options: LexExecutionOptions): boolean {
-    return options.mode == 'TAG';
+    return options.mode == 'TAG_ATTRIBUTE';
   }
 }

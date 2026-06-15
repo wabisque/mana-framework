@@ -7,10 +7,15 @@
   "imports": {
     "#!": "./build/index.js",
     "#compilation": "./build/compilation/index.js",
+    "#compilation/parsing": "./build/compilation/parsing/index.js",
+    "#compilation/parsing/*": "./build/compilation/parsing/*.js",
+    "#compilation/tokenization": "./build/compilation/tokenization/index.js",
+    "#compilation/tokenization/*": "./build/compilation/tokenization/*.js",
     "#core": "./build/core/index.js",
     "#internal/*": "./build/internal/*.js",
     "#reactivity": "./build/reactivity/index.js",
     "#rendering": "./build/rendering/index.js",
+    "#rendering/entity": "./build/rendering/entity/index.js",
     "#util": "./build/util/index.js"
   },
   "exports": {
@@ -22,7 +27,7 @@
       "types": "./build/compilation/index.d.ts",
       "default": "./build/compilation/index.js"
     },
-    "./compilation/index.js": null,
+    "./compilation/index": null,
     "./compilation/*": {
       "types": "./build/compilation/*.d.ts",
       "default": "./build/compilation/*.js"
@@ -31,7 +36,7 @@
       "types": "./build/core/index.d.ts",
       "default": "./build/core/index.js"
     },
-    "./core/index.js": null,
+    "./core/index": null,
     "./core/*": {
       "types": "./build/core/*.d.ts",
       "default": "./build/core/*.js"
@@ -40,7 +45,7 @@
       "types": "./build/reactivity/index.d.ts",
       "default": "./build/reactivity/index.js"
     },
-    "./reactivity/index.js": null,
+    "./reactivity/index": null,
     "./reactivity/*": {
       "types": "./build/rendering/*.d.ts",
       "default": "./build/rendering/*.js"
@@ -49,7 +54,7 @@
       "types": "./build/rendering/index.d.ts",
       "default": "./build/rendering/index.js"
     },
-    "./rendering/index.js": null,
+    "./rendering/index": null,
     "./rendering/*": {
       "types": "./build/rendering/*.d.ts",
       "default": "./build/rendering/*.js"
@@ -58,7 +63,7 @@
       "types": "./build/util/index.d.ts",
       "default": "./build/util/index.js"
     },
-    "./util/index.js": null,
+    "./util/index": null,
     "./util/*": {
       "types": "./build/util/*.d.ts",
       "default": "./build/util/*.js"

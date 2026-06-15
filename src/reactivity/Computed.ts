@@ -1,6 +1,6 @@
 import Effect from './Effect.ts';
 import Signal from './Signal.ts';
-import type { SignalGetter } from './types.ts';
+import { SignalGetter } from './types.ts';
 
 export default class Computed<TValue> extends Signal<TValue> {
   protected state!: TValue;

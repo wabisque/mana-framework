@@ -1,77 +1,33 @@
-import type { ParseAttributeMap, ParseNode } from '#compilation';
 import type { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
-import type { Ref } from '#reactivity';
+import type { Document } from '#rendering';
 
-export type AttributeAttrProxiedContext<TContext extends AttributeAttrContext = AttributeAttrContext> = {
-  readonly [key in keyof TContext]: TContext[key] extends () => any ? ReturnType<TContext[key]> : TContext[key];
-}
-  & { readonly [CONTEXT_PROXY_SYMBOL]: TContext };
-
-export interface AttributeAttrContext {
-  [key: string]: string | (() => any);
+export interface AttributeContext {
+  [key: string]: () => any;
 }
 
-export interface AttributeAttrPair {
-  type: 'ATTR';
+export type AttributeProxiedContext<TContext extends AttributeContext = any> = {
+  readonly [key in keyof TContext]: ReturnType<TContext[key]>;
+} & { readonly [CONTEXT_PROXY_SYMBOL]: TContext };
+
+export interface DirectiveContext<TMode extends DirectiveMode = any> {
+  argument: string | null;
+  value: (TMode extends 'EVENT' ? EventListener : () => any) | null;
+  modifiers: Record<string, true>;
+}
+
+export type DirectiveCallback<TMode extends DirectiveMode = any> = (document: Document, context: DirectiveContext<TMode>) => void
+
+export type DirectiveMode = 'BINDING' | 'EVENT';
+
+export interface DirectiveOptions<TMode extends DirectiveMode = any> {
+  callback: DirectiveCallback<TMode>;
+  mode: TMode;
   name: string;
-  value: string | (() => any);
+  symbol?: DirectiveSymbol;
 }
 
-export interface AttributeEventContext {
-  [key: string]: (event: Event) => void;
-}
+export type DirectiveSymbol = ':' | '@';
 
-export interface AttributeEventPair {
-  type: 'EVENT';
-  name: string;
-  value: (event: Event) => void;
-}
-
-export type AttributePair = AttributeAttrPair | AttributeEventPair;
-
-export interface AttributeResult {
-  attrs: AttributeAttrProxiedContext;
-  events: AttributeEventContext;
-}
-
-export interface AttributeStrategy {
-  readonly priority: number;
-  execute(key: string, value: string, context: EntityProxiedContext): AttributePair;
-  matches(key: string, value: string, context: EntityProxiedContext): boolean;
-}
-
-export interface ComponentDefinition<TContext extends EntityContext = any> {
-  components?: ComponentRegistry;
-  setup(options: ComponentSetupOptions): TContext;
-  template?: string;
-}
-
-export interface ComponentRegistry {
-  [key: string]: ComponentDefinition;
-}
-
-export interface ComponentSetupOptions {
-  attrs: AttributeAttrProxiedContext;
-}
-
-export interface EntityContext {
-  [key: string]: any;
-}
-
-export type EntityProxiedContext<TContext extends EntityContext = any> = {
-  [key in keyof TContext]: TContext[key] extends Ref<infer IValue>
-  ? IValue
-  : TContext[key];
-} & { [CONTEXT_PROXY_SYMBOL]: TContext; };
-
-export interface Entity {
-  mount(parent: ParentNode): void;
-  unmount(): void;
-}
-
-export interface EntityOptions {
-  attributes: ParseAttributeMap;
-  children?: ParseNode[];
-  context: EntityProxiedContext;
-  registry: ComponentRegistry;
+export interface EventContext {
+  [key: string]: EventListener;
 }

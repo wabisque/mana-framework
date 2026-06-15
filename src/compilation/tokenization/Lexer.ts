@@ -1,31 +1,7 @@
-import LexExpressionCapStrategy from './LexExpressionCapStrategy.ts';
-import LexExpressionStrategy from './LexExpressionStrategy.ts';
-import LexExpressionTabStrategy from './LexExpressionTabStrategy.ts';
-import LexTagAssignStrategy from './LexTagAssignStrategy.ts';
-import LexTagAttributeStrategy from './LexTagAttributeStrategy.ts';
-import LexTagCapStrategy from './LexTagCapStrategy.ts';
-import LexTagSpaceStrategy from './LexTagSpaceStrategy.ts';
-import LexTagStrategy from './LexTagStrategy.ts';
-import LexTagTabStrategy from './LexTagTabStrategy.ts';
-import LexTagValueStrategy from './LexTagValueStrategy.ts';
-import LexTextStrategy from './LexTextStrategy.ts';
-import type { LexMode, LexExecutionOptions, LexStrategy, LexToken } from './types.ts';
+import { LEX_STRATEGIES } from '#internal/compilation';
+import { LexMode, LexStrategy, LexToken, LexExecutionOptions } from './types.ts';
 
 export default class Lexer {
-  private static readonly strategies: readonly LexStrategy[] = [
-    new LexTagTabStrategy,
-    new LexTagCapStrategy,
-    new LexTagSpaceStrategy,
-    new LexTagAssignStrategy,
-    new LexTagValueStrategy,
-    new LexTagAttributeStrategy,
-    new LexTagStrategy,
-    new LexExpressionTabStrategy,
-    new LexExpressionCapStrategy,
-    new LexExpressionStrategy,
-    new LexTextStrategy,
-  ];
-
   private readonly fetch: (index?: number) => LexStrategy | null;
   private index: number;
   private mode: LexMode;
@@ -47,7 +23,7 @@ export default class Lexer {
       };
       let found: LexStrategy | null = null;
 
-      for (const strategy of Lexer.strategies) {
+      for (const strategy of LEX_STRATEGIES) {
         if ((!found || found.priority >= 0 && (strategy.priority > found.priority || strategy.priority < 0)) && strategy.matches(this.source, index, options))
           found = strategy;
       }
@@ -78,12 +54,6 @@ export default class Lexer {
         } else
           this.index++;
       }
-
-      if (this.tokens[0]?.type == 'TEXT' && !this.tokens[0].value.trim())
-        this.tokens.shift();
-
-      if (this.tokens.at(-1)?.type == 'TEXT' && !this.tokens.at(-1)!.value.trim())
-        this.tokens.pop();
     }
 
     return this.tokens;

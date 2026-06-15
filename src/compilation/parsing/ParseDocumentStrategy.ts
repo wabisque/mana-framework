@@ -1,5 +1,5 @@
-import { toKebabCase } from '#util';
-import type { LexToken, ParseAttributeMap, ParseExecutionOptions, ParseExecutionResult, ParseNode, ParseStrategy } from './types.ts';
+import { LexToken } from '#compilation/tokenization';
+import { ParseAttributeMap, ParseExecutionOptions, ParseExecutionResult, ParseNode, ParseStrategy } from './types.ts';
 
 type ExecutionMode = 'CONTENT' | 'END' | 'END_TAG' | 'PROP' | 'PROP_ASSIGNED' | 'PROP_WAITING';
 
@@ -20,7 +20,7 @@ export default class ParseDocumentStrategy implements ParseStrategy {
     if (tag.type == 'VOID_TAG')
       throw new Error('Invalid tag name');
 
-    const definition = options.define(tag.value);
+    const definition = options.environment.resolveComponent(tag.value);
     const attributes: ParseAttributeMap = {};
     const children: ParseNode[] = [];
     let mode: ExecutionMode = 'PROP';
@@ -137,6 +137,15 @@ export default class ParseDocumentStrategy implements ParseStrategy {
           break;
       }
     } while (index < tokens.length);
+
+    for (const node of children) {
+      const index = children.indexOf(node);
+      const previous = children[index - 1];
+      const next = children[index + 1];
+
+      if (node.type == 'TEXT' && !node.value.trim() && previous?.type != 'EXPRESSION' && next?.type != 'EXPRESSION')
+        children.splice(index, 1);
+    }
 
     let node: ParseNode;
 

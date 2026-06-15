@@ -1,4 +1,5 @@
-import type { LexToken, LexTokenType, ParseExecutionResult, ParseStrategy } from './types.ts';
+import { LexToken, LexTokenType } from '#compilation/tokenization';
+import { ParseExecutionResult, ParseStrategy } from './types.ts';
 
 export default class ParseExpressionStrategy implements ParseStrategy {
   private static readonly MATCH_ARRAY = [

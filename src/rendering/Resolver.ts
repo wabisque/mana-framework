@@ -1,25 +1,22 @@
-import type { ParseNode } from '#compilation';
-import Component from './Component';
-import Element from './Element.ts';
-import Expression from './Expression.ts';
-import Text from './Text.ts';
-import type { ComponentDefinition, ComponentRegistry, Entity, EntityOptions, EntityProxiedContext } from './types.ts';
+import { ParseNode } from '#compilation';
+import { type Environment } from '#core';
+import { Component, Element, Entity, EntityOptions, Expression, Text } from '#rendering/entity';
 
 export default class Resolver {
-  private readonly context: EntityProxiedContext;
-  private readonly registry: ComponentRegistry;
+  private readonly environment: Environment;
+  private readonly target: ParentNode;
 
-  constructor(options: Pick<EntityOptions, 'context' | 'registry'>) {
-    this.context = options.context;
-    this.registry = options.registry;
+  constructor(options: Pick<EntityOptions, 'environment' | 'target'>) {
+    this.environment = options.environment;
+    this.target = options.target;
   }
 
   resolve(node: ParseNode): Entity {
     const options = {
       attributes: 'attributes' in node ? node.attributes : {},
       children: 'children' in node ? node.children : undefined,
-      context: this.context,
-      registry: this.registry,
+      environment: this.environment,
+      target: this.target,
     } satisfies EntityOptions;
 
     switch (node.type) {
@@ -30,7 +27,7 @@ export default class Resolver {
       case 'EXPRESSION':
         return new Expression(node.value, options);
       case 'TEXT':
-        return new Text(node.value);
+        return new Text(node.value, options);
     }
   }
 }

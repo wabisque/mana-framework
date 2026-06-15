@@ -1,4 +1,4 @@
-import type { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
+import { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
 
 export default class LexTagTabStrategy implements LexStrategy {
   private static readonly MATCH_REGEXP: RegExp = /^<\/?/;

@@ -1,8 +1,8 @@
 import { type Environment } from '#core';
 import { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import { type Document } from '#rendering/entity';
-import { isFunctionExpression, isValidIdentifier, isValidPropName, toKebabCase } from '#util';
-import { DirectiveCallback, DirectiveMode, DirectiveOptions, DirectiveSymbol } from './types.ts';
+import { isFunctionExpression, isValidAccessor, isValidIdentifier, isValidPropName, toKebabCase } from '#util';
+import { DirectiveCallback, DirectiveContextValue, DirectiveMode, DirectiveOptions, DirectiveSymbol } from './types.ts';
 
 type ExecutionMode = 'ARGUMENT' | 'MODIFIERS' | 'START';
 
@@ -31,7 +31,7 @@ export default class Directive<TMode extends DirectiveMode = any> {
   execute(environment: Environment, document: Document, key: string, value: string): void {
     const source = key.replace(`m-${this.name}`, '');
     const modifiers: Record<string, true> = {};
-    let argument: string | null = null;
+    let argument: string | undefined = undefined;
 
     let mode: ExecutionMode = 'START';
     let index = 0;
@@ -75,24 +75,29 @@ export default class Directive<TMode extends DirectiveMode = any> {
         modifiers[buffer] = true;
     }
 
-    let getter: (() => any) | null = null;
+    let contextValue: DirectiveContextValue<TMode> = null;
 
     if (value) {
       switch (this.mode) {
         case 'BINDING':
-          getter = new Function(`with (this) return (${value});`).bind(environment.context);
+          contextValue = new Function(`with (this) return (${value});`).bind(environment.context);
           break;
         case 'EVENT':
-          getter = isValidIdentifier(value) && typeof environment.context[CONTEXT_PROXY_SYMBOL][value] == 'function' ? environment.context[value]
+          contextValue = isValidIdentifier(value) && typeof environment.context[CONTEXT_PROXY_SYMBOL][value] == 'function' ? environment.context[value]
             : new Function(`with (this) return ${isFunctionExpression(value) ? `(${value});`
-              : `function($event) { ${value} };`}`).apply(environment);
+              : `function($event) { ${value} };`}`).apply(environment.context);
+          break;
+        case 'MODEL':
+          contextValue = isValidAccessor(value) ? {
+            set: Function('value', `with (this) (${value} = value);`).bind(environment.context),
+          } as DirectiveContextValue<TMode> : null;
           break;
       }
     }
 
     return this.callback(document, {
       argument,
-      value: getter,
+      value: contextValue,
       modifiers,
     })
   }

@@ -1,19 +1,20 @@
 import { ParseAttributeMap } from '#compilation';
 import { type Environment } from '#core';
-import { Effect } from '#reactivity';
-import { stringify } from '#util';
+import { stringify, toCamelCase } from '#util';
 import Renderer from '../Renderer.ts';
+import { AttributeModel } from '../types.ts';
 import Document from './Document.ts';
 import { EntityOptions, Entity } from './types.ts';
 
 export default class Element extends Document {
+  private static readonly MODELED_TAGS_REGEXP: RegExp = /^(input)$/;
+
   private readonly attributes: ParseAttributeMap;
   private readonly children: readonly Entity[];
   private readonly environment: Environment;
   private readonly root: globalThis.Element;
   private readonly tag: string;
   private readonly target: ParentNode;
-
 
   constructor(tag: string, options: EntityOptions) {
     super();
@@ -32,14 +33,25 @@ export default class Element extends Document {
       : [];
   }
 
+  model(name: string, model: AttributeModel): void {
+    name = toCamelCase(name);
+
+    if (!Element.MODELED_TAGS_REGEXP.test(this.tag) || name != 'modelValue')
+      return;
+
+    (this.events['input'] ??= new Set).add(event => model.set((event.target as HTMLInputElement).value));
+  }
+
   mount(): void {
     this.init();
 
     for (const effect of this.effects)
       effect.engage();
 
-    for (const type in this.events)
-      this.root.addEventListener(type, this.events[type]);
+    for (const type in this.events) {
+      for (const listener of this.events[type])
+        this.root.addEventListener(type, listener);
+    }
 
     for (const child of this.children)
       child.mount();
@@ -51,8 +63,10 @@ export default class Element extends Document {
     for (const effect of this.effects)
       effect.disengage();
 
-    for (const type in this.events)
-      this.root.removeEventListener(type, this.events[type]);
+    for (const type in this.events) {
+      for (const listener of this.events[type])
+        this.root.removeEventListener(type, listener);
+    }
 
     for (const child of this.children)
       child.unmount();

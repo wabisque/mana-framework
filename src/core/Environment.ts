@@ -1,5 +1,5 @@
-import { AttributePair, ComponentDefinition, ComponentRegistry, type Document, EntityProxiedContext } from '#rendering';
-import { proxifyEntityContext, toKebabCase } from '#util';
+import { ComponentDefinition, ComponentRegistry, type Document, EntityProxiedContext, proxifyEntityContext } from '#rendering';
+import { toKebabCase } from '#util';
 import { EnvironmentContext, EnvironmentOptions } from './types';
 
 export default class Environment {

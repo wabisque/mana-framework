@@ -1,4 +1,12 @@
-import { Component, ComponentRegistry, EntityOptions, ComponentDefinition, Directive, DirectiveOptions, DirectiveCallback } from '#rendering';
+import {
+  Component,
+  ComponentRegistry,
+  EntityOptions,
+  ComponentDefinition,
+  Directive,
+  DirectiveOptions,
+  DirectiveCallback
+} from '#rendering';
 import { toKebabCase } from '#util';
 import Environment from './Environment.ts';
 
@@ -17,7 +25,8 @@ export default class Application {
         name: 'bind',
         symbol: ':',
         mode: 'BINDING',
-        callback(document, context) {
+        callback(document,
+          context) {
           if (!context.value)
             throw new SyntaxError('Invalid expression.');
 
@@ -47,6 +56,16 @@ export default class Application {
               return context.value?.call(this, event);
             });
           }
+        },
+      }),
+      new Directive({
+        name: 'model',
+        mode: 'MODEL',
+        callback(document, context) {
+          if (!context.value)
+            throw new SyntaxError('Invalid expression.');
+
+          document.model(context.argument ?? 'model-value', context.value);
         },
       }),
     ];

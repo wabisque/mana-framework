@@ -1,8 +1,15 @@
+import { Getter, Setter } from '#!';
 import type { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import type { Document } from '#rendering';
 
 export interface AttributeContext {
-  [key: string]: () => any;
+  [key: string]: Getter;
+}
+
+export interface AttributeModel<TValue = any> {
+  argument: string,
+  modifiers: DirectiveModifiers,
+  set: Setter<TValue>;
 }
 
 export type AttributeProxiedContext<TContext extends AttributeContext = any> = {
@@ -10,14 +17,21 @@ export type AttributeProxiedContext<TContext extends AttributeContext = any> = {
 } & { readonly [CONTEXT_PROXY_SYMBOL]: TContext };
 
 export interface DirectiveContext<TMode extends DirectiveMode = any> {
-  argument: string | null;
-  value: (TMode extends 'EVENT' ? EventListener : () => any) | null;
-  modifiers: Record<string, true>;
+  argument?: string;
+  value: DirectiveContextValue<TMode>;
+  modifiers: DirectiveModifiers;
 }
+
+export type DirectiveContextValue<TMode extends DirectiveMode = any> = (TMode extends 'EVENT' ? EventListener
+  : (TMode extends 'MODEL' ? AttributeModel : Getter)) | null;
 
 export type DirectiveCallback<TMode extends DirectiveMode = any> = (document: Document, context: DirectiveContext<TMode>) => void
 
-export type DirectiveMode = 'BINDING' | 'EVENT';
+export type DirectiveMode = 'BINDING' | 'EVENT' | 'MODEL';
+
+export interface DirectiveModifiers {
+  [key: string]: boolean;
+};
 
 export interface DirectiveOptions<TMode extends DirectiveMode = any> {
   callback: DirectiveCallback<TMode>;
@@ -29,5 +43,5 @@ export interface DirectiveOptions<TMode extends DirectiveMode = any> {
 export type DirectiveSymbol = ':' | '@';
 
 export interface EventContext {
-  [key: string]: EventListener;
+  [key: string]: Set<EventListener>;
 }

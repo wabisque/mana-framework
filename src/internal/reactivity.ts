@@ -1,6 +1,10 @@
 import { type Effect } from '#reactivity';
 
-export const TRIGGER_EFFECT: symbol = Symbol('Calls the listener on an effect.');
+export const REACTIVE_EFFECTS: symbol = Symbol('Reference to the effects of a reactive object.');
+
+export const REACTIVE_TARGET: symbol = Symbol('Reference to the target of a reactive object.');
+
+export const TRIGGER_EFFECT: symbol = Symbol('Caller for the listener of an effect.');
 
 const droppedEffects: WeakSet<Effect> = new WeakSet;
 let pinnedEffect: Effect | null = null;

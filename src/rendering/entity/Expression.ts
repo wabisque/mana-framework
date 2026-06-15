@@ -1,11 +1,13 @@
+import { Getter } from '#!';
 import { type Environment } from '#core';
 import { Effect } from '#reactivity';
+import { stringify } from '#util';
 import { Entity, EntityOptions } from './types.ts';
 
 export default class Expression implements Entity {
   private readonly effect: Effect;
   private readonly environment: Environment;
-  private readonly evaluate: () => any;
+  private readonly get: Getter;
   private readonly root: Text;
   private readonly target: ParentNode;
 
@@ -15,8 +17,8 @@ export default class Expression implements Entity {
 
     this.root = document.createTextNode(value);
 
-    this.evaluate = new Function(`with (this) return () => (${value});`).apply(this.environment.context);
-    this.effect = new Effect(() => this.root.textContent = this.evaluate());
+    this.get = new Function(`with (this) return () => (${value});`).apply(this.environment.context);
+    this.effect = new Effect(() => this.root.textContent = stringify(this.get()));
   }
 
   mount(): void {

@@ -1,6 +1,7 @@
 import { Lexer, ParseAttributeMap, Parser } from '#compilation';
 import { Environment } from '#core';
-import { proxifyEntityContext } from '#util';
+import { proxifyEntityContext } from '../helpers.ts';
+import { AttributeModel } from '../types.ts';
 import Document from './Document.ts';
 import Element from './Element.ts';
 import Fragment from './Fragment.ts';
@@ -22,6 +23,10 @@ export default class Component extends Document {
     this.target = options.target;
 
     this.root = null;
+  }
+
+  model(key: string, model: AttributeModel): void {
+    throw new Error('Method not implemented.');
   }
 
   mount(): void {

@@ -1,6 +1,6 @@
+import { Getter } from '#!';
 import Effect from './Effect.ts';
 import Signal from './Signal.ts';
-import { SignalGetter } from './types.ts';
 
 export default class Computed<TValue> extends Signal<TValue> {
   protected state!: TValue;
@@ -11,7 +11,7 @@ export default class Computed<TValue> extends Signal<TValue> {
     return this.state;
   }
 
-  constructor(getter: SignalGetter<TValue>) {
+  constructor(getter: Getter<TValue>) {
     super();
 
     new Effect(() => {

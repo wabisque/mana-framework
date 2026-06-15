@@ -1,6 +1,8 @@
+import { AttributeModel, Getter } from '#!';
 import { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import { Effect, SignalListener } from '#reactivity';
-import { proxifyAttributeContext } from '#util';
+import { toCamelCase } from '#util';
+import { proxifyAttributeContext } from '../helpers.ts';
 import { EventContext, AttributeProxiedContext } from '../types.ts';
 import { Entity } from './types.ts';
 
@@ -18,18 +20,19 @@ export default abstract class Document implements Entity {
     this.initialized = false;
   }
 
-  attr(key: string, value: () => any): void {
-    this.attrs[CONTEXT_PROXY_SYMBOL][key] = value;
+  attr(key: string, value: Getter): void {
+    this.attrs[CONTEXT_PROXY_SYMBOL][toCamelCase(key)] = value;
   }
 
   effect(listener: SignalListener): void {
     this.effects.add(new Effect(listener));
-
   }
 
   event(type: string, listener: EventListener): void {
-    this.events[type] = listener;
+    (this.events[toCamelCase(type)] ??= new Set).add(listener);
   }
+
+  abstract model(key: string, model: AttributeModel): void;
 
   abstract mount(): void;
 

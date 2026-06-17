@@ -5,7 +5,10 @@
   "type": "module",
   "main": "build/index.js",
   "imports": {
-    "#!": "./build/index.js"
+    "#!": "./build/index.js",
+    "#internal/*": "./build/internal/*.js",
+    "#react": "./build/react/index.js",
+    "#react/*": "./build/react/*.js"
   },
   "exports": {
     ".": {

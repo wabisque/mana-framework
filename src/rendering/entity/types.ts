@@ -1,4 +1,4 @@
-import { ParseAttributeMap, ParseNode } from '#compilation';
+import { ParseParameter, ParseNode } from '#compilation';
 import type { Environment } from '#core';
 import { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import type { Ref } from '#reactivity';
@@ -34,8 +34,8 @@ export interface Entity {
 }
 
 export interface EntityOptions {
-  attributes: ParseAttributeMap;
   children?: ParseNode[];
   environment: Environment;
+  parameters?: ParseParameter[];
   target: ParentNode;
 }

@@ -7,24 +7,23 @@ import {
   DirectiveOptions,
   DirectiveCallback
 } from '#rendering';
-import { toKebabCase } from '#util';
+import { isValidIdentifier, toKebabCase } from '#util';
 import Environment from './Environment.ts';
 
 export default class Application {
-  private readonly components: ComponentRegistry;
-  private readonly definition: ComponentDefinition;
-  private readonly directives: Directive[];
-  private root?: Component;
+  private readonly _components: ComponentRegistry;
+  private readonly _definition: ComponentDefinition;
+  private readonly _directives: Directive[];
+  private _root?: Component;
 
   constructor(options: ComponentDefinition) {
-    this.definition = options;
+    this._definition = options;
 
-    this.components = {};
-    this.directives = [
+    this._components = {};
+    this._directives = [
       new Directive({
         name: 'bind',
         symbol: ':',
-        mode: 'BINDING',
         callback(document,
           context) {
           if (!context.value)
@@ -37,7 +36,7 @@ export default class Application {
       new Directive({
         name: 'on',
         symbol: '@',
-        mode: 'EVENT',
+        raw: true,
         callback(document, context) {
           if (!context.value && !(context.argument && Object.keys(context.modifiers).length))
             throw new SyntaxError('Invalid expression.');
@@ -58,28 +57,27 @@ export default class Application {
           }
         },
       }),
-      new Directive({
-        name: 'model',
-        mode: 'MODEL',
-        callback(document, context) {
-          if (!context.value)
-            throw new SyntaxError('Invalid expression.');
+      // new Directive({
+      //   name: 'model',
+      //   callback(document, context) {
+      //     if (!context.value)
+      //       throw new SyntaxError('Invalid expression.');
 
-          document.model(context.argument ?? 'model-value', context.value);
-        },
-      }),
+      //     document.model(context.argument ?? 'model-value', context.value);
+      //   },
+      // }),
     ];
   }
 
   component(name: string, definition: ComponentDefinition): this {
-    this.components[toKebabCase(name)] = definition;
+    this._components[toKebabCase(name)] = definition;
 
     return this;
   }
 
-  directive(name: string, callback: DirectiveCallback<'BINDING'>): this;
+  directive(name: string, callback: DirectiveCallback): this;
   directive(name: string, options: Omit<DirectiveOptions, 'name' | 'symbol'>): this;
-  directive(name: string, callbackOrOptions: DirectiveCallback<'BINDING'> | Omit<DirectiveOptions, 'name' | 'symbol'>): this {
+  directive(name: string, callbackOrOptions: DirectiveCallback | Omit<DirectiveOptions, 'name' | 'symbol'>): this {
     let options = {
       ...typeof callbackOrOptions == 'function' ? {
         callback: callbackOrOptions,
@@ -89,40 +87,43 @@ export default class Application {
       symbol: undefined,
     };
 
-    this.directives.push(new Directive(options));
+    this._directives.push(new Directive(options));
 
     return this;
   }
 
-  mount(target: string): void {
-    if (this.root)
+  mount(target: Element | string): void {
+    if (this._root)
       return;
 
-    const targetEl = document.querySelector(target);
+    if (typeof target == 'string') {
+      const el = document.querySelector(target);
 
-    if (!targetEl)
-      throw new Error('Target element not found.');
+      if (!el)
+        throw new Error('Target element not found.');
+
+      target = el;
+    }
 
     const definition = {
-      ...this.definition,
-      template: this.definition.template || targetEl.innerHTML,
+      ...this._definition,
+      template: this._definition.template ?? target.innerHTML,
     };
     const options = {
-      attributes: {},
       environment: new Environment(
         {
-          components: this.components,
-          directives: this.directives,
+          components: this._components,
+          directives: this._directives,
         },
       ),
-      target: targetEl,
+      target,
     } satisfies EntityOptions;
 
-    targetEl.replaceChildren();
+    target.replaceChildren();
 
-    this.root = new Component(definition, options);
-    this.root.mount();
+    this._root = new Component(definition, options);
+    this._root.mount();
 
-    console.log(this.root);
+    console.log(this._root);
   }
 }

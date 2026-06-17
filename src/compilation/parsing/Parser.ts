@@ -4,75 +4,75 @@ import { PARSE_STRATEGIES } from '#internal/compilation';
 import { ParseExecutionOptions, ParseNode, ParseStrategy } from './types.ts';
 
 export default class Parser {
-  private readonly environment: Environment;
-  private readonly fetch: ParseExecutionOptions['fetch'];
-  private readonly peek: ParseExecutionOptions['peek'];
-  private index: number;
-  private nodes?: ParseNode[];
-  private readonly tokens: LexToken[];
+  private readonly _environment: Environment;
+  private readonly _fetch: ParseExecutionOptions['fetch'];
+  private readonly _peek: ParseExecutionOptions['peek'];
+  private _index: number;
+  private _nodes?: ParseNode[];
+  private readonly _tokens: LexToken[];
 
   constructor(tokens: LexToken[], environment: Environment) {
-    this.tokens = tokens;
-    this.environment = environment;
+    this._tokens = tokens;
+    this._environment = environment;
 
-    this.index = 0;
+    this._index = 0;
 
-    this.fetch = (index = this.index) => {
+    this._fetch = (index = this._index) => {
       const options: ParseExecutionOptions = {
-        environment: this.environment,
-        fetch: this.fetch,
-        peek: this.peek,
+        environment: this._environment,
+        fetch: this._fetch,
+        peek: this._peek,
       };
       let found: ParseStrategy | null = null;
 
       for (const strategy of PARSE_STRATEGIES) {
-        if ((!found || found.priority >= 0 && (strategy.priority > found.priority || strategy.priority < 0)) && strategy.matches(this.tokens, index, options))
+        if ((!found || found.priority >= 0 && (strategy.priority > found.priority || strategy.priority < 0)) && strategy.matches(this._tokens, index, options))
           found = strategy;
       }
 
       return found;
     };
 
-    this.peek = (index = this.index) => {
-      return this.fetch(index)?.execute(this.tokens, index, {
-        environment: this.environment,
-        fetch: this.fetch,
-        peek: this.peek
+    this._peek = (index = this._index) => {
+      return this._fetch(index)?.execute(this._tokens, index, {
+        environment: this._environment,
+        fetch: this._fetch,
+        peek: this._peek
       }) ?? null;
     };
   }
 
   parse(): ParseNode[] {
-    if (!this.nodes) {
-      this.nodes = [];
+    if (!this._nodes) {
+      this._nodes = [];
 
-      while (this.index < this.tokens.length) {
-        const strategy = this.fetch();
+      while (this._index < this._tokens.length) {
+        const strategy = this._fetch();
         const result = strategy
-          ? strategy.execute(this.tokens, this.index, {
-            environment: this.environment,
-            fetch: this.fetch,
-            peek: this.peek,
+          ? strategy.execute(this._tokens, this._index, {
+            environment: this._environment,
+            fetch: this._fetch,
+            peek: this._peek,
           })
           : null;
 
         if (result) {
-          this.index = result.next;
-          this.nodes.push(result.node);
+          this._index = result.next;
+          this._nodes.push(result.node);
         } else
-          this.index++;
+          this._index++;
       }
 
-      for (const node of this.nodes) {
-        const index = this.nodes.indexOf(node);
-        const previous = this.nodes[index - 1];
-        const next = this.nodes[index + 1];
+      for (const node of this._nodes) {
+        const index = this._nodes.indexOf(node);
+        const previous = this._nodes[index - 1];
+        const next = this._nodes[index + 1];
 
         if (node.type == 'TEXT' && !node.value.trim() && previous?.type != 'EXPRESSION' && next?.type != 'EXPRESSION')
-          this.nodes.splice(index, 1);
+          this._nodes.splice(index, 1);
       }
     }
 
-    return this.nodes;
+    return this._nodes;
   }
 }

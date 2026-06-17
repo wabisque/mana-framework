@@ -1,4 +1,4 @@
-export type LexMode = 'DEFAULT' | 'EXPRESSION' | 'TAG' | 'TAG_ATTRIBUTE' | 'TAG_VALUE';
+export type LexMode = 'DEFAULT' | 'EXPRESSION' | 'PARAMETER_NAME' | 'PARAMETER_VALUE' | 'TAG';
 
 export interface LexExecutionOptions {
   mode: LexMode;
@@ -17,7 +17,7 @@ export interface LexStrategy {
   matches(source: string, index: number, options: LexExecutionOptions): boolean;
 }
 
-export type LexTokenType = 'EXPRESSION' | 'EXPRESSION_CAP' | 'EXPRESSION_TAB' | 'TAG' | 'TAG_ASSIGN' | 'TAG_ATTRIBUTE' | 'TAG_CAP' | 'TAG_SLASHED_CAP' | 'TAG_SLASHED_TAB' | 'TAG_SPACE' | 'TAG_TAB' | 'TAG_VALUE' | 'TEXT' | 'VOID_TAG' | 'VOID_TAG_VALUE';
+export type LexTokenType = 'EXPRESSION' | 'EXPRESSION_CAP' | 'EXPRESSION_TAB' | 'PARAMETER_ASSIGNMENT' | 'PARAMETER_NAME' | 'TAG' | 'TAG_CAP' | 'TAG_SLASHED_CAP' | 'TAG_SLASHED_TAB' | 'SPACE' | 'TAG_TAB' | 'TAG_VALUE' | 'TEXT' | 'VOID_PARAMETER_VALUE' | 'VOID_TAG';
 
 export interface LexToken {
   type: LexTokenType;

@@ -2,46 +2,57 @@ import { Getter, Setter } from '#!';
 import type { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import type { Document } from '#rendering';
 
-export interface AttributeContext {
-  [key: string]: Getter;
-}
+export type Attribute = BindingAttribute | EventAttribute | PlainAttribute;
 
-export interface AttributeModel<TValue = any> {
-  argument: string,
-  modifiers: DirectiveModifiers,
-  set: Setter<TValue>;
+export type AttributeAction<TValue = any> = (value: TValue) => void;
+
+export interface AttributeContext {
+  [key: string]: Attribute | Attribute[];
 }
 
 export type AttributeProxiedContext<TContext extends AttributeContext = any> = {
-  readonly [key in keyof TContext]: ReturnType<TContext[key]>;
-} & { readonly [CONTEXT_PROXY_SYMBOL]: TContext };
+  readonly [key in keyof TContext]: TContext[key] extends Attribute[] ? string
+  : (TContext[key] extends BindingAttribute ? ReturnType<TContext[key]['value']>
+    : TContext[key] extends PlainAttribute ? TContext[key]['value'] : never);
+} & { readonly [CONTEXT_PROXY_SYMBOL]: Attribute[] };
 
-export interface DirectiveContext<TMode extends DirectiveMode = any> {
+export interface BindingAttribute<TValue = any> {
+  type: 'BINDING';
+  name: string;
+  value: Getter<TValue>;
+}
+
+export interface DirectiveContext {
   argument?: string;
-  value: DirectiveContextValue<TMode>;
+  value: string | Getter;
   modifiers: DirectiveModifiers;
 }
 
-export type DirectiveContextValue<TMode extends DirectiveMode = any> = (TMode extends 'EVENT' ? EventListener
-  : (TMode extends 'MODEL' ? AttributeModel : Getter)) | null;
-
-export type DirectiveCallback<TMode extends DirectiveMode = any> = (document: Document, context: DirectiveContext<TMode>) => void
-
-export type DirectiveMode = 'BINDING' | 'EVENT' | 'MODEL';
+export type DirectiveCallback = (document: Document, context: DirectiveContext) => void
 
 export interface DirectiveModifiers {
   [key: string]: boolean;
 };
 
-export interface DirectiveOptions<TMode extends DirectiveMode = any> {
-  callback: DirectiveCallback<TMode>;
-  mode: TMode;
+export interface DirectiveOptions {
+  callback: DirectiveCallback;
   name: string;
+  raw?: boolean;
   symbol?: DirectiveSymbol;
 }
 
 export type DirectiveSymbol = ':' | '@';
 
-export interface EventContext {
-  [key: string]: Set<EventListener>;
+export interface EventAttribute<TListener extends EventListener = any> {
+  type: 'EVENT';
+  listener: TListener;
+  name: string;
+}
+
+export type EventListener = (...args: any[]) => void;
+
+export interface PlainAttribute {
+  type: 'PLAIN';
+  name: string;
+  value: string;
 }

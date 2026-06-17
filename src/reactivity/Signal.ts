@@ -3,7 +3,7 @@ import type Effect from './Effect.ts';
 
 export default abstract class Signal<TValue> {
   private readonly effects: Set<Effect>;
-  protected abstract state: TValue;
+  protected abstract _value: TValue;
 
   abstract get value(): TValue;
   abstract set value(value: TValue);

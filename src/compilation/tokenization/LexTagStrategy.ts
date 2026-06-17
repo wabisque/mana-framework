@@ -18,7 +18,7 @@ export default class LexTagStrategy implements LexStrategy {
     if (!buffer)
       return null;
 
-    options.switch('TAG_ATTRIBUTE');
+    options.switch('PARAMETER_NAME');
 
     return {
       next: index,

@@ -1,6 +1,6 @@
 import { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
 
-export default class LexTagAssignStrategy implements LexStrategy {
+export default class LexParameterAssignmentStrategy implements LexStrategy {
   readonly priority: number;
 
   constructor() {
@@ -10,12 +10,12 @@ export default class LexTagAssignStrategy implements LexStrategy {
   execute(source: string, index: number, options: LexExecutionOptions): LexExecutionResult {
     const value = source[index];
 
-    options.switch('TAG_VALUE');
+    options.switch('PARAMETER_VALUE');
 
     return {
       next: index + value.length,
       token: {
-        type: 'TAG_ASSIGN',
+        type: 'PARAMETER_ASSIGNMENT',
         value,
         source: value,
       },
@@ -23,6 +23,6 @@ export default class LexTagAssignStrategy implements LexStrategy {
   }
 
   matches(source: string, index: number, options: LexExecutionOptions): boolean {
-    return options.mode == 'TAG_ATTRIBUTE' && source[index] == '=';
+    return options.mode == 'PARAMETER_NAME' && source[index] == '=';
   }
 }

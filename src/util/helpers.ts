@@ -1,14 +1,14 @@
 type FunctionCheckMode = 'ARROW' | 'ARROW_ARGS' | 'ARROW_BODY' | 'ARROW_COMMENT' | 'ARROW_COMMENT_ARGS' | 'ARROW_END' | 'FUNCTION' | 'FUNCTION_ARGS' | 'FUNCTION_BODY' | 'FUNCTION_COMMENT' | 'FUNCTION_COMMENT_ARGS' | 'FUNCTION_END' | 'FUNCTION_NAME' | 'FUNCTION_SCOPE' | 'START';
 
-const FUNCTION_EXPRESSION_ALL_BRACE_REGEXP: RegExp = /^[{[('"`]/;
-const FUNCTION_EXPRESSION_BRACKET_BRACE_REGEXP: RegExp = /^[{[(]/;
-const FUNCTION_EXPRESSION_ESCAPE_REGEXP: RegExp = /^\\./;
-const FUNCTION_EXPRESSION_STRING_BRACE_REGEXP: RegExp = /^['"`]/;
+const FUNCTION_EXPRESSION_ALL_BRACE_REGEXP = /^[{[('"`]/;
+const FUNCTION_EXPRESSION_BRACKET_BRACE_REGEXP = /^[{[(]/;
+const FUNCTION_EXPRESSION_ESCAPE_REGEXP = /^\\./;
+const FUNCTION_EXPRESSION_STRING_BRACE_REGEXP = /^['"`]/;
 
-const FUNCTION_EXPRESSION_ARROW_REGEXP: RegExp = /^\s*=>\s*(?=[^;])/;
-const FUNCTION_EXPRESSION_FUNCTION_REGEXP: RegExp = /^function\s*(?=[A-Za-z_$(])/;
-const FUNCTION_EXPRESSION_FUNCTION_NAME_REGEXP: RegExp = /^[A-Za-z_$][A-Za-z\d_$]\s*(?=[(])/;
-const FUNCTION_EXPRESSION_SPACE_REGEXP: RegExp = /^\s+/;
+const FUNCTION_EXPRESSION_ARROW_REGEXP = /^\s*=>\s*(?=[^;])/;
+const FUNCTION_EXPRESSION_FUNCTION_REGEXP = /^function\s*(?=[A-Za-z_$(])/;
+const FUNCTION_EXPRESSION_FUNCTION_NAME_REGEXP = /^[A-Za-z_$][A-Za-z\d_$]\s*(?=[(])/;
+const FUNCTION_EXPRESSION_SPACE_REGEXP = /^\s+/;
 
 const FUNCTION_EXPRESSION_BRACE_ENDS = {
   '}': '{',
@@ -19,6 +19,17 @@ const FUNCTION_EXPRESSION_BRACE_ENDS = {
 const VALID_ACCESSOR_REGEXP = /^(?:[A-Za-z_$][A-Za-z\d_$]*)(?:\.[A-Za-z_$][A-Za-z\d_$]*|\[.+\])*$/;
 const VALID_IDENTIFIER_REGEXP = /^[A-Za-z_$][A-Za-z\d_$]*$/;
 const VALID_PROP_NAME_REGEXP = /^[A-Za-z_$][A-Za-z\d_$]*(-[A-Za-z\d_$]+)*$/;
+
+const CAMEL_CASE_REPLACER = [
+  [/^[A-Z]/, ($0: string) => $0.toLowerCase()],
+  [/(?<=[A-Za-z\d$_-])[_-]([A-Za-z\d$_])/, (_: string, $1: string) => $1.toUpperCase()],
+] as const;
+
+const KEBAB_CASE_REPLACER = [
+  [/_/g, '-'],
+  [/(?<=[A-Za-z\d\$])[A-Z]/g, ($0: string) => `-${$0.toLowerCase()}`],
+  [/(?:^)?[A-Z]/g, ($0: string) => $0.toLowerCase()],
+] as const;
 
 export function isFunctionExpression(string: string): boolean {
   let mode: FunctionCheckMode = 'START';
@@ -166,16 +177,16 @@ export function stringify(value: any): string {
 }
 
 export function toCamelCase(string: string): string {
-  return string
-    .replace(/[-_\s]+(.)?/g, (_, $1) => $1.toUpperCase());
+  return CAMEL_CASE_REPLACER.reduce((string, args) => string.replace(args[0], args[1] as any), string);
+
 }
 
 export function toKebabCase(string: string): string {
-  return string
-    .replace(/^[A-Z]/g, $0 => $0.toLowerCase())
-    .replace(/[A-Z]/g, $0 => `-${$0.toLowerCase()}`)
-    .replace(/[-_\s]+/g, '-');
+  return KEBAB_CASE_REPLACER.reduce((string, args) => string.replace(args[0], args[1] as any), string);
 }
+
+// @ts-ignore
+window.toCamelCase = toCamelCase;
 
 export function toPascalCase(string: string): string {
   return string

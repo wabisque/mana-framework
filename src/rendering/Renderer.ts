@@ -3,24 +3,24 @@ import { Entity, EntityOptions } from '#rendering/entity';
 import Resolver from './Resolver.ts';
 
 export default class Renderer {
-  private entities?: Entity[];
-  private readonly nodes: ParseNode[];
-  private readonly resolver: Resolver;
+  private _entities?: Entity[];
+  private readonly _nodes: ParseNode[];
+  private readonly _resolver: Resolver;
 
   constructor(nodes: ParseNode[], options: Pick<EntityOptions, 'environment' | 'target'>) {
-    this.nodes = nodes;
+    this._nodes = nodes;
 
-    this.resolver = new Resolver(options);
+    this._resolver = new Resolver(options);
   }
 
   render(): Entity[] {
-    if (!this.entities) {
-      this.entities = [];
+    if (!this._entities) {
+      this._entities = [];
 
-      for (const node of this.nodes)
-        this.entities.push(this.resolver.resolve(node));
+      for (const node of this._nodes)
+        this._entities.push(this._resolver.resolve(node));
     }
 
-    return this.entities;
+    return this._entities;
   }
 }

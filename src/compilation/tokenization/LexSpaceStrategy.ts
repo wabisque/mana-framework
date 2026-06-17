@@ -1,7 +1,7 @@
 import { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
 
-export default class LexTagSpaceStrategy implements LexStrategy {
-  private static readonly MATCH_REGEXP: RegExp = /^\s+/;
+export default class LexSpaceStrategy implements LexStrategy {
+  private static readonly _MATCH_REGEXP: RegExp = /^\s+/;
 
   readonly priority: number;
 
@@ -10,15 +10,15 @@ export default class LexTagSpaceStrategy implements LexStrategy {
   }
 
   execute(source: string, index: number, options: LexExecutionOptions): LexExecutionResult {
-    const [value] = source.slice(index).match(LexTagSpaceStrategy.MATCH_REGEXP)!;
+    const [value] = source.slice(index).match(LexSpaceStrategy._MATCH_REGEXP)!;
 
     if (options.mode == 'TAG')
-      options.switch('TAG_ATTRIBUTE');
+      options.switch('PARAMETER_NAME');
 
     return {
       next: index + value.length,
       token: {
-        type: 'TAG_SPACE',
+        type: 'SPACE',
         value: ' ',
         source: value,
       },
@@ -26,7 +26,7 @@ export default class LexTagSpaceStrategy implements LexStrategy {
   }
 
   matches(source: string, index: number, options: LexExecutionOptions): boolean {
-    return (options.mode == 'TAG' || options.mode == 'TAG_ATTRIBUTE' || options.mode == 'TAG_VALUE')
-      && LexTagSpaceStrategy.MATCH_REGEXP.test(source.slice(index));
+    return (options.mode == 'TAG' || options.mode == 'PARAMETER_NAME' || options.mode == 'PARAMETER_VALUE')
+      && LexSpaceStrategy._MATCH_REGEXP.test(source.slice(index));
   }
 }

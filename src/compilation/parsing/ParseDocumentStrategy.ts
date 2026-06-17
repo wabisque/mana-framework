@@ -1,13 +1,16 @@
 import { LexToken } from '#compilation/tokenization';
-import { ParseAttributeMap, ParseExecutionOptions, ParseExecutionResult, ParseNode, ParseStrategy } from './types.ts';
+import { isAutoClosing } from '#internal/compilation';
+import {
+  ParseParameter,
+  ParseExecutionOptions,
+  ParseExecutionResult,
+  ParseNode,
+  ParseStrategy
+} from './types.ts';
 
-type ExecutionMode = 'CONTENT' | 'END' | 'END_TAG' | 'PROP' | 'PROP_ASSIGNED' | 'PROP_WAITING';
+type ExecutionMode = 'CONTENT' | 'END' | 'END_TAG' | 'PARAMETER' | 'PARAMETER_ASSIGNED' | 'PARAMETER_WAITING';
 
 export default class ParseDocumentStrategy implements ParseStrategy {
-  private static readonly CONTENTLESS_TAGS: string[] = [
-    'input',
-  ];
-
   readonly priority: number;
 
   constructor() {
@@ -21,10 +24,12 @@ export default class ParseDocumentStrategy implements ParseStrategy {
       throw new Error('Invalid tag name');
 
     const definition = options.environment.resolveComponent(tag.value);
-    const attributes: ParseAttributeMap = {};
+    const parameters: ParseParameter[] = [];
     const children: ParseNode[] = [];
-    let mode: ExecutionMode = 'PROP';
-    let prop: LexToken | null = null;
+
+    let mode: ExecutionMode = 'PARAMETER';
+    let assigned = false;
+    let name: LexToken | null = null;
 
     index++;
 
@@ -63,7 +68,7 @@ export default class ParseDocumentStrategy implements ParseStrategy {
         case 'END_TAG':
           switch (token.type) {
             case 'TAG_CAP':
-            case 'TAG_SPACE':
+            case 'SPACE':
               index++;
 
               if (token.type == 'TAG_CAP')
@@ -73,61 +78,73 @@ export default class ParseDocumentStrategy implements ParseStrategy {
             default:
               throw new Error(`Unexpected token ${token.type}`);
           }
-        case 'PROP':
-        case 'PROP_WAITING':
+        case 'PARAMETER':
+        case 'PARAMETER_WAITING':
           switch (token.type) {
-            case 'TAG_SPACE':
+            case 'SPACE':
               break;
-            case 'TAG_ATTRIBUTE':
+            case 'PARAMETER_NAME':
             case 'TAG_CAP':
             case 'TAG_SLASHED_CAP':
             case 'TAG_VALUE':
-              if (mode == 'PROP' && token.type == 'TAG_VALUE')
+              if (mode == 'PARAMETER' && token.type == 'TAG_VALUE')
                 throw new Error(`Unexpected token ${token.type}`);
 
-              if (prop && !Object.hasOwn(attributes, prop.value))
-                attributes[prop.value] = token.type == 'TAG_VALUE' ? token.value : '';
+              if (name) {
+                parameters.push({
+                  name: name.value,
+                  value: token.type == 'TAG_VALUE' ? token.value : '',
+                  assigned,
+                });
+              }
 
               mode = token.type == 'TAG_CAP' ? 'CONTENT' : mode;
-              prop = token.type == 'TAG_ATTRIBUTE' ? token : null;
+              name = token.type == 'PARAMETER_NAME' ? token : null;
+              assigned = false;
 
-              if (token.type == 'TAG_SLASHED_CAP' || token.type == 'TAG_CAP' && !definition && this.isContentless(tag.value)) {
+              if (token.type == 'TAG_SLASHED_CAP' || token.type == 'TAG_CAP' && !definition && isAutoClosing(tag.value)) {
                 index++;
 
                 break loop;
               }
 
               break;
-            case 'TAG_ASSIGN':
+            case 'PARAMETER_ASSIGNMENT':
             default:
-              if (!prop)
+              if (!name)
                 throw new Error(`Unexpected token ${token.type}`);
 
-              mode = token.type == 'TAG_ASSIGN' ? 'PROP_ASSIGNED' : mode;
+              mode = token.type == 'PARAMETER_ASSIGNMENT' ? 'PARAMETER_ASSIGNED' : mode;
           }
 
           index++;
           break;
-        case 'PROP_ASSIGNED':
+        case 'PARAMETER_ASSIGNED':
+          assigned = true;
+
           switch (token.type) {
             case 'TAG_CAP':
             case 'TAG_SLASHED_CAP':
             case 'TAG_VALUE':
-              if (!Object.hasOwn(attributes, prop!.value))
-                attributes[prop!.value] = token.type == 'TAG_VALUE' ? token.value : '';
+              parameters.push({
+                name: name!.value,
+                value: token.type == 'TAG_VALUE' ? token.value : '',
+                assigned,
+              });
 
-              mode = token.type == 'TAG_CAP' ? 'CONTENT' : 'PROP';
-              prop = null;
+              mode = token.type == 'TAG_CAP' ? 'CONTENT' : 'PARAMETER';
+              name = null;
+              assigned = false;
 
-              if (token.type == 'TAG_SLASHED_CAP' || token.type == 'TAG_CAP' && !definition && this.isContentless(tag.value)) {
+              if (token.type == 'TAG_SLASHED_CAP' || token.type == 'TAG_CAP' && !definition && isAutoClosing(tag.value)) {
                 index++;
 
                 break loop;
               }
 
               break;
-            case 'TAG_SPACE':
-              mode = 'PROP_WAITING';
+            case 'SPACE':
+              mode = 'PARAMETER_WAITING';
               break;
             default:
               throw new Error(`Unexpected token ${token.type}`);
@@ -154,14 +171,14 @@ export default class ParseDocumentStrategy implements ParseStrategy {
         type: 'COMPONENT',
         definition,
         tag: tag.value,
-        attributes,
+        parameters,
         children,
       };
     } else {
       node = {
         type: 'ELEMENT',
         tag: tag.value,
-        attributes,
+        parameters,
         children,
       };
     }
@@ -174,9 +191,5 @@ export default class ParseDocumentStrategy implements ParseStrategy {
 
   matches(tokens: LexToken[], index: number): boolean {
     return tokens[index]?.type == 'TAG_TAB' && (tokens[index + 1]?.type == 'TAG' || tokens[index + 1]?.type == 'VOID_TAG');
-  }
-
-  private isContentless(tag: string): boolean {
-    return ParseDocumentStrategy.CONTENTLESS_TAGS.includes(tag);
   }
 }

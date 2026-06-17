@@ -1,23 +1,23 @@
 import { Entity, EntityOptions } from './types.ts';
 
 export default class Text implements Entity {
-  private readonly content: string;
-  private readonly root: globalThis.Text;
-  private readonly target: ParentNode;
+  private readonly _content: string;
+  private readonly _root: globalThis.Text;
+  private readonly _target: ParentNode;
 
 
   constructor(content: string, options: Pick<EntityOptions, 'target'>) {
-    this.content = content;
-    this.target = options.target;
+    this._content = content;
+    this._target = options.target;
 
-    this.root = document.createTextNode(this.content);
+    this._root = document.createTextNode(this._content);
   }
 
   mount(): void {
-    this.target.appendChild(this.root);
+    this._target.appendChild(this._root);
   }
 
   unmount(): void {
-    this.root.parentElement?.removeChild(this.root);
+    this._root.parentElement?.removeChild(this._root);
   }
 }

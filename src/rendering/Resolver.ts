@@ -3,21 +3,23 @@ import { type Environment } from '#core';
 import { Component, Element, Entity, EntityOptions, Expression, Text } from '#rendering/entity';
 
 export default class Resolver {
-  private readonly environment: Environment;
-  private readonly target: ParentNode;
+  private readonly _environment: Environment;
+  private readonly _target: ParentNode;
 
   constructor(options: Pick<EntityOptions, 'environment' | 'target'>) {
-    this.environment = options.environment;
-    this.target = options.target;
+    this._environment = options.environment;
+    this._target = options.target;
   }
 
   resolve(node: ParseNode): Entity {
-    const options = {
-      attributes: 'attributes' in node ? node.attributes : {},
+    const options: EntityOptions = {
       children: 'children' in node ? node.children : undefined,
-      environment: this.environment,
-      target: this.target,
-    } satisfies EntityOptions;
+      environment: this._environment,
+      target: this._target,
+    };
+
+    if ('parameters' in node)
+      options.parameters = node.parameters;
 
     switch (node.type) {
       case 'COMPONENT':

@@ -1,7 +1,7 @@
 import { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
 
 export default class LexTagTabStrategy implements LexStrategy {
-  private static readonly MATCH_REGEXP: RegExp = /^<\/?/;
+  private static readonly _MATCH_REGEXP: RegExp = /^<\/?/;
 
   readonly priority: number;
 
@@ -10,7 +10,7 @@ export default class LexTagTabStrategy implements LexStrategy {
   }
 
   execute(source: string, index: number, options: LexExecutionOptions): LexExecutionResult {
-    const [value] = source.slice(index).match(LexTagTabStrategy.MATCH_REGEXP)!;
+    const [value] = source.slice(index).match(LexTagTabStrategy._MATCH_REGEXP)!;
 
     options.switch('TAG');
 
@@ -25,6 +25,6 @@ export default class LexTagTabStrategy implements LexStrategy {
   }
 
   matches(source: string, index: number, options: LexExecutionOptions): boolean {
-    return options.mode == 'DEFAULT' && LexTagTabStrategy.MATCH_REGEXP.test(source.slice(index));
+    return options.mode == 'DEFAULT' && LexTagTabStrategy._MATCH_REGEXP.test(source.slice(index));
   }
 }

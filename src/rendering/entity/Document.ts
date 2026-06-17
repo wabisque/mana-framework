@@ -1,40 +1,63 @@
-import { AttributeModel, Getter } from '#!';
+import { AttributeContext, Getter } from '#!';
 import { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import { Effect, SignalListener } from '#reactivity';
 import { toCamelCase } from '#util';
-import { proxifyAttributeContext } from '../helpers.ts';
-import { EventContext, AttributeProxiedContext } from '../types.ts';
+// import { proxifyAttributeContext } from '../helpers.ts';
+import { Attribute, EventListener } from '../types.ts';
 import { Entity } from './types.ts';
 
 export default abstract class Document implements Entity {
-  protected readonly attrs: AttributeProxiedContext;
-  protected readonly effects: Set<Effect>;
-  protected readonly events: EventContext;
-  protected initialized: boolean;
+  protected readonly _attributes: AttributeContext;
+  protected _booted: boolean;
 
   constructor() {
-    this.attrs = proxifyAttributeContext({});
-    this.events = {};
-    this.effects = new Set;
+    this._attributes = {};
 
-    this.initialized = false;
+    this._booted = false;
   }
 
-  attr(key: string, value: Getter): void {
-    this.attrs[CONTEXT_PROXY_SYMBOL][toCamelCase(key)] = value;
+  attr(name: string, value: string | Getter): void {
+    if (this._booted)
+      throw new Error('Cannot set attributes after document boot.');
+
+    if (Object.hasOwn(this._attributes, name)) {
+      const valid = (name == 'class' || name == 'style')
+        && !Array.isArray(this._attributes[name])
+        && (typeof this._attributes[name] == 'string' && typeof value != 'string'
+          || typeof this._attributes[name] != 'string' && typeof value == 'string');
+
+      if (!valid)
+        throw new Error('Attribute already set.');
+
+      this._attributes[name] = [
+        this._attributes[name] as Attribute,
+        {
+          type: typeof value == 'string' ? 'PLAIN' : 'BINDING',
+          name,
+          value
+        } as Attribute
+      ];
+    } else {
+      this._attributes[name] = {
+        type: typeof value == 'string' ? 'PLAIN' : 'BINDING',
+        name,
+        value
+      } as Attribute;
+    }
   }
 
-  effect(listener: SignalListener): void {
-    this.effects.add(new Effect(listener));
+  event(name: string, value: EventListener): void {
+    if (this._booted)
+      throw new Error('Cannot set attributes after document boot.');
+
+
   }
 
-  event(type: string, listener: EventListener): void {
-    (this.events[toCamelCase(type)] ??= new Set).add(listener);
-  }
-
-  abstract model(key: string, model: AttributeModel): void;
+  // abstract model(key: string, model: AttributeModel): void;
 
   abstract mount(): void;
 
   abstract unmount(): void;
+
+  protected abstract boot(): void;
 }

@@ -1,6 +1,6 @@
 import { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts';
 
-export default class LexTagAttributeStrategy implements LexStrategy {
+export default class LexParameterNameStrategy implements LexStrategy {
   readonly priority: number;
 
   constructor() {
@@ -20,7 +20,7 @@ export default class LexTagAttributeStrategy implements LexStrategy {
     return {
       next: index,
       token: {
-        type: 'TAG_ATTRIBUTE',
+        type: 'PARAMETER_NAME',
         value: buffer,
         source: buffer,
       },
@@ -28,6 +28,6 @@ export default class LexTagAttributeStrategy implements LexStrategy {
   }
 
   matches(source: string, index: number, options: LexExecutionOptions): boolean {
-    return options.mode == 'TAG_ATTRIBUTE';
+    return options.mode == 'PARAMETER_NAME';
   }
 }

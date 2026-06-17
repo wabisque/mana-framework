@@ -2,22 +2,24 @@ import { LexToken } from '#compilation/tokenization';
 import { Environment } from '#core';
 import { ComponentDefinition } from '#rendering';
 
-export interface ParseAttributeMap {
-  [key: string]: string;
+export interface ParseParameter {
+  assigned: boolean;
+  name: string;
+  value: string;
 }
 
 export interface ParseComponentNode {
   type: 'COMPONENT';
   definition: ComponentDefinition;
   tag: string;
-  attributes: ParseAttributeMap;
+  parameters: ParseParameter[];
   children: ParseNode[];
 }
 
 export interface ParseElementNode {
   type: 'ELEMENT';
   tag: string;
-  attributes: ParseAttributeMap;
+  parameters: ParseParameter[];
   children: ParseNode[];
 }
 

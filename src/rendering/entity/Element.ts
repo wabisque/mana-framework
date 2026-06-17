@@ -1,89 +1,101 @@
-import { ParseAttributeMap } from '#compilation';
+import { Getter } from '#!';
+import { ParseParameter } from '#compilation';
 import { type Environment } from '#core';
-import { stringify, toCamelCase } from '#util';
+import { Effect } from '#reactivity';
+import { stringify } from '#util';
+import { proxifyAttributeContext } from '../helpers.ts';
 import Renderer from '../Renderer.ts';
-import { AttributeModel } from '../types.ts';
+import { AttributeProxiedContext } from '../types.ts';
 import Document from './Document.ts';
 import { EntityOptions, Entity } from './types.ts';
 
 export default class Element extends Document {
-  private static readonly MODELED_TAGS_REGEXP: RegExp = /^(input)$/;
+  private static readonly _MODELED_TAGS_REGEXP: RegExp = /^(input)$/;
 
-  private readonly attributes: ParseAttributeMap;
-  private readonly children: readonly Entity[];
-  private readonly environment: Environment;
-  private readonly root: globalThis.Element;
-  private readonly tag: string;
-  private readonly target: ParentNode;
+  private readonly _attrs: AttributeProxiedContext;
+  private readonly _children: readonly Entity[];
+  private readonly _effects: Set<Effect>;
+  private readonly _environment: Environment;
+  private readonly _parameters: ParseParameter[];
+  private readonly _root: globalThis.Element;
+  private readonly _tag: string;
+  private readonly _target: ParentNode;
 
   constructor(tag: string, options: EntityOptions) {
     super();
 
-    this.tag = tag;
-    this.attributes = options.attributes;
-    this.environment = options.environment;
-    this.target = options.target;
+    this._tag = tag;
+    this._environment = options.environment;
+    this._parameters = options.parameters ?? [];
+    this._target = options.target;
 
-    this.root = document.createElement(this.tag);
-    this.children = options.children
+    this._root = document.createElement(this._tag);
+    this._children = options.children
       ? new Renderer(options.children, {
-        environment: this.environment,
-        target: this.root,
+        environment: this._environment,
+        target: this._root,
       }).render()
       : [];
+
+    this._attrs = proxifyAttributeContext(this._attributes);
+    this._effects = new Set;
   }
 
-  model(name: string, model: AttributeModel): void {
-    name = toCamelCase(name);
+  // model(name: string, model: AttributeModel): void {
+  //   name = toCamelCase(name);
 
-    if (!Element.MODELED_TAGS_REGEXP.test(this.tag) || name != 'modelValue')
-      return;
+  //   if (!Element._MODELED_TAGS_REGEXP.test(this._tag) || name != 'modelValue')
+  //     return;
 
-    (this.events['input'] ??= new Set).add(event => model.set((event.target as HTMLInputElement).value));
+  //   // (this._events['input'] ??= new Set).add(event => model.set((event.target as HTMLInputElement).value));
+  // }
+
+  override attr(name: string, value: string | Getter): void {
+    return super.attr(name.toLowerCase(), value);
   }
 
   mount(): void {
-    this.init();
+    this.boot();
 
-    for (const effect of this.effects)
-      effect.engage();
+    // for (const effect of this._effects)
+    //   effect.engage();
 
-    for (const type in this.events) {
-      for (const listener of this.events[type])
-        this.root.addEventListener(type, listener);
-    }
+    // for (const type in this._events) {
+    //   for (const listener of this._events[type])
+    //     this._root.addEventListener(type, listener);
+    // }
 
-    for (const child of this.children)
+    for (const child of this._children)
       child.mount();
 
-    this.target.appendChild(this.root);
+    this._target.appendChild(this._root);
   }
 
   unmount(): void {
-    for (const effect of this.effects)
-      effect.disengage();
+    // for (const effect of this._effects)
+    //   effect.disengage();
 
-    for (const type in this.events) {
-      for (const listener of this.events[type])
-        this.root.removeEventListener(type, listener);
-    }
+    // for (const type in this._events) {
+    //   for (const listener of this._events[type])
+    //     this._root.removeEventListener(type, listener);
+    // }
 
-    for (const child of this.children)
+    for (const child of this._children)
       child.unmount();
 
-    this.root.remove();
+    this._root.remove();
   }
 
-  private init(): void {
-    if (this.initialized)
+  protected boot(): void {
+    if (this._booted)
       return;
 
-    for (const key in this.attributes)
-      this.environment.resolveAttribute(this, key, this.attributes[key]);
+    for (const parameter of this._parameters)
+      this._environment.resolveAttribute(this, parameter.name, parameter.value);
 
-    for (const key in this.attrs)
-      this.effect(() => this.root.setAttribute(key, stringify(this.attrs[key])));
+    for (const name in this._attrs)
+      this._effects.add(new Effect(() => this._root.setAttribute(name, stringify(this._attrs[name]))));
 
-    this.initialized = true;
+    this._booted = true;
   }
 }

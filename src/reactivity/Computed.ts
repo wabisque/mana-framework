@@ -3,12 +3,12 @@ import Effect from './Effect.ts';
 import Signal from './Signal.ts';
 
 export default class Computed<TValue> extends Signal<TValue> {
-  protected state!: TValue;
+  protected _value!: TValue;
 
   get value(): TValue {
     this.track();
 
-    return this.state;
+    return this._value;
   }
 
   constructor(getter: Getter<TValue>) {
@@ -17,8 +17,8 @@ export default class Computed<TValue> extends Signal<TValue> {
     new Effect(() => {
       const value = getter();
 
-      if (this.state !== value) {
-        this.state = value;
+      if (this._value !== value) {
+        this._value = value;
 
         this.trigger();
       }

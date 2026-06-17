@@ -3,12 +3,12 @@ import { LexExecutionOptions, LexExecutionResult, LexStrategy } from './types.ts
 type ExecutionMode = 'COMMENTING' | 'DEFAULT';
 
 export default class LexExpressionStrategy implements LexStrategy {
-  private static readonly ALL_BRACE_REGEXP: RegExp = /^[{[('"`]/;
-  private static readonly BRACKET_BRACE_REGEXP: RegExp = /^[{[(]/;
-  private static readonly ESCAPE_REGEXP: RegExp = /^\\./;
-  private static readonly STRING_BRACE_REGEXP: RegExp = /^['"`]/;
+  private static readonly _ALL_BRACE_REGEXP: RegExp = /^[{[('"`]/;
+  private static readonly _BRACKET_BRACE_REGEXP: RegExp = /^[{[(]/;
+  private static readonly _ESCAPE_REGEXP: RegExp = /^\\./;
+  private static readonly _STRING_BRACE_REGEXP: RegExp = /^['"`]/;
 
-  private static readonly BRACE_ENDS = {
+  private static readonly _BRACE_ENDS = {
     '}': '{',
     ']': '[',
     ')': '(',
@@ -33,20 +33,20 @@ export default class LexExpressionStrategy implements LexStrategy {
 
       switch (mode) {
         case 'DEFAULT':
-          if (!brace || LexExpressionStrategy.BRACKET_BRACE_REGEXP.test(brace)) {
-            if (LexExpressionStrategy.ALL_BRACE_REGEXP.test(slice))
+          if (!brace || LexExpressionStrategy._BRACKET_BRACE_REGEXP.test(brace)) {
+            if (LexExpressionStrategy._ALL_BRACE_REGEXP.test(slice))
               braces += slice[0];
-            else if (brace && brace == LexExpressionStrategy.BRACE_ENDS[slice[0] as keyof typeof LexExpressionStrategy.BRACE_ENDS])
+            else if (brace && brace == LexExpressionStrategy._BRACE_ENDS[slice[0] as keyof typeof LexExpressionStrategy._BRACE_ENDS])
               braces = braces.slice(0, -1);
             else if (slice.startsWith('/*')) {
               buffer += slice[1];
               index++;
               mode = 'COMMENTING';
             }
-          } else if (LexExpressionStrategy.STRING_BRACE_REGEXP.test(brace)) {
+          } else if (LexExpressionStrategy._STRING_BRACE_REGEXP.test(brace)) {
             if (slice.startsWith(brace))
               braces = braces.slice(0, -1);
-            else if (LexExpressionStrategy.ESCAPE_REGEXP.test(slice)) {
+            else if (LexExpressionStrategy._ESCAPE_REGEXP.test(slice)) {
               buffer += slice.slice(1, 2);
               index++;
             } else if (brace == '`' && slice.startsWith('${')) {

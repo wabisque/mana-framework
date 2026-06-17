@@ -1,20 +1,21 @@
+import { Getter } from '#!';
 import { type Environment } from '#core';
 import { CONTEXT_PROXY_SYMBOL } from '#internal/rendering';
 import { type Document } from '#rendering/entity';
 import { isFunctionExpression, isValidAccessor, isValidIdentifier, isValidPropName, toKebabCase } from '#util';
-import { DirectiveCallback, DirectiveContextValue, DirectiveMode, DirectiveOptions, DirectiveSymbol } from './types.ts';
+import { DirectiveCallback, DirectiveOptions, DirectiveSymbol } from './types.ts';
 
 type ExecutionMode = 'ARGUMENT' | 'MODIFIERS' | 'START';
 
-export default class Directive<TMode extends DirectiveMode = any> {
+export default class Directive {
   readonly name: string;
   readonly symbol: DirectiveSymbol | null;
 
-  private readonly callback: DirectiveCallback<TMode>;
-  private readonly mode: TMode;
-  private readonly regexp: RegExp;
+  private readonly _callback: DirectiveCallback;
+  private readonly _raw: boolean;
+  private readonly _regexp: RegExp;
 
-  constructor(options: DirectiveOptions<TMode>) {
+  constructor(options: DirectiveOptions) {
     options.name = toKebabCase(options.name);
 
     if (!isValidPropName(options.name))
@@ -22,10 +23,10 @@ export default class Directive<TMode extends DirectiveMode = any> {
 
     this.name = options.name;
     this.symbol = options.symbol ?? null;
-    this.callback = options.callback;
-    this.mode = (options.mode ?? 'BINDING') as unknown as TMode;
+    this._callback = options.callback;
+    this._raw = options.raw ?? false;
 
-    this.regexp = new RegExp(`^m-${RegExp.escape(this.name)}(?=[:.]|$)${this.symbol ? `|${RegExp.escape(this.symbol)}` : ''}`);
+    this._regexp = new RegExp(`^m-${RegExp.escape(this.name)}(?=[:.]|$)${this.symbol ? `|${RegExp.escape(this.symbol)}` : ''}`);
   }
 
   execute(environment: Environment, document: Document, key: string, value: string): void {
@@ -75,34 +76,34 @@ export default class Directive<TMode extends DirectiveMode = any> {
         modifiers[buffer] = true;
     }
 
-    let contextValue: DirectiveContextValue<TMode> = null;
+    // if (value) {
+    //   switch (this._mode) {
+    //     case 'BINDING':
+    //       contextValue = new Function(`with (this) return (${value});`).bind(environment.context);
+    //       break;
+    //     case 'EVENT':
+    //       contextValue = isValidIdentifier(value) && typeof environment.context[CONTEXT_PROXY_SYMBOL][value] == 'function' ? environment.context[value]
+    //         : new Function(`with (this) return ${isFunctionExpression(value) ? `(${value});`
+    //           : `function($event) { ${value} };`}`).apply(environment.context);
+    //       break;
+    //     case 'MODEL':
+    //       contextValue = isValidAccessor(value) ? {
+    //         set: Function('value', `with (this) (${value} = value);`).bind(environment.context),
+    //       } as DirectiveContextValue<TMode> : null;
+    //       break;
+    //   }
+    // }
 
-    if (value) {
-      switch (this.mode) {
-        case 'BINDING':
-          contextValue = new Function(`with (this) return (${value});`).bind(environment.context);
-          break;
-        case 'EVENT':
-          contextValue = isValidIdentifier(value) && typeof environment.context[CONTEXT_PROXY_SYMBOL][value] == 'function' ? environment.context[value]
-            : new Function(`with (this) return ${isFunctionExpression(value) ? `(${value});`
-              : `function($event) { ${value} };`}`).apply(environment.context);
-          break;
-        case 'MODEL':
-          contextValue = isValidAccessor(value) ? {
-            set: Function('value', `with (this) (${value} = value);`).bind(environment.context),
-          } as DirectiveContextValue<TMode> : null;
-          break;
-      }
-    }
-
-    return this.callback(document, {
+    return this._callback(document, {
       argument,
-      value: contextValue,
+      value: value && !this._raw
+        ? new Function(`with (this) return (${value});`).bind(environment.context)
+        : value,
       modifiers,
     })
   }
 
   matches(key: string): boolean {
-    return this.regexp.test(key);
+    return this._regexp.test(key);
   }
 }

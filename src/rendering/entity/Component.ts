@@ -1,4 +1,4 @@
-import { Lexer, ParseAttributeMap, Parser } from '#compilation';
+import { Lexer, ParseParameter, Parser } from '#compilation';
 import { Environment } from '#core';
 import { proxifyEntityContext } from '../helpers.ts';
 import { AttributeModel } from '../types.ts';
@@ -8,21 +8,21 @@ import Fragment from './Fragment.ts';
 import type { ComponentDefinition, Entity, EntityOptions } from './types.ts';
 
 export default class Component extends Document {
-  private readonly attributes: ParseAttributeMap;
-  private readonly definition: ComponentDefinition;
-  private readonly environment: Environment;
-  private root: Entity | null;
-  private readonly target: ParentNode;
+  private readonly _definition: ComponentDefinition;
+  private readonly _environment: Environment;
+  private readonly _parameters: ParseParameter[];
+  private _root: Entity | null;
+  private readonly _target: ParentNode;
 
   constructor(definition: ComponentDefinition, options: EntityOptions) {
     super();
 
-    this.definition = definition;
-    this.attributes = options.attributes;
-    this.environment = options.environment;
-    this.target = options.target;
+    this._definition = definition;
+    this._environment = options.environment;
+    this._parameters = options.parameters ?? [];
+    this._target = options.target;
 
-    this.root = null;
+    this._root = null;
   }
 
   model(key: string, model: AttributeModel): void {
@@ -31,43 +31,42 @@ export default class Component extends Document {
 
   mount(): void {
     this.create();
-    this.root!.mount();
+    this._root!.mount();
   }
 
   unmount(): void {
-    this.root?.unmount();
-    this.root = null;
+    this._root?.unmount();
+    this._root = null;
   }
 
   private create(): void {
-    if (!this.root) {
+    if (!this._root) {
       this.init();
 
-      const context = proxifyEntityContext(this.definition.setup({
-        attrs: this.attrs,
+      const context = proxifyEntityContext(this._definition.setup({
+        attrs: this._attrs,
       }));
       let template: string;
 
       try {
-        template = this.definition.template
-          ? (document.querySelector(this.definition.template)?.innerHTML ?? this.definition.template)
+        template = this._definition.template
+          ? (document.querySelector(this._definition.template)?.innerHTML ?? this._definition.template)
           : '';
       } catch {
-        template = this.definition.template ?? '';
+        template = this._definition.template ?? '';
       }
 
       const tokens = new Lexer(template).tokenize();
-      const nodes = new Parser(tokens, this.environment).parse();
+      const nodes = new Parser(tokens, this._environment).parse();
 
-      const options = {
-        attributes: {},
+      const options: EntityOptions = {
         children: nodes,
-        environment: new Environment(this.environment.app, {
+        environment: new Environment(this._environment.app, {
           context,
-          components: this.definition.components,
+          components: this._definition.components,
         }),
-        target: this.target,
-      } satisfies EntityOptions;
+        target: this._target,
+      };
 
       if (nodes.length == 1) {
         const node = nodes[0];
@@ -75,26 +74,23 @@ export default class Component extends Document {
         switch (node.type) {
           case 'COMPONENT':
           case 'ELEMENT':
-            options.attributes = node.attributes;
+            options.parameters = node.parameters;
             options.children = node.children;
 
-            this.root = node.type == 'COMPONENT'
+            this._root = node.type == 'COMPONENT'
               ? new Component(node.definition, options)
               : new Element(node.tag, options);
         }
       }
 
-      this.root ??= new Fragment(options);
+      this._root ??= new Fragment(options);
     }
   }
 
   private init(): void {
-    if (this.initialized)
+    if (this._booted)
       return;
 
-    for (const key in this.attributes)
-      this.environment.resolveAttribute(this, key, this.attributes[key]);
-
-    this.initialized = true;
+    this._booted = true;
   }
 }

@@ -3,11 +3,13 @@ import type Effect from '#react/Effect';
 
 export type ComputeGetter<TValue> = (previous?: TValue) => TValue;
 
+export type ReactiveDisposer = () => void;
+
 export type ReactiveEffectMap<TValue extends object> = { [key in keyof TValue]?: Set<Effect> };
 
 export type ReactiveProxy<TValue extends object> = TValue
   & {
-    [REACTIVE_PROXY_DISPOSE]: () => TValue;
+    [REACTIVE_PROXY_DISPOSE]: ReactiveDisposer;
     [REACTIVE_PROXY_EFFECTS]: ReactiveEffectMap<TValue>;
     [REACTIVE_PROXY_TARGET]: TValue;
   };

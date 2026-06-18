@@ -5,7 +5,7 @@ import {
   REACTIVE_PROXY_EFFECTS,
   REACTIVE_PROXY_TARGET
 } from '#internal/react';
-import { Computed, ComputeGetter, Effect, ReactiveEffectMap, ReactiveProxy, Ref, SignalListener } from '#react';
+import { Computed, ComputeGetter, Effect, ReactiveDisposer, ReactiveEffectMap, ReactiveProxy, Ref, SignalListener } from '#react';
 
 const _reactiveProxies = new WeakMap<object, ReactiveProxy<object>>();
 
@@ -27,7 +27,7 @@ export function reactive<TValue extends object>(value: TValue) {
 
   const effects: ReactiveEffectMap<TValue> = {};
 
-  let dispose: () => TValue;
+  let dispose: ReactiveDisposer;
 
   const track = (key: keyof TValue) => {
     const effect = pinnedEffect();
@@ -48,11 +48,6 @@ export function reactive<TValue extends object>(value: TValue) {
     }
   };
 
-  for (const key in value) {
-    if (value[key] && typeof value[key] == 'object')
-      value[key] = reactive(value[key] as object) as TValue[Extract<keyof TValue, string>];
-  }
-
   const { proxy, revoke } = Proxy.revocable(value, {
     get: (target, key, reciever) => {
       switch (key) {
@@ -65,13 +60,11 @@ export function reactive<TValue extends object>(value: TValue) {
 
             for (const otherKey in target) {
               if (target[otherKey] && typeof target[otherKey] == 'object')
-                (target as any)[key] = (target as any)[otherKey][REACTIVE_PROXY_DISPOSE]();
+                _reactiveProxies.get(target[otherKey])?.[REACTIVE_PROXY_DISPOSE]();
             }
 
             _reactiveProxies.delete(target);
             revoke();
-
-            return target;
           });
         }
         case REACTIVE_PROXY_TARGET:
@@ -80,7 +73,9 @@ export function reactive<TValue extends object>(value: TValue) {
           if (key in target)
             track(key as keyof TValue);
 
-          return Reflect.get(target, key, reciever);
+          const value = Reflect.get(target, key, reciever);
+
+          return value && typeof value == 'object' ? reactive(value) : value;
       }
     },
     set: (target, key, value, reciever) => {

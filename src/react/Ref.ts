@@ -1,5 +1,5 @@
+import { reactive } from '#react/helpers';
 import Signal from '#react/Signal';
-import { reactive } from './helpers';
 
 export default class Ref<TValue> extends Signal {
   private _value!: TValue;

@@ -3,9 +3,18 @@ import {
   pinnedEffect,
   REACTIVE_PROXY_DISPOSE,
   REACTIVE_PROXY_EFFECTS,
-  REACTIVE_PROXY_TARGET
+  REACTIVE_PROXY_TARGET,
 } from '#internal/react';
-import { Computed, ComputeGetter, Effect, ReactiveDisposer, ReactiveEffectMap, ReactiveProxy, Ref, SignalListener } from '#react';
+import {
+  Computed,
+  ComputeGetter,
+  Effect,
+  ReactiveDisposer,
+  ReactiveEffectMap,
+  ReactiveProxy,
+  Ref,
+  SignalListener,
+} from '#react';
 
 const _reactiveProxies = new WeakMap<object, ReactiveProxy<object>>();
 

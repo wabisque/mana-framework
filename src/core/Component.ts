@@ -1,0 +1,78 @@
+import { Lexer, Parser } from '#compile';
+import { ComponentDefinition, EntityOptions } from '#core';
+import Document from '#core/Document';
+import Element from '#core/Element';
+import Entity from '#core/Entity';
+import Environment from '#core/Environment';
+import Fragment from '#core/Fragment';
+
+export default class Component extends Document {
+  private readonly _definition;
+  private _root: Entity | null;
+
+  constructor(definition: ComponentDefinition, options: EntityOptions) {
+    super(options);
+
+    this._definition = definition;
+    this._root = null;
+  }
+
+  mount() {
+    this.create();
+    this._root!.mount();
+  }
+
+  unmount() {
+    this._root?.unmount();
+    this._root = null;
+  }
+
+  private create() {
+    if (this._root)
+      return;
+
+    let template: string;
+
+    try {
+      template = this._definition.template
+        ? (document.querySelector(this._definition.template)?.innerHTML ?? this._definition.template)
+        : '';
+    } catch {
+      template = this._definition.template ?? '';
+    }
+
+    const context = this._definition.setup();
+    const environment = new Environment(this._environment.globals, {
+      context,
+      components: this._definition.components,
+    });
+
+    console.log('[TEMPLATE] =>', template);
+    const tokens = new Lexer(template).tokenize();
+    console.log('[TOKENS] =>', tokens);
+    const nodes = new Parser(tokens, environment).parse();
+    console.log('[NODES] =>', nodes);
+
+    const options: EntityOptions = {
+      environment,
+      children: nodes,
+      target: this._target
+    };
+
+    if (nodes.length == 1) {
+      const node = nodes[0];
+
+      switch (node.type) {
+        case 'DOCUMENT':
+          options.parameters = node.parameters;
+          options.children = node.children;
+
+          this._root = node.definition
+            ? new Component(node.definition, options)
+            : new Element(node.tag, options);
+      }
+    }
+
+    this._root ??= new Fragment(options);
+  }
+}

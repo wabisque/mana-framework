@@ -2,8 +2,8 @@ import { EntityOptions } from '#core';
 import Entity from '#core/Entity';
 
 export default class Text extends Entity {
-  private readonly _content;
-  private readonly _root;
+  private readonly _content: string;
+  private readonly _root: globalThis.Text;
 
   constructor(content: string, options: Pick<EntityOptions, 'target'>) {
     super(options);
@@ -13,11 +13,11 @@ export default class Text extends Entity {
     this._root = document.createTextNode(this._content);
   }
 
-  mount() {
+  mount(): void {
     this._target.appendChild(this._root);
   }
 
-  unmount() {
+  unmount(): void {
     this._root.remove();
   }
 }

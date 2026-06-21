@@ -1,10 +1,10 @@
-import { LexMode, LexToken } from '#compile';
+import { LexMode, LexStrategyResult, LexToken } from '#compile';
 import { extractTokens } from '#internal/compiler';
 
 export default class Lexer {
-  private _index;
+  private _index: number;
   private _mode: LexMode;
-  private readonly _source;
+  private readonly _source: string;
   private _tokens?: LexToken[];
 
   constructor(source: string) {
@@ -14,12 +14,12 @@ export default class Lexer {
     this._index = 0;
   }
 
-  tokenize() {
+  tokenize(): LexToken[] {
     if (!this._tokens) {
       this._tokens = [];
 
       do {
-        const result = extractTokens(this._source, this._index, this._mode);
+        const result: LexStrategyResult | null = extractTokens(this._source, this._index, this._mode);
 
         if (result) {
           this._tokens.push(...result.tokens);

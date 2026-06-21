@@ -78,8 +78,8 @@ function lexCommentStrategyAction(source: string, index: number, mode: LexMode):
     return null;
 
   const tokens: LexToken[] = [];
-  const slice = source.slice(index);
-  const match = slice.match(/^<!--[\s\S]*?(?:-->|$)/);
+  const slice: string = source.slice(index);
+  const match: RegExpMatchArray | null = slice.match(/^<!--[\s\S]*?(?:-->|$)/);
 
   if (!match)
     return null;
@@ -103,14 +103,14 @@ function lexExpressionStrategyAction(source: string, index: number, mode: LexMod
     return null;
 
   const tokens: LexToken[] = [];
-  const slice = source.slice(index);
-  const terminator = '}}'
-  const match = slice.match(/^\{\{\s*/);
+  const slice: string = source.slice(index);
+  const terminator: string = '}}';
+  const match: RegExpMatchArray | null = slice.match(/^\{\{\s*/);
 
   if (!match)
     return null;
 
-  const code = extractCode(source, index + match[0].length, terminator);
+  const code: CodeResult = extractCode(source, index + match[0].length, terminator);
 
   if (!code.terminated)
     throw new Error('Unexpected end of expression.');
@@ -131,8 +131,8 @@ function lexParameterAssignStrategyAction(source: string, index: number, mode: L
     return null;
 
   const tokens: LexToken[] = [];
-  const slice = source.slice(index);
-  const match = slice.match(/^\s*=\s*/);
+  const slice: string = source.slice(index);
+  const match: RegExpMatchArray | null = slice.match(/^\s*=\s*/);
 
   if (!match)
     return null;
@@ -156,8 +156,8 @@ function lexParameterNameStrategyAction(source: string, index: number, mode: Lex
     return null;
 
   const tokens: LexToken[] = [];
-  const slice = source.slice(index);
-  const match = slice.match(/^\s*([^\s=>]+)/);
+  const slice: string = source.slice(index);
+  const match: RegExpMatchArray | null = slice.match(/^\s*([^\s=>]+)/);
 
   if (!match)
     return null;
@@ -173,9 +173,9 @@ function lexParameterNameStrategyAction(source: string, index: number, mode: Lex
     end: index + match[0].length,
   };
 
-  const regexp = new RegExp(`^(?:m-(?<name>[a-z][a-z\d]*(?:-[a-z][a-z\d]*)*)(?::(?<argument>[a-z$][a-z\d$]*(?:-[a-z$][a-z\d$]*)*|[A-Za-z_$][A-Za-z\d_$]*))?)|(?:(?<symbol>[${RegExp.escape(Object.keys(_DIRECTIVE_SYMBOLS).join(''))
+  const regexp: RegExp = new RegExp(`^(?:m-(?<name>[a-z][a-z\d]*(?:-[a-z][a-z\d]*)*)(?::(?<argument>[a-z$][a-z\d$]*(?:-[a-z$][a-z\d$]*)*|[A-Za-z_$][A-Za-z\d_$]*))?)|(?:(?<symbol>[${RegExp.escape(Object.keys(_DIRECTIVE_SYMBOLS).join(''))
     }])(?<argument>[a-z$][a-z\d$]*(?:-[a-z$][a-z\d$]*)*|[A-Za-z_$][A-Za-z\d_$]*))(?<modifiers>(?:\.[^.]+)*)?$`);
-  const directive = match[1].match(regexp);
+  const directive: RegExpMatchArray | null = match[1].match(regexp);
 
   if (directive) {
     const { name = _DIRECTIVE_SYMBOLS[directive.groups!.symbol], argument = null, modifiers: mods = null } = directive.groups!;
@@ -204,8 +204,8 @@ function lexParameterValueStrategyAction(source: string, index: number, mode: Le
     return null;
 
   const tokens: LexToken[] = [];
-  const start = index;
-  const slice = source.slice(index);
+  const start: number = index;
+  const slice: string = source.slice(index);
 
   let match: RegExpMatchArray | null;
 
@@ -215,7 +215,7 @@ function lexParameterValueStrategyAction(source: string, index: number, mode: Le
     index += match[0].length;
 
     if (mode == 'PARAMETER_EXPRESSION') {
-      const code = extractCode(source, index, marker);
+      const code: CodeResult = extractCode(source, index, marker);
 
       tokens.push({
         type: 'PARAMETER_VALUE',
@@ -229,8 +229,8 @@ function lexParameterValueStrategyAction(source: string, index: number, mode: Le
         }
       });
     } else {
-      let done = false;
-      let buffer = '';
+      let done: boolean = false;
+      let buffer: string = '';
 
       do {
         if (source[index] == marker) {
@@ -264,7 +264,7 @@ function lexParameterValueStrategyAction(source: string, index: number, mode: Le
     };
 
     if (mode == 'PARAMETER_EXPRESSION') {
-      const code = extractCode(match[0], 0);
+      const code: CodeResult = extractCode(match[0], 0);
 
       token.code = {
         accessor: code.accessor,
@@ -287,8 +287,8 @@ function lexSpaceStrategyAction(source: string, index: number, mode: LexMode): L
     return null;
 
   const tokens: LexToken[] = [];
-  const slice = source.slice(index);
-  const match = slice.match(/^\s+/);
+  const slice: string = source.slice(index);
+  const match: RegExpMatchArray | null = slice.match(/^\s+/);
 
   if (!match)
     return null;
@@ -312,13 +312,13 @@ function lexTagCapStrategyAction(source: string, index: number, mode: LexMode): 
     return null;
 
   const tokens: LexToken[] = [];
-  const slice = source.slice(index);
-  const match = slice.match(/^\/?>/);
+  const slice: string = source.slice(index);
+  const match: RegExpMatchArray | null = slice.match(/^\/?>/);
 
   if (!match)
     return null;
 
-  const slashed = match[0] == '/>';
+  const slashed: boolean = match[0] == '/>';
 
   if (mode == 'CLOSING_TAGGED' && slashed)
     throw new Error(`Unexpected token '${match[0][0]}'.`);
@@ -342,8 +342,8 @@ function lexTagStrategyAction(source: string, index: number, mode: LexMode): Lex
     return null;
 
   const tokens: LexToken[] = [];
-  const slice = source.slice(index);
-  const match = slice.match(/^(?:[A-Z][A-Za-z\d]*)+|[a-z][a-z\d]*(?:-[a-z][a-z\d]*)*/);
+  const slice: string = source.slice(index);
+  const match: RegExpMatchArray | null = slice.match(/^(?:[A-Z][A-Za-z\d]*)+|[a-z][a-z\d]*(?:-[a-z][a-z\d]*)*/);
 
   if (!match)
     return null;
@@ -367,12 +367,13 @@ function lexTagTabStrategyAction(source: string, index: number, mode: LexMode): 
     return null;
 
   const tokens: LexToken[] = [];
-  const match = source.slice(index).match(/^<\/?/);
+  const slice: string = source.slice(index);
+  const match: RegExpMatchArray | null = slice.match(/^<\/?/);
 
   if (!match)
     return null;
 
-  const slashed = match[0] == '</';
+  const slashed: boolean = match[0] == '</';
 
   tokens.push({
     type: slashed ? 'TAG_TAB_SLASHED' : 'TAG_TAB',
@@ -394,11 +395,11 @@ function lexTextStrategyAction(source: string, index: number, mode: LexMode): Le
 
   const tokens: LexToken[] = [];
 
-  const start = index;
-  let buffer = '';
+  const start: number = index;
+  let buffer: string = '';
 
   do {
-    const peek = extractTokens(source, index, mode, [lexTextStrategyAction]);
+    const peek: LexStrategyResult | null = extractTokens(source, index, mode, [lexTextStrategyAction]);
 
     if (peek) {
       tokens.push(...peek.tokens);
@@ -430,7 +431,7 @@ function lexTextStrategyAction(source: string, index: number, mode: LexMode): Le
 }
 
 function parseCommentStrategyAction(source: LexToken[], index: number): ParseCommentNode | null {
-  const token = source[index];
+  const token: LexToken = source[index];
 
   if (token?.type != 'COMMENT')
     return null;
@@ -448,25 +449,25 @@ function parseDocumentStrategyAction(source: LexToken[], index: number, environm
   if (source[index]?.type != 'TAG_TAB')
     return null;
 
-  const start = index;
-  const tagToken = source[index + 1];
+  const start: number = index;
+  const tagToken: LexToken = source[index + 1];
 
   if (tagToken.type != 'OPENING_TAG')
     throw new Error(`Expected opening tag, found <${tagToken.type}>.`);
 
-  const definition = environment.resolveComponent(tagToken.value) as ComponentDefinition;
+  const definition: ComponentDefinition | null = environment.resolveComponent(tagToken.value);
   const children: ParseNode[] = [];
   const parameters: ParseParameter[] = [];
   let parameter: LexToken | null = null;
   let mode: DocumentParseMode = 'START_TAG';
-  let closed = false;
+  let closed: boolean = false;
 
   index += 2;
 
   loop: do {
     switch (mode) {
       case 'CONTENT': {
-        const peek = extractNode(source, index, environment);
+        const peek: ParseNode | null = extractNode(source, index, environment);
 
         if (peek) {
           children.push(peek);
@@ -515,7 +516,7 @@ function parseDocumentStrategyAction(source: LexToken[], index: number, environm
         throw new Error(`Unexpected token <${source[index]?.type ?? 'EOF'}>.`);
       case 'PARAMETER':
         if (parameter) {
-          const start = source.indexOf(parameter);
+          const start: number = source.indexOf(parameter);
 
           if (parameter.directive) {
             parameters.push({
@@ -547,7 +548,7 @@ function parseDocumentStrategyAction(source: LexToken[], index: number, environm
 
         switch (source[index]?.type) {
           case 'PARAMETER_NAME': {
-            const start = index;
+            const start: number = index;
 
             parameter = source[index++];
 
@@ -560,7 +561,7 @@ function parseDocumentStrategyAction(source: LexToken[], index: number, environm
             if (source[index]?.type != 'PARAMETER_VALUE')
               throw new Error(`Unexpected token <${source[index]?.type ?? 'EOF'}>.`);
 
-            const token = source[index++];
+            const token: LexToken = source[index++];
 
             if (parameter.directive) {
               parameters.push({
@@ -609,9 +610,9 @@ function parseDocumentStrategyAction(source: LexToken[], index: number, environm
   } while (index < source.length);
 
   for (const node of children) {
-    const index = children.indexOf(node);
-    const previous = children[index - 1];
-    const next = children[index + 1];
+    const index: number = children.indexOf(node);
+    const previous: ParseNode = children[index - 1];
+    const next: ParseNode = children[index + 1];
 
     if (node.type == 'TEXT' && !node.content.trim() && previous?.type != 'EXPRESSION' && next?.type != 'EXPRESSION')
       children.splice(index, 1);
@@ -631,7 +632,7 @@ function parseDocumentStrategyAction(source: LexToken[], index: number, environm
 }
 
 function parseExpressionStrategyAction(source: LexToken[], index: number): ParseExpressionNode | null {
-  const token = source[index];
+  const token: LexToken | undefined = source[index];
 
   if (token?.type != 'EXPRESSION')
     return null;
@@ -646,7 +647,7 @@ function parseExpressionStrategyAction(source: LexToken[], index: number): Parse
 }
 
 function parseTextStrategyAction(source: LexToken[], index: number): ParseTextNode | null {
-  const token = source[index];
+  const token: LexToken | undefined = source[index];
 
   if (token?.type != 'TEXT')
     return null;
@@ -665,7 +666,7 @@ export function extractEntity(node: ParseNode, options: Pick<EntityOptions, 'env
     case 'COMMENT':
       return new Comment(node.content, options);
     case 'DOCUMENT': {
-      const newOptions = { ...options, children: node.children };
+      const newOptions: EntityOptions = { ...options, children: node.children };
 
       if (node.definition)
         return new Component(node.definition, newOptions);
@@ -679,9 +680,9 @@ export function extractEntity(node: ParseNode, options: Pick<EntityOptions, 'env
   }
 }
 
-export function extractNode(source: LexToken[], index: number, environment: Environment) {
+export function extractNode(source: LexToken[], index: number, environment: Environment): ParseNode | null {
   for (const action of _PARSE_STRATEGIES) {
-    const node = action(source, index, environment);
+    const node: ParseNode | null = action(source, index, environment);
 
     if (node)
       return node;
@@ -690,12 +691,12 @@ export function extractNode(source: LexToken[], index: number, environment: Envi
   return null;
 }
 
-export function extractTokens(source: string, index: number, mode: LexMode, exclude?: LexStrategyAction[]) {
+export function extractTokens(source: string, index: number, mode: LexMode, exclude?: LexStrategyAction[]): LexStrategyResult | null {
   for (const action of _LEX_STRATEGIES) {
     if (exclude?.includes(action))
       continue;
 
-    const result = action(source, index, mode);
+    const result: LexStrategyResult | null = action(source, index, mode);
 
     if (result)
       return result;
@@ -708,14 +709,14 @@ export function extractCode(source: string, index: number, terminator?: string):
   const start = index;
 
   let mode: CodeMode = 'DEFAULT';
-  let braces = '';
-  let code = '';
-  let accessor = false;
-  let func = false;
-  let terminated = false;
+  let braces: string = '';
+  let code: string = '';
+  let accessor: boolean = false;
+  let func: boolean = false;
+  let terminated: boolean = false;
 
   do {
-    const slice = source.slice(index);
+    const slice: string = source.slice(index);
 
     if (!braces && terminator && slice.startsWith(terminator)) {
       terminated = true;

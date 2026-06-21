@@ -4,7 +4,7 @@ import Signal from '#react/Signal';
 export default class Ref<TValue> extends Signal {
   private _value!: TValue;
 
-  get value() {
+  get value(): TValue {
     this._track();
 
     return this._value && typeof this._value == 'object' ? reactive(this._value) : this._value;

@@ -2,10 +2,10 @@ import { EFFECT_TRIGGER, pinEffect, unpinEffect } from '#internal/react';
 import { SignalListener } from '#react';
 
 export default class Effect {
-  private _engaged;
-  private readonly _listener;
+  private _engaged: boolean;
+  private readonly _listener: SignalListener;
 
-  get engaged() {
+  get engaged(): boolean {
     return this._engaged;
   }
 
@@ -18,11 +18,11 @@ export default class Effect {
       this.engage();
   }
 
-  disengage() {
+  disengage(): void {
     this._engaged = false;
   }
 
-  engage() {
+  engage(): void {
     if (this._engaged)
       return;
 
@@ -39,7 +39,7 @@ export default class Effect {
     this._engaged = true;
   }
 
-  [EFFECT_TRIGGER]() {
+  [EFFECT_TRIGGER](): void {
     if (this._engaged)
       this._listener();
   }

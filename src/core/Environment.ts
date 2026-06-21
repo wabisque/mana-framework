@@ -1,13 +1,19 @@
 import { Getter } from '#!';
-import { ComponentDefinition, EnvironmentGlobals, EnvironmentOptions } from '#core';
+import {
+  ComponentDefinition,
+  ComponentProxifiedContext,
+  ComponentRegistry,
+  EnvironmentGlobals,
+  EnvironmentOptions,
+} from '#core';
 import { proxifyComponentContext } from '#core/helpers';
 import { stringToKebabCase } from '#util';
 
 export default class Environment {
-  readonly context;
-  readonly globals;
+  readonly context: ComponentProxifiedContext<any>;
+  readonly globals: EnvironmentGlobals;
 
-  private readonly _components;
+  private readonly _components: ComponentRegistry;
 
   constructor(globals: EnvironmentGlobals, options: EnvironmentOptions) {
     this.globals = globals;

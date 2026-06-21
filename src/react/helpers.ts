@@ -16,21 +16,21 @@ import {
   SignalListener,
 } from '#react';
 
-const _reactiveProxies = new WeakMap<object, ReactiveProxy<object>>();
+const _reactiveProxies: WeakMap<object, ReactiveProxy<any>> = new WeakMap();
 
-export function computed<TValue>(getter: ComputeGetter<TValue>) {
+export function computed<TValue>(getter: ComputeGetter<TValue>): Computed<TValue> {
   return new Computed(getter);
 }
 
-export function effect(listener: SignalListener, delayed?: boolean) {
+export function effect(listener: SignalListener, delayed?: boolean): Effect {
   return new Effect(listener, delayed);
 }
 
-export function ref<TValue>(value: TValue) {
+export function ref<TValue>(value: TValue): Ref<TValue> {
   return new Ref(value);
 }
 
-export function reactive<TValue extends object>(value: TValue) {
+export function reactive<TValue extends object>(value: TValue): TValue {
   if (_reactiveProxies.has(value))
     return _reactiveProxies.get(value)! as ReactiveProxy<TValue>;
 
@@ -38,14 +38,14 @@ export function reactive<TValue extends object>(value: TValue) {
 
   let dispose: ReactiveDisposer;
 
-  const track = (key: keyof TValue) => {
+  const track: (key: keyof TValue) => void = key => {
     const effect = pinnedEffect();
 
     if (effect && effect.engaged)
       (effects[key] ??= new Set()).add(effect);
   };
 
-  const trigger = (key: keyof TValue) => {
+  const trigger: (key: keyof TValue) => void = key => {
     if (!effects[key])
       return;
 
@@ -82,7 +82,7 @@ export function reactive<TValue extends object>(value: TValue) {
           if (key in target)
             track(key as keyof TValue);
 
-          const value = Reflect.get(target, key, reciever);
+          const value: any = Reflect.get(target, key, reciever);
 
           return value && typeof value == 'object' ? reactive(value) : value;
       }
@@ -113,9 +113,7 @@ export function reactive<TValue extends object>(value: TValue) {
         default:
           delete effects[key as keyof TValue];
 
-          Reflect.deleteProperty(target, key);
-
-          return true;
+          return Reflect.deleteProperty(target, key);
       }
     }
   });

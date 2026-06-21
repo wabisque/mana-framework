@@ -1,33 +1,37 @@
-import { Lexer, Parser } from '#compile';
-import { ComponentDefinition, EntityOptions } from '#core';
-import Document from '#core/Document';
+import { Lexer, LexToken, ParseNode, ParseParameter, Parser } from '#compile';
+import { ComponentContext, ComponentDefinition, EntityOptions } from '#core';
 import Element from '#core/Element';
 import Entity from '#core/Entity';
 import Environment from '#core/Environment';
 import Fragment from '#core/Fragment';
 
-export default class Component extends Document {
-  private readonly _definition;
+export default class Component extends Entity {
+  private readonly _definition: ComponentDefinition;
+  private readonly _parameters: ParseParameter[];
+  private readonly _environment: Environment;
   private _root: Entity | null;
 
   constructor(definition: ComponentDefinition, options: EntityOptions) {
     super(options);
 
     this._definition = definition;
+    this._environment = options.environment;
+    this._parameters = options.parameters ?? [];
+
     this._root = null;
   }
 
-  mount() {
+  mount(): void {
     this.create();
     this._root!.mount();
   }
 
-  unmount() {
+  unmount(): void {
     this._root?.unmount();
     this._root = null;
   }
 
-  private create() {
+  private create(): void {
     if (this._root)
       return;
 
@@ -41,16 +45,16 @@ export default class Component extends Document {
       template = this._definition.template ?? '';
     }
 
-    const context = this._definition.setup();
-    const environment = new Environment(this._environment.globals, {
+    const context: ComponentContext = this._definition.setup();
+    const environment: Environment = new Environment(this._environment.globals, {
       context,
       components: this._definition.components,
     });
 
     console.log('[TEMPLATE] =>', template);
-    const tokens = new Lexer(template).tokenize();
+    const tokens: LexToken[] = new Lexer(template).tokenize();
     console.log('[TOKENS] =>', tokens);
-    const nodes = new Parser(tokens, environment).parse();
+    const nodes: ParseNode[] = new Parser(tokens, environment).parse();
     console.log('[NODES] =>', nodes);
 
     const options: EntityOptions = {
@@ -60,7 +64,7 @@ export default class Component extends Document {
     };
 
     if (nodes.length == 1) {
-      const node = nodes[0];
+      const node: ParseNode = nodes[0];
 
       switch (node.type) {
         case 'DOCUMENT':

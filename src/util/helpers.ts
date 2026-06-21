@@ -1,4 +1,4 @@
-export function stringify(value: any) {
+export function stringify(value: any): string {
   if (typeof value == 'string')
     return value;
 
@@ -9,8 +9,8 @@ export function stringify(value: any) {
   }
 }
 
-export function stringToKebabCase(string: string) {
+export function stringToKebabCase(string: string): string {
   return string
-    .replace(/^[A-Z]/, $0 => $0.toLowerCase())
-    .replace(/([a-z\d])([A-Z])/g, (_, $1: string, $2: string) => `${$1}-${$2.toLowerCase()}`);
+    .replace(/(?:^|(?<=[^A-Za-z\d]))[A-Z]/, $0 => $0.toLowerCase())
+    .replace(/([A-Za-z\d])([A-Z])/g, (_, $1: string, $2: string) => `${$1}-${$2}`.toLowerCase());
 }

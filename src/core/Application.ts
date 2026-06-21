@@ -5,7 +5,7 @@ import { stringToKebabCase } from '#util';
 
 export default class Application {
   private readonly _components: ComponentRegistry;
-  private readonly _definition;
+  private readonly _definition: ComponentDefinition;
   private _root?: Component;
 
   constructor(component: ComponentDefinition) {
@@ -15,7 +15,7 @@ export default class Application {
   }
 
   component(name: string, component: ComponentDefinition): this {
-    if (!/^(?:(?:[A-Z][A-Za-z\d]*)+|[a-z][a-z\d]*(?:-[a-z][a-z\d]*)*)/.test(name))
+    if (!/^[a-z][a-z\d]*(?:-[a-z][a-z\d]*)*|[A-Z][A-Za-z\d]*$/.test(name))
       throw new Error('Invalid component name.');
 
     name = stringToKebabCase(name);
@@ -28,12 +28,12 @@ export default class Application {
     return this;
   }
 
-  mount(target: string | Element) {
+  mount(target: string | Element): void {
     if (this._root)
       return;
 
     if (typeof target == 'string') {
-      const el = document.querySelector(target);
+      const el: Element | null = document.querySelector(target);
 
       if (!el)
         throw new Error('Target element not found.');
@@ -41,7 +41,7 @@ export default class Application {
       target = el;
     }
 
-    const definition = {
+    const definition: ComponentDefinition = {
       ...this._definition,
       template: this._definition.template ?? target.innerHTML,
     };

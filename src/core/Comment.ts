@@ -2,10 +2,10 @@ import { EntityOptions } from '#core';
 import Entity from '#core/Entity';
 
 export default class Comment extends Entity {
-  private readonly _content;
-  private readonly _root;
+  private readonly _content: string;
+  private readonly _root: globalThis.Comment;
 
-  constructor(content: string, options: EntityOptions) {
+  constructor(content: string, options: Pick<EntityOptions, 'target'>) {
     super(options);
 
     this._content = content;
@@ -13,11 +13,11 @@ export default class Comment extends Entity {
     this._root = document.createComment(this._content);
   }
 
-  mount() {
+  mount(): void {
     this._target.appendChild(this._root);
   }
 
-  unmount() {
+  unmount(): void {
     this._target.removeChild(this._root);
   }
 }

@@ -42,7 +42,6 @@ export interface EnvironmentOptions {
 export { default as Application } from '#core/Application';
 export { default as Comment } from '#core/Comment';
 export { default as Component } from '#core/Component';
-export { default as Document } from '#core/Document';
 export { default as Element } from '#core/Element';
 export { default as Entity } from '#core/Entity';
 export { default as Environment } from '#core/Environment';

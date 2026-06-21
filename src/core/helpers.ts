@@ -7,14 +7,14 @@ export function createApp(component: ComponentDefinition) {
   return new Application(component);
 }
 
-export function proxifyComponentContext<TContext extends ComponentContext>(context: TContext) {
+export function proxifyComponentContext<TContext extends ComponentContext>(context: TContext): ComponentProxifiedContext<TContext> {
   return new Proxy(context, {
     has: (target, key) => key != REACTIVE_PROXY_TARGET && Object.hasOwn(target, key),
     get: (target, key) => {
       if (key == REACTIVE_PROXY_TARGET)
         return target;
 
-      if (Object.hasOwn(target, key) && typeof key == 'string') {
+      if (typeof key == 'string' && Object.hasOwn(target, key)) {
         const value = target[key];
 
         if (value instanceof Ref)
@@ -23,14 +23,11 @@ export function proxifyComponentContext<TContext extends ComponentContext>(conte
         return value;
       }
     },
-    set: (target, key, value) => {
-      if (key == REACTIVE_PROXY_TARGET)
-        return false;
+    set: (target, key, value, receiver) => {
+      if (typeof key == 'string' && Object.hasOwn(target, key))
+        return Reflect.set(target, key, value, receiver);
 
-      if (typeof key == 'string')
-        (target[key] as any) = value;
-
-      return true;
+      return false;
     },
     deleteProperty: () => false,
   }) as ComponentProxifiedContext<TContext>;

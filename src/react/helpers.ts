@@ -16,7 +16,7 @@ import {
   SignalListener,
 } from '#react';
 
-const _reactiveProxies: WeakMap<object, ReactiveProxy<any>> = new WeakMap();
+const REACTIVE_PROXIES = new WeakMap<object, ReactiveProxy<any>>();
 
 export function computed<TValue>(getter: ComputeGetter<TValue>): Computed<TValue> {
   return new Computed(getter);
@@ -31,21 +31,21 @@ export function ref<TValue>(value: TValue): Ref<TValue> {
 }
 
 export function reactive<TValue extends object>(value: TValue): TValue {
-  if (_reactiveProxies.has(value))
-    return _reactiveProxies.get(value)! as ReactiveProxy<TValue>;
+  if (REACTIVE_PROXIES.has(value))
+    return REACTIVE_PROXIES.get(value)! as ReactiveProxy<TValue>;
 
   const effects: ReactiveEffectMap<TValue> = {};
 
   let dispose: ReactiveDisposer;
 
-  const track: (key: keyof TValue) => void = key => {
+  const track = (key: keyof TValue): void => {
     const effect = pinnedEffect();
 
-    if (effect && effect.engaged)
+    if (effect)
       (effects[key] ??= new Set()).add(effect);
   };
 
-  const trigger: (key: keyof TValue) => void = key => {
+  const trigger = (key: keyof TValue): void => {
     if (!effects[key])
       return;
 
@@ -69,10 +69,10 @@ export function reactive<TValue extends object>(value: TValue): TValue {
 
             for (const otherKey in target) {
               if (target[otherKey] && typeof target[otherKey] == 'object')
-                _reactiveProxies.get(target[otherKey])?.[REACTIVE_PROXY_DISPOSE]();
+                REACTIVE_PROXIES.get(target[otherKey])?.[REACTIVE_PROXY_DISPOSE]();
             }
 
-            _reactiveProxies.delete(target);
+            REACTIVE_PROXIES.delete(target);
             revoke();
           });
         }
@@ -82,7 +82,7 @@ export function reactive<TValue extends object>(value: TValue): TValue {
           if (key in target)
             track(key as keyof TValue);
 
-          const value: any = Reflect.get(target, key, reciever);
+          const value = Reflect.get(target, key, reciever);
 
           return value && typeof value == 'object' ? reactive(value) : value;
       }
@@ -94,7 +94,7 @@ export function reactive<TValue extends object>(value: TValue): TValue {
         case REACTIVE_PROXY_TARGET:
           return false;
         default:
-          value = value && typeof value == 'object' ? reactive(value) : value;
+          value = (value as any)?.[REACTIVE_PROXY_TARGET] ?? value;
 
           if (Reflect.get(target, key, reciever) !== value) {
             Reflect.set(target, key, value, reciever);
@@ -118,7 +118,7 @@ export function reactive<TValue extends object>(value: TValue): TValue {
     }
   });
 
-  _reactiveProxies.set(value, proxy as ReactiveProxy<TValue>);
+  REACTIVE_PROXIES.set(value, proxy as ReactiveProxy<TValue>);
 
   return proxy;
 }

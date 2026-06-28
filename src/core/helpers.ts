@@ -1,34 +1,22 @@
-import { ComponentContext, ComponentDefinition, ComponentProxifiedContext } from '#core';
+import { ComponentDefinition } from '#core';
 import Application from '#core/Application';
-import { REACTIVE_PROXY_TARGET } from '#internal/react';
-import { Ref } from '#react';
 
-export function createApp(component: ComponentDefinition) {
+const COMPONENT_NAME_VALIDITY_REGEXP = /^[a-z][a-z\d]*(?:-[a-z][a-z\d]*)*|[A-Z][A-Za-z\d]*$/;
+const PARAMETER_NAME_CAMEL_REGEXP = /^[a-z$][A-Za-z\d$]*$/;
+const PARAMETER_NAME_KEBAB_REGEXP = /^[a-z$][a-z\d$]*(?:-[a-z$][a-z\d$]*)*$/;
+
+export function createApp(component: ComponentDefinition): Application {
   return new Application(component);
 }
 
-export function proxifyComponentContext<TContext extends ComponentContext>(context: TContext): ComponentProxifiedContext<TContext> {
-  return new Proxy(context, {
-    has: (target, key) => key != REACTIVE_PROXY_TARGET && Object.hasOwn(target, key),
-    get: (target, key) => {
-      if (key == REACTIVE_PROXY_TARGET)
-        return target;
+export function stringIsCamelParameterName(string: string): boolean {
+  return PARAMETER_NAME_CAMEL_REGEXP.test(string);
+}
 
-      if (typeof key == 'string' && Object.hasOwn(target, key)) {
-        const value = target[key];
+export function stringIsKebabParameterName(string: string): boolean {
+  return PARAMETER_NAME_KEBAB_REGEXP.test(string);
+}
 
-        if (value instanceof Ref)
-          return value.value;
-
-        return value;
-      }
-    },
-    set: (target, key, value, receiver) => {
-      if (typeof key == 'string' && Object.hasOwn(target, key))
-        return Reflect.set(target, key, value, receiver);
-
-      return false;
-    },
-    deleteProperty: () => false,
-  }) as ComponentProxifiedContext<TContext>;
+export function stringIsValidComponentName(string: string): boolean {
+  return COMPONENT_NAME_VALIDITY_REGEXP.test(string);
 }

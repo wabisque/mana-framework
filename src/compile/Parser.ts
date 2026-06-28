@@ -1,6 +1,6 @@
 import { LexToken, ParseNode } from '#compile';
 import { type Environment } from '#core';
-import { extractNode } from '#internal/compiler';
+import { extractNode } from '#internal/parser';
 
 export default class Parser {
   private readonly _environment: Environment;
@@ -20,7 +20,7 @@ export default class Parser {
       this._nodes = [];
 
       do {
-        const node: ParseNode | null = extractNode(this._source, this._index, this._environment);
+        const node = extractNode(this._source, this._index, this._environment);
 
         if (node) {
           this._nodes.push(node);

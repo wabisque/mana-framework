@@ -4,6 +4,7 @@ import { SignalListener } from '#react';
 export default class Effect {
   private _engaged: boolean;
   private readonly _listener: SignalListener;
+  private _running: boolean;
 
   get engaged(): boolean {
     return this._engaged;
@@ -13,6 +14,7 @@ export default class Effect {
     this._listener = listener;
 
     this._engaged = false;
+    this._running = false;
 
     if (!delayed)
       this.engage();
@@ -26,6 +28,17 @@ export default class Effect {
     if (this._engaged)
       return;
 
+    this._engaged = true;
+
+    this[EFFECT_TRIGGER]();
+  }
+
+  [EFFECT_TRIGGER](): void {
+    if (!this._engaged || this._running)
+      return;
+
+    this._running = true;
+
     pinEffect(this);
 
     try {
@@ -34,13 +47,8 @@ export default class Effect {
       throw error;
     } finally {
       unpinEffect();
+
+      this._running = false;
     }
-
-    this._engaged = true;
-  }
-
-  [EFFECT_TRIGGER](): void {
-    if (this._engaged)
-      this._listener();
   }
 }

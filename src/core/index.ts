@@ -1,27 +1,57 @@
+import { Getter, Setter } from '#!';
 import { ParseNode, ParseParameter } from '#compile';
 import type Environment from '#core/Environment';
 import { type REACTIVE_PROXY_TARGET } from '#internal/react';
 import { type Ref } from '#react';
 
-export interface ComponentContext {
-  [key: string]: any;
+export interface AttributeConfiguration {
+  compound?: boolean;
+  presence?: boolean;
+  render?: AttributeRenderer;
+  transform?: AttributeTransformer;
 }
 
-export type ComponentContextBuilder = () => ComponentContext;
+export type AttributeRenderer = (target: Element, value: any) => void;
+
+export type AttributeTransformer = (values: any[]) => any;
 
 export interface ComponentDefinition {
   components?: ComponentRegistry;
-  setup: ComponentContextBuilder;
+  setup: EntityDataMapBuilder;
   template?: string;
 }
-
-export type ComponentProxifiedContext<TContext extends ComponentContext> = {
-  [key in keyof TContext]: TContext[key] extends Ref<infer IValue> ? IValue : TContext[key];
-} & { [REACTIVE_PROXY_TARGET]: TContext };
 
 export interface ComponentRegistry {
   [name: string]: ComponentDefinition;
 }
+
+export interface ElementConfiguration {
+  empty?: boolean;
+  model?: ElementConfigurationModelSettings | ((type: any) => ElementConfigurationModelSettings);
+}
+
+export interface ElementConfigurationModelSettings {
+  attribute: 'checked' | 'value';
+  event: 'change' | 'input';
+}
+
+export interface ElementModelHandler {
+  attribute?: string;
+  event?: string;
+  listener?: EventListener;
+  get: Getter<any>;
+  set: Setter<any>;
+}
+
+export interface EntityDataMap {
+  [key: string]: any;
+}
+
+export type EntityDataMapBuilder = () => EntityDataMap;
+
+export type EntityContext<TMap extends EntityDataMap> = {
+  [key in keyof TMap]: TMap[key] extends Ref<infer IValue> ? IValue : TMap[key];
+} & { [REACTIVE_PROXY_TARGET]: TMap };
 
 export interface EntityOptions {
   environment: Environment;
@@ -35,9 +65,36 @@ export interface EnvironmentGlobals {
 }
 
 export interface EnvironmentOptions {
-  context: ComponentContext;
+  context: EntityDataMap;
   components?: ComponentRegistry;
 }
+
+export interface EventHandler {
+  listener: EventListener;
+  modifiers: Record<string, true>;
+}
+
+export interface PropertyContext<TValue> {
+  [key: string]: TValue;
+  [Symbol.iterator](): Generator<PropertyContextEntry<TValue>>;
+}
+
+export interface PropertyContextEntry<TValue> {
+  key: string;
+  name: string;
+  value: TValue;
+}
+
+export type PropertyMap<TValue> = Map<PropertyPointer, TValue>;
+
+export interface PropertyPointer {
+  readonly computed?: boolean;
+  readonly dynamic?: boolean;
+  readonly key: string | false | null;
+  readonly name: string | false | null;
+}
+
+export type PropertyValueVerifier = (name: string, values: any[]) => any;
 
 export { default as Application } from '#core/Application';
 export { default as Comment } from '#core/Comment';

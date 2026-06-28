@@ -5,13 +5,13 @@ export default abstract class Signal {
   private readonly _effects: Set<Effect>;
 
   constructor() {
-    this._effects = new Set();
+    this._effects = new Set;
   }
 
   protected _track() {
-    const effect: Effect | null = pinnedEffect();
+    const effect = pinnedEffect();
 
-    if (effect && effect.engaged)
+    if (effect)
       this._effects.add(effect);
   }
 

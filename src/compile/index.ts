@@ -10,7 +10,61 @@ export interface CodeResult {
   end: number;
 }
 
+export interface DirectiveDescriptor {
+  name: string;
+  argument: CodeResult | string | false;
+  modifiers: Record<string, true>;
+}
+
+export interface LexCommentToken {
+  type: 'COMMENT';
+  value: string;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexExpressionToken {
+  type: 'EXPRESSION';
+  value: CodeResult;
+  source: string;
+  start: number;
+  end: number;
+}
+
 export type LexMode = 'CLOSING_TAG' | 'CLOSING_TAGGED' | 'DEFAULT' | 'OPENING_TAG' | 'OPENING_TAGGED' | 'PARAMETER' | 'PARAMETER_ASSIGNED_EXPRESSION' | 'PARAMETER_ASSIGNED_VALUE' | 'PARAMETER_EXPRESSION' | 'PARAMETER_NAME' | 'PARAMETER_VALUE';
+
+export interface LexParameterAssignToken {
+  type: 'PARAMETER_ASSIGN';
+  value: string;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexParameterNameToken {
+  type: 'PARAMETER_NAME';
+  value: DirectiveDescriptor | string;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexParameterValueToken {
+  type: 'PARAMETER_VALUE';
+  value: CodeResult | string;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexSpaceToken {
+  type: 'SPACE';
+  value: string;
+  source: string;
+  start: number;
+  end: number;
+}
 
 export type LexStrategyAction = (source: string, index: number, mode: LexMode) => LexStrategyResult | null;
 
@@ -19,38 +73,44 @@ export interface LexStrategyResult {
   mode?: LexMode;
 }
 
-export type LexTokenType = 'CLOSING_TAG' | 'COMMENT' | 'EXPRESSION' | 'OPENING_TAG' | 'PARAMETER_ASSIGN' | 'PARAMETER_NAME' | 'PARAMETER_VALUE' | 'SPACE' | 'TAG_CAP' | 'TAG_CAP_SLASHED' | 'TAG_TAB' | 'TAG_TAB_SLASHED' | 'TEXT';
-
-export interface LexToken {
-  type: LexTokenType;
+export interface LexTagCapToken {
+  type: 'TAG_CAP' | 'TAG_CAP_SLASHED';
   value: string;
   source: string;
   start: number;
   end: number;
-  code?: LexTokenCodeMeta;
-  directive?: LexTokenDirectiveMeta;
 }
 
-export interface LexTokenCodeMeta {
-  accessor: boolean;
-  func: boolean;
+export interface LexTagToken {
+  type: 'CLOSING_TAG' | 'OPENING_TAG';
+  value: string;
+  source: string;
+  start: number;
+  end: number;
 }
 
-export interface LexTokenDirectiveMeta {
-  name: string;
-  argument: string | null;
-  modifiers: Record<string, true>;
+export interface LexTagTabToken {
+  type: 'TAG_TAB' | 'TAG_TAB_SLASHED';
+  value: string;
+  source: string;
+  start: number;
+  end: number;
 }
+
+export interface LexTextToken {
+  type: 'TEXT';
+  value: string;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export type LexToken = LexCommentToken | LexExpressionToken | LexParameterAssignToken | LexParameterNameToken | LexParameterValueToken | LexSpaceToken | LexTagCapToken | LexTagToken | LexTagTabToken | LexTextToken;
 
 export interface ParseDirectiveParameter {
   type: 'DIRECTIVE';
-  key: string;
-  name: string;
-  argument: string | null;
-  modifiers: Record<string, true>;
-  value: string | null;
-  accessor: boolean;
-  func: boolean;
+  directive: DirectiveDescriptor;
+  value: CodeResult | null;
   source: LexToken[];
   start: number;
   end: number;
@@ -61,7 +121,7 @@ export type ParseParameter = ParseDirectiveParameter | ParsePlainParameter;
 export interface ParsePlainParameter {
   type: 'PLAIN';
   name: string;
-  value: string | null;
+  value: string;
   source: LexToken[];
   start: number;
   end: number;
@@ -89,13 +149,15 @@ export interface ParseDocumentNode {
 
 export interface ParseExpressionNode {
   type: 'EXPRESSION';
-  code: string;
+  code: CodeResult;
   source: LexToken[],
   start: number;
   end: number;
 }
 
 export type ParseNode = ParseCommentNode | ParseDocumentNode | ParseExpressionNode | ParseTextNode;
+
+export type ParseStrategyAction = (source: LexToken[], index: number, environment: Environment) => ParseNode | null;
 
 export interface ParseTextNode {
   type: 'TEXT';
@@ -104,8 +166,6 @@ export interface ParseTextNode {
   start: number;
   end: number;
 }
-
-export type ParseStrategyAction = (source: LexToken[], index: number, environment: Environment) => ParseNode | null;
 
 export { default as Lexer } from '#compile/Lexer';
 export { default as Parser } from '#compile/Parser';

@@ -1,5 +1,5 @@
 import { LexMode, LexStrategyResult, LexToken } from '#compile';
-import { extractTokens } from '#internal/compiler';
+import { extractTokens } from '#internal/lexer';
 
 export default class Lexer {
   private _index: number;
@@ -19,7 +19,7 @@ export default class Lexer {
       this._tokens = [];
 
       do {
-        const result: LexStrategyResult | null = extractTokens(this._source, this._index, this._mode);
+        const result = extractTokens(this._source, this._index, this._mode);
 
         if (result) {
           this._tokens.push(...result.tokens);

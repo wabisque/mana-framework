@@ -1,5 +1,5 @@
-import { Lexer, LexToken, ParseNode, ParseParameter, Parser } from '#compile';
-import { ComponentContext, ComponentDefinition, EntityOptions } from '#core';
+import { Lexer, ParseParameter, Parser } from '#compile';
+import { ComponentDefinition, EntityOptions } from '#core';
 import Element from '#core/Element';
 import Entity from '#core/Entity';
 import Environment from '#core/Environment';
@@ -45,16 +45,16 @@ export default class Component extends Entity {
       template = this._definition.template ?? '';
     }
 
-    const context: ComponentContext = this._definition.setup();
-    const environment: Environment = new Environment(this._environment.globals, {
+    const context = this._definition.setup();
+    const environment = new Environment(this._environment.globals, {
       context,
       components: this._definition.components,
     });
 
     console.log('[TEMPLATE] =>', template);
-    const tokens: LexToken[] = new Lexer(template).tokenize();
+    const tokens = new Lexer(template).tokenize();
     console.log('[TOKENS] =>', tokens);
-    const nodes: ParseNode[] = new Parser(tokens, environment).parse();
+    const nodes = new Parser(tokens, environment).parse();
     console.log('[NODES] =>', nodes);
 
     const options: EntityOptions = {
@@ -64,7 +64,7 @@ export default class Component extends Entity {
     };
 
     if (nodes.length == 1) {
-      const node: ParseNode = nodes[0];
+      const node = nodes[0];
 
       switch (node.type) {
         case 'DOCUMENT':

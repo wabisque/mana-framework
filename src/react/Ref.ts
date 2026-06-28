@@ -1,3 +1,4 @@
+import { REACTIVE_PROXY_TARGET } from '#internal/react';
 import { reactive } from '#react/helpers';
 import Signal from '#react/Signal';
 
@@ -11,6 +12,8 @@ export default class Ref<TValue> extends Signal {
   }
 
   set value(value: TValue) {
+    value = (value as any)?.[REACTIVE_PROXY_TARGET] ?? value;
+
     if (this._value !== value) {
       this._value = value;
 

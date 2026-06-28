@@ -1,4 +1,4 @@
-import { ComponentDefinition, ComponentRegistry, EntityOptions } from '#core';
+import { ComponentDefinition, ComponentRegistry, EntityOptions, stringIsValidComponentName } from '#core';
 import Component from '#core/Component';
 import Environment from '#core/Environment';
 import { stringToKebabCase } from '#util';
@@ -15,7 +15,7 @@ export default class Application {
   }
 
   component(name: string, component: ComponentDefinition): this {
-    if (!/^[a-z][a-z\d]*(?:-[a-z][a-z\d]*)*|[A-Z][A-Za-z\d]*$/.test(name))
+    if (!stringIsValidComponentName(name))
       throw new Error('Invalid component name.');
 
     name = stringToKebabCase(name);
@@ -33,7 +33,7 @@ export default class Application {
       return;
 
     if (typeof target == 'string') {
-      const el: Element | null = document.querySelector(target);
+      const el = document.querySelector(target);
 
       if (!el)
         throw new Error('Target element not found.');

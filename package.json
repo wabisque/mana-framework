@@ -5,57 +5,12 @@
   "type": "module",
   "main": "build/index.js",
   "imports": {
-    "#!": "./build/index.js",
-    "#compile": "./build/compile/index.js",
-    "#compile/*": "./build/compile/*.js",
-    "#core": "./build/core/index.js",
-    "#core/*": "./build/core/*.js",
-    "#internal/*": "./build/internal/*.js",
-    "#react": "./build/react/index.js",
-    "#react/*": "./build/react/*.js",
-    "#util": "./build/util/index.js",
-    "#util/*": "./build/util/*.js"
+    "#!": "./build/index.js"
   },
   "exports": {
     ".": {
       "types": "./build/index.d.ts",
       "default": "./build/index.js"
-    },
-    "./compile": {
-      "types": "./build/compile/index.d.ts",
-      "default": "./build/compile/index.js"
-    },
-    "./compile/index": null,
-    "./compile/*": {
-      "types": "./build/compile/*.d.ts",
-      "default": "./build/compile/*.js"
-    },
-    "./core": {
-      "types": "./build/core/index.d.ts",
-      "default": "./build/core/index.js"
-    },
-    "./core/index": null,
-    "./core/*": {
-      "types": "./build/core/*.d.ts",
-      "default": "./build/core/*.js"
-    },
-    "./react": {
-      "types": "./build/react/index.d.ts",
-      "default": "./build/react/index.js"
-    },
-    "./react/index": null,
-    "./react/*": {
-      "types": "./build/react/*.d.ts",
-      "default": "./build/react/*.js"
-    },
-    "./util": {
-      "types": "./build/util/index.d.ts",
-      "default": "./build/util/index.js"
-    },
-    "./util/index": null,
-    "./util/*": {
-      "types": "./build/util/*.d.ts",
-      "default": "./build/util/*.js"
     }
   },
   "scripts": {

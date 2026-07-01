@@ -5,7 +5,11 @@
   "type": "module",
   "main": "build/index.js",
   "imports": {
-    "#!": "./build/index.js"
+    "#!": "./build/index.js",
+    "#internal/*": "./build/internal/*.js",
+    "#reactivity": "./build/reactivity/index.js",
+    "#reactivity/index": null,
+    "#reactivity/*": "./build/reactivity/*.js"
   },
   "exports": {
     ".": {

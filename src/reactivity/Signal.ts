@@ -8,14 +8,14 @@ export default abstract class Signal {
     this._effects = new Set;
   }
 
-  protected track(): void {
+  protected _track(): void {
     const effect = pinned();
 
     if (effect)
       this._effects.add(effect);
   }
 
-  protected trigger(): void {
+  protected _trigger(): void {
     for (const effect of this._effects) {
       if (effect.active)
         effect[RUN]();

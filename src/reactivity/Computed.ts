@@ -1,11 +1,11 @@
 import { Setter } from '#!';
-import { ComputedGetter, ComputedOptions } from '#reactivity';
+import { ComputeGetter, ComputeOptions } from '#reactivity';
 import Effect from '#reactivity/Effect';
 import Signal from '#reactivity/Signal';
 
 export default class Computed<TValue> extends Signal {
   private readonly _effect: Effect;
-  private readonly _getter: ComputedGetter<TValue>;
+  private readonly _getter: ComputeGetter<TValue>;
   private readonly _setter: Setter<TValue> | null;
 
   private _value!: TValue;
@@ -20,9 +20,9 @@ export default class Computed<TValue> extends Signal {
     this._setter?.(value);
   }
 
-  constructor(compute: ComputedGetter<TValue>)
-  constructor(options: ComputedOptions<TValue>);
-  constructor(computeOrOptions: ComputedGetter<TValue> | ComputedOptions<TValue>) {
+  constructor(compute: ComputeGetter<TValue>)
+  constructor(options: ComputeOptions<TValue>);
+  constructor(computeOrOptions: ComputeGetter<TValue> | ComputeOptions<TValue>) {
     super();
 
     if (typeof computeOrOptions === 'function') {

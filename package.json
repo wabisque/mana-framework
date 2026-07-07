@@ -6,15 +6,48 @@
   "main": "build/index.js",
   "imports": {
     "#!": "./build/index.js",
+    "#engine": "./build/engine/index.js",
+    "#engine/index": null,
+    "#engine/*": "./build/engine/*.js",
     "#internal/*": "./build/internal/*.js",
     "#reactivity": "./build/reactivity/index.js",
     "#reactivity/index": null,
-    "#reactivity/*": "./build/reactivity/*.js"
+    "#reactivity/*": "./build/reactivity/*.js",
+    "#util": "./build/util/index.js",
+    "#util/index": null,
+    "#util/*": "./build/util/*.js"
   },
   "exports": {
     ".": {
       "types": "./build/index.d.ts",
       "default": "./build/index.js"
+    },
+    "./engine": {
+      "types": "./build/engine/index.d.ts",
+      "default": "./build/engine/index.js"
+    },
+    "./engine/index": null,
+    "./engine/*": {
+      "types": "./build/engine/*.d.ts",
+      "default": "./build/engine/*.js"
+    },
+    "./reactivity": {
+      "types": "./build/reactivity/index.d.ts",
+      "default": "./build/reactivity/index.js"
+    },
+    "./reactivity/index": null,
+    "./reactivity/*": {
+      "types": "./build/reactivity/*.d.ts",
+      "default": "./build/reactivity/*.js"
+    },
+    "./util": {
+      "types": "./build/util/index.d.ts",
+      "default": "./build/util/index.js"
+    },
+    "./util/index": null,
+    "./util/*": {
+      "types": "./build/util/*.d.ts",
+      "default": "./build/util/*.js"
     }
   },
   "scripts": {

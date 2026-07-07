@@ -7,10 +7,10 @@ export * from '#reactivity/helpers';
 export { default as Ref } from '#reactivity/Ref';
 export { default as Signal } from '#reactivity/Signal';
 
-export type ComputedGetter<TValue> = (oldValue?: TValue) => TValue;
+export type ComputeGetter<TValue> = (oldValue?: TValue) => TValue;
 
-export interface ComputedOptions<TValue> {
-  get: ComputedGetter<TValue>;
+export interface ComputeOptions<TValue> {
+  get: ComputeGetter<TValue>;
   set: Setter<TValue>;
 }
 

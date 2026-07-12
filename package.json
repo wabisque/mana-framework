@@ -13,6 +13,9 @@
     "#reactivity": "./build/reactivity/index.js",
     "#reactivity/index": null,
     "#reactivity/*": "./build/reactivity/*.js",
+    "#rendering": "./build/rendering/index.js",
+    "#rendering/index": null,
+    "#rendering/*": "./build/rendering/*.js",
     "#util": "./build/util/index.js",
     "#util/index": null,
     "#util/*": "./build/util/*.js"
@@ -39,6 +42,15 @@
     "./reactivity/*": {
       "types": "./build/reactivity/*.d.ts",
       "default": "./build/reactivity/*.js"
+    },
+    "./rendering": {
+      "types": "./build/rendering/index.d.ts",
+      "default": "./build/rendering/index.js"
+    },
+    "./rendering/index": null,
+    "./rendering/*": {
+      "types": "./build/rendering/*.d.ts",
+      "default": "./build/rendering/*.js"
     },
     "./util": {
       "types": "./build/util/index.d.ts",
@@ -77,9 +89,6 @@
     "url": "https://github.com/innova-ghx/mana-framework/issues"
   },
   "homepage": "https://github.com/innova-ghx/mana-framework#readme",
-  "dependencies": {
-    "@ighx/util": "file:///Users/wabisque/Documents/GitHub/innova-ghx/util-js"
-  },
   "devDependencies": {
     "@types/node": "^25.7.0",
     "tsx": "^4.22.3",

@@ -1,0 +1,264 @@
+import type { ComponentDefinition, DirectiveDefinition } from '#engine';
+
+export { default as Lexer } from '#rendering/Lexer';
+export { default as Parser } from '#rendering/Parser';
+export { default as Renderer } from '#rendering/Renderer';
+
+export interface AttributeConfiguration {
+  presence?: boolean;
+  combinator?: AttributeConfigurationCombinator;
+}
+
+export type AttributeConfigurationCombinator = (...values: any) => any;
+
+export interface CodeExtract {
+  code: string;
+  cap: string | null;
+  isAccessor: boolean;
+  isFunction: boolean;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface DirectiveConfiguration {
+  symbol?: string,
+  validator?: DirectiveValidator;
+}
+
+export type DirectiveValidator = (scope: DirectiveValidatorScope, argument: string | null, value: CodeExtract | null) => boolean;
+
+export type DirectiveValidatorScope = 'COMPONENT' | 'ELEMENT';
+
+export interface ElementConfiguration {
+  sealed?: boolean;
+}
+
+export interface EventConfiguration {
+
+}
+
+export interface LexCommentToken {
+  type: 'COMMENT',
+  content: string;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexComponentTagToken {
+  type: 'COMPONENT_TAG';
+  tag: string;
+  definition: ComponentDefinition;
+  spaced: boolean;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexElementTagToken {
+  type: 'ELEMENT_TAG';
+  tag: string;
+  configuration: ElementConfiguration;
+  spaced: boolean;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexExtract {
+  tokens: LexToken[];
+  index: number;
+  mode?: LexMode;
+}
+
+export interface LexExpressionToken {
+  type: 'EXPRESSION';
+  code: CodeExtract;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export type LexMode = 'CLOSING_TAG' | 'CLOSING_TAGGED' | 'DEFAULT' | 'OPENING_TAG' | 'OPENING_TAGGED' | 'PARAMETER_EXPRESSION' | 'PARAMETER_VALUE' | 'PARAMETERS';
+
+export interface LexParameterBindDirectiveToken {
+  type: 'PARAMETER_DIRECTIVE';
+  name: 'bind';
+  argument: string | CodeExtract | null;
+  modifiers: Record<string, true>;
+  assigned: boolean;
+  definition: DirectiveConfiguration;
+  configuration?: AttributeConfiguration;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexParameterCustomDirectiveToken {
+  type: 'PARAMETER_CUSTOM_DIRECTIVE';
+  name: string;
+  argument: string | CodeExtract | null;
+  modifiers: Record<string, true>;
+  assigned: boolean;
+  definition: DirectiveDefinition;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export type LexParameterDirectiveToken = LexParameterBindDirectiveToken | LexParameterGenericDirectiveToken | LexParameterOnDirectiveToken;
+
+export interface LexParameterGenericDirectiveToken {
+  type: 'PARAMETER_DIRECTIVE';
+  name: string;
+  argument: string | CodeExtract | null;
+  modifiers: Record<string, true>;
+  assigned: boolean;
+  definition: DirectiveConfiguration;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexParameterNameToken {
+  type: 'PARAMETER_NAME';
+  name: string;
+  assigned: boolean;
+  configuration: AttributeConfiguration;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexParameterOnDirectiveToken {
+  type: 'PARAMETER_DIRECTIVE';
+  name: 'on';
+  argument: string | CodeExtract | null;
+  modifiers: Record<string, true>;
+  assigned: boolean;
+  definition: DirectiveConfiguration;
+  configuration?: EventConfiguration;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexParameterValueToken {
+  type: 'PARAMETER_VALUE';
+  value: string | CodeExtract;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexTagCapToken {
+  type: 'TAG_CAP';
+  slashed: boolean;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexTagTabToken {
+  type: 'TAG_TAB';
+  slashed: boolean;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface LexTextToken {
+  type: 'TEXT';
+  content: string;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export type LexToken = LexCommentToken | LexComponentTagToken | LexElementTagToken | LexExpressionToken | LexParameterCustomDirectiveToken | LexParameterDirectiveToken | LexParameterNameToken | LexParameterValueToken | LexTagCapToken | LexTagTabToken | LexTextToken;
+
+export interface ParseCommentNode {
+  type: 'COMMENT';
+  content: string;
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParseComponentNode {
+  type: 'COMPONENT';
+  tag: string;
+  definition: ComponentDefinition;
+  parameters: ParseParameter[];
+  children: ParseNode[];
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParseCustomDirectiveParameter {
+  type: 'CUSTOM_DIRECTIVE';
+  name: string;
+  argument: string | CodeExtract | null;
+  modifiers: Record<string, true>;
+  value: CodeExtract | null;
+  definition: DirectiveDefinition;
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParseDirectiveParameter {
+  type: 'DIRECTIVE';
+  name: string;
+  argument: string | CodeExtract | null;
+  modifiers: Record<string, true>;
+  value: CodeExtract | null;
+  definition: DirectiveConfiguration;
+  configuration?: AttributeConfiguration;
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParseElementNode {
+  type: 'ELEMENT';
+  tag: string;
+  configuration: ElementConfiguration;
+  parameters: ParseParameter[];
+  children: ParseNode[];
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParseExpressionNode {
+  type: 'EXPRESSION';
+  code: CodeExtract;
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParsePlainParameter {
+  type: 'PLAIN';
+  name: string;
+  value: string | null;
+  configuration: AttributeConfiguration;
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParseTextNode {
+  type: 'TEXT';
+  content: string;
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export type ParseNode = ParseCommentNode | ParseComponentNode | ParseElementNode | ParseExpressionNode | ParseTextNode;
+
+export type ParseParameter = ParseCustomDirectiveParameter | ParseDirectiveParameter | ParsePlainParameter;

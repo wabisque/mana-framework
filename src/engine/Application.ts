@@ -1,6 +1,6 @@
 import { ComponentDefinition, ComponentRegistry } from '#engine';
 import Component from '#engine/Component';
-import { isValidTagName } from '#internal/dom';
+import { isValidTag } from '#internal/dom';
 import { toKebabCase } from '#util';
 
 export default class Application {
@@ -13,7 +13,7 @@ export default class Application {
   }
 
   component(name: string, definition: ComponentDefinition): this {
-    if (!isValidTagName(name))
+    if (!isValidTag(name))
       throw new Error(`Invalid component name: '${name}'`);
 
     this._components[name = toKebabCase(name)] = definition;

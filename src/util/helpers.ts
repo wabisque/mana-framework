@@ -3,3 +3,16 @@ export function toKebabCase(string: string): string {
     .replace(/^[A-Z]/g, $0 => $0.toLowerCase())
     .replace(/[A-Z]/g, $0 => `-${$0.toLowerCase()}`);
 }
+
+export function unescapeHTMLEntities(string: string): string {
+  const match = string.match(/^(\s*)(.+)(\s*)$/);
+
+  if (!match)
+    return string;
+
+  const i = document.createElement('i');
+
+  i.innerHTML = match[2];
+
+  return match[1] + i.textContent + match[3];
+}

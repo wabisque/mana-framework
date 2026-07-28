@@ -1,5 +1,5 @@
 import { pinned, RUN } from '#internal/effect';
-import { getProxy, setProxy, TARGET } from '#internal/reactive';
+import { getProxy, setProxy, REACTIVE_TARGET } from '#internal/reactive';
 import type { EffectCallback, Reactive } from '#reactivity';
 import Effect from '#reactivity/Effect';
 import Ref from '#reactivity/Ref';
@@ -106,13 +106,13 @@ export function reactive<TValue extends object>(value: TValue): TValue {
 
     proxy = new Proxy(value, {
       has: (target, key) => {
-        if (key === TARGET)
+        if (key === REACTIVE_TARGET)
           return false;
 
         return Reflect.has(target, key);
       },
       get: (target, key, receiver) => {
-        if (key === TARGET)
+        if (key === REACTIVE_TARGET)
           return target;
 
         if (Object.hasOwn(target, key))
@@ -133,7 +133,7 @@ export function reactive<TValue extends object>(value: TValue): TValue {
         return typeof result === 'object' && result ? reactive(result) : result;
       },
       set: (target, key, value, receiver) => {
-        if (key === TARGET)
+        if (key === REACTIVE_TARGET)
           return false;
 
         if (Object.hasOwn(target, key)) {
@@ -149,7 +149,7 @@ export function reactive<TValue extends object>(value: TValue): TValue {
         return result;
       },
       deleteProperty: (target, key) => {
-        if (key === TARGET)
+        if (key === REACTIVE_TARGET)
           return false;
 
         delete propertyEffects[key];

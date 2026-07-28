@@ -1,3 +1,14 @@
+export function stringify(value: any): string {
+  if (typeof value == 'string')
+    return value;
+
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
 export function toKebabCase(string: string): string {
   return string
     .replace(/^[A-Z]/g, $0 => $0.toLowerCase())

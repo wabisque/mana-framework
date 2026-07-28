@@ -1,5 +1,5 @@
 import type { Setter } from '#!';
-import type { TARGET } from '#internal/reactive';
+import type { REACTIVE_TARGET } from '#internal/reactive';
 
 export { default as Computed } from '#reactivity/Computed';
 export { default as Effect } from '#reactivity/Effect';
@@ -16,4 +16,4 @@ export interface ComputeOptions<TValue> {
 
 export type EffectCallback = () => void;
 
-export type Reactive<TValue extends object> = TValue & { [TARGET]: TValue };
+export type Reactive<TValue extends object> = TValue & { [REACTIVE_TARGET]: TValue };

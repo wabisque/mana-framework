@@ -1,13 +1,16 @@
-import { ComponentDefinition, DirectiveDefinition, EnvironmentContext } from '#engine';
+import { Getter } from '#!';
+import { ComponentDefinition, DirectiveDefinition, EnvironmentContext, EnvironmentExtensionOptions, NormalisedComponentData } from '#engine';
 import { isValidDirective, isValidTag } from '#internal/dom';
 import { DIRECTIVES } from '#internal/render';
 import { toKebabCase } from '#util';
 
 export default class Environment {
+  private readonly _data: NormalisedComponentData;
   private readonly _local: EnvironmentContext;
   private readonly _global: EnvironmentContext;
 
-  constructor(global: EnvironmentContext, local: EnvironmentContext) {
+  constructor(data: NormalisedComponentData, global: EnvironmentContext, local: EnvironmentContext) {
+    this._data = data;
     this._global = this._sanitizeContext(global);
     this._local = this._sanitizeContext(local);
   }
@@ -31,6 +34,29 @@ export default class Environment {
 
     return Object.hasOwn(this._local.directives, name) ? this._local.directives[name]
       : (Object.hasOwn(this._global.directives, name) ? this._global.directives[name] : null);
+  }
+
+  extend(options: EnvironmentExtensionOptions): Environment {
+    const data = options.data
+      ? (typeof options.data == 'function'
+        ? options.data(this._data)
+        : options.data)
+      : this._data;
+    const local = options.local ?? this._local;
+
+    return new Environment(
+      options.data
+        ? (typeof options.data == 'function'
+          ? options.data(this._data)
+          : options.data)
+        : this._data,
+      this._global,
+      options.local ?? this._local,
+    );
+  }
+
+  getter(code: string): Getter<any> {
+    return new Function(`with (this) return (\n${code}\n);`).bind(this._data);
   }
 
   private _sanitizeContext(context: EnvironmentContext): EnvironmentContext {

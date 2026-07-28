@@ -113,7 +113,7 @@ export default class Lexer {
     if (code.cap == null)
       throw new Error('Unexpected end of expression.');
 
-    if (!code.code)
+    if (!code.value)
       throw new Error('Invalid expression.');
 
     tokens.push({
@@ -150,7 +150,7 @@ export default class Lexer {
       if (code.cap == null)
         throw new Error('Unexpected end of parameter argument.');
 
-      if (!code.code)
+      if (!code.value)
         throw new Error('Invalid parameter argument.');
 
       const start = index;
@@ -270,7 +270,7 @@ export default class Lexer {
         if (code.cap == null)
           throw new Error('Unexpected end of parameter expression.');
 
-        if (!code.code)
+        if (!code.value)
           throw new Error('Invalid parameter expression.');
 
         tokens.push({
@@ -303,12 +303,12 @@ export default class Lexer {
       if (value.cap == null)
         throw new Error('Unexpected end of parameter value.');
 
-      if (!value.code || mode == 'PARAMETER_VALUE' && /['"`<]/.test(value.code))
+      if (!value.value || mode == 'PARAMETER_VALUE' && /['"`<]/.test(value.value))
         throw new Error('Invalid parameter value.');
 
       tokens.push({
         type: 'PARAMETER_VALUE',
-        value: mode == 'PARAMETER_EXPRESSION' ? value : unescapeHTMLEntities(value.code),
+        value: mode == 'PARAMETER_EXPRESSION' ? value : unescapeHTMLEntities(value.value),
         source: value.source + value.cap,
         start,
         end: value.end,

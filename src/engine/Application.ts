@@ -1,10 +1,12 @@
-import { ComponentDefinition, ComponentRegistry } from '#engine';
+import { ComponentDefinition, ComponentRegistry, Environment } from '#engine';
 import Component from '#engine/Component';
+import { normaliseComponentData } from '#internal/component';
 import { isValidTag } from '#internal/dom';
 import { toKebabCase } from '#util';
 
 export default class Application {
   private readonly _components: ComponentRegistry;
+  private _instance?: Component;
   private readonly _root: ComponentDefinition;
 
   constructor(root: ComponentDefinition) {
@@ -22,6 +24,9 @@ export default class Application {
   }
 
   mount(target: string | Element): void {
+    if (this._instance)
+      throw new Error('Already mounted!');
+
     if (typeof target == 'string') {
       const element = document.querySelector(target);
 
@@ -36,6 +41,24 @@ export default class Application {
       template: this._root.template ?? target.innerHTML,
     };
 
-    // TODO: Implement a proper mounting mechanism for the root component
+    this._instance = new Component(definition, {
+      environment: new Environment(
+        normaliseComponentData({}),
+        {
+          components: this._components,
+          directives: {},
+        },
+        {
+          components: {},
+          directives: {},
+        },
+      ),
+      children: [],
+      target,
+    });
+
+    target.replaceChildren();
+
+    this._instance.mount();
   }
 }

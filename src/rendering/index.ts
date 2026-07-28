@@ -12,7 +12,7 @@ export interface AttributeConfiguration {
 export type AttributeConfigurationCombinator = (...values: any) => any;
 
 export interface CodeExtract {
-  code: string;
+  value: string;
   cap: string | null;
   isAccessor: boolean;
   isFunction: boolean;

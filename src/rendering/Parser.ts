@@ -119,6 +119,7 @@ export default class Parser {
           }
 
           if (next) {
+            console.log(`[NEXT_NODE (${openingTag.tag})]:`, next)
             children.push(next);
 
             index = next.end;
@@ -144,11 +145,11 @@ export default class Parser {
             index++;
             closed = mode == 'START_TAG' && (token.slashed || openingTag.type == 'ELEMENT_TAG' && !!openingTag.configuration.sealed);
 
-            if (!closed)
-              mode = 'CONTENT';
-
             if (mode == 'END_TAG' || closed)
               break main;
+
+            if (!closed)
+              mode = 'CONTENT';
 
             continue;
           }
@@ -238,7 +239,7 @@ export default class Parser {
         }
       }
 
-      debugger;
+      console.log(`[PARSE_STUFF (${openingTag.tag})]:`, index, tokens[index], mode, closed);
     } while (index < tokens.length);
 
     for (const node of children) {

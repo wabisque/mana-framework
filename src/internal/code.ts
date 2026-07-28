@@ -303,7 +303,7 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
   code = code.trim();
 
   return {
-    code,
+    value: code,
     cap,
     isAccessor,
     isFunction,

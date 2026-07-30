@@ -13,7 +13,11 @@ export default class ComponentShell extends Shell {
 
   private readonly _definition: ComponentDefinition;
 
-  constructor(definition: ComponentDefinition, options: EntityOptions) {
+  get mounted(): boolean {
+    return this._root.mounted;
+  }
+
+  constructor(definition: ComponentDefinition, options: Pick<EntityOptions, 'children' | 'environment' | 'parameters' | 'target'>) {
     super(options);
 
     this._definition = definition;

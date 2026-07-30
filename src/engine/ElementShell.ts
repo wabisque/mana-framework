@@ -9,11 +9,15 @@ export default class ElementShell extends Shell {
   protected readonly _entities: Entity[];
   protected readonly _root: Element;
 
-  private readonly _abortController: AbortController;
+  private _abortController: AbortController | null;
   private readonly _effect: Effect;
   private readonly _tag: string;
 
-  constructor(tag: string, options: EntityOptions) {
+  get mounted(): boolean {
+    return (this._target instanceof Comment ? document : this._target).contains(this._root);
+  }
+
+  constructor(tag: string, options: Pick<EntityOptions, 'children' | 'environment' | 'parameters' | 'target'>) {
     super(options);
 
     this._tag = tag;
@@ -23,7 +27,7 @@ export default class ElementShell extends Shell {
       target: this._root,
     }).execute();
 
-    this._abortController = new AbortController;
+    this._abortController = null;
     this._effect = new Effect((() => {
       const attributes: Record<string, boolean> = {};
       const events: Record<string, { active: boolean, listener: EventListener }> = {};
@@ -43,7 +47,10 @@ export default class ElementShell extends Shell {
               if (entry.event in events)
                 this._root.removeEventListener(entry.event, events[entry.event].listener);
 
-              this._root.addEventListener(entry.event, entry.listener);
+              this._root.addEventListener(entry.event, entry.listener, {
+                ...entry.modifiers,
+                signal: this._abortController?.signal,
+              });
 
               events[entry.event] ??= {
                 active: true,
@@ -75,20 +82,30 @@ export default class ElementShell extends Shell {
   }
 
   mount(): void {
+    this._abortController = new AbortController;
+
+    if (this._target instanceof Comment)
+      this._target.before(this._root);
+    else
+      this._target.appendChild(this._root);
+
+    for (const entity of this._entities)
+      entity.mount();
+
     this._effect.activate();
-
-    for (const child of this._entities)
-      child.mount();
-
-    this._target.appendChild(this._root);
   }
 
   unmount(): void {
+    this._abortController?.abort();
+    this._abortController = null;
     this._effect.deactivate();
 
     for (const child of this._entities)
       child.unmount();
 
-    this._root.remove();
+    if (this._target instanceof Comment)
+      this._root.replaceWith(this._target);
+    else
+      this._root.remove();
   }
 }

@@ -5,27 +5,25 @@ import { Renderer } from '#rendering';
 
 export default class FragmentShell extends Shell {
   protected readonly _entities: Entity[];
-  protected readonly _root: DocumentFragment;
+
+  get mounted(): boolean {
+    return this._entities.every(entity => entity.mounted);
+  }
 
   constructor(options: EntityOptions) {
     super(options);
 
-    this._root = document.createDocumentFragment();
     this._entities = new Renderer(options.children, {
       environment: this._environment,
-      target: this._root,
+      target: this._target,
     }).execute();
   }
 
   mount(): void {
-    for (const child of this._entities)
-      child.mount();
-
-    this._target.appendChild(this._root);
+    this._entities.forEach(entity => entity.mount());
   }
 
   unmount(): void {
-    for (const child of this._entities)
-      child.unmount();
+    this._entities.forEach(entity => entity.unmount());
   }
 }

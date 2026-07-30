@@ -184,11 +184,13 @@ export default class Parser {
               if (parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.name == token.name && parameter.argument == token.argument))
                 throw new Error(`Duplicate directive 'm-${token.name}${token.argument ? `:${token.argument}` : ''}'.`);
 
-              const validator = token.definition.validator;
               const scope: DirectiveValidatorScope = openingTag.type == 'COMPONENT_TAG' ? 'COMPONENT' : 'ELEMENT';
 
-              if ((typeof token.argument == 'string' || !token.argument) && validator && !validator(scope, token.argument, (value?.value ?? null) as CodeExtract | null))
+              if ((typeof token.argument == 'string' || !token.argument) && token.definition.validator && !token.definition.validator(scope, token.argument, (value?.value ?? null) as CodeExtract | null))
                 throw new Error(`Invalid argument directive 'm-${token.name}${token.argument ? `:${token.argument}` : ''}'.`);
+
+              if (parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.definition.control && token.definition.control))
+                throw new Error(`Multiple control directives detected.`);
 
               if ('configuration' in token) {
                 if (token.name == 'bind' && parameters.some(parameter => parameter.type == 'PLAIN' && parameter.name == token.argument) && !token.configuration?.combinator)

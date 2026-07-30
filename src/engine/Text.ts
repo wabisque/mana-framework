@@ -5,6 +5,10 @@ export default class Text extends Entity {
   private readonly _content: string;
   private readonly _root: globalThis.Text;
 
+  get mounted(): boolean {
+    return (this._target instanceof Comment ? document : this._target).contains(this._root);
+  }
+
   constructor(content: string, options: Pick<EntityOptions, 'target'>) {
     super(options);
 
@@ -13,10 +17,16 @@ export default class Text extends Entity {
   }
 
   mount(): void {
-    this._target.appendChild(this._root);
+    if (this._target instanceof Comment)
+      this._target.before(this._root);
+    else
+      this._target.appendChild(this._root);
   }
 
   unmount(): void {
-    this._root.remove();
+    if (this._target instanceof Comment)
+      this._root.replaceWith(this._target);
+    else
+      this._root.remove();
   }
 }

@@ -1,4 +1,4 @@
-import { pinned, RUN } from '#internal/effect';
+import { pinnedEffect, RUN } from '#internal/effect';
 import type Effect from '#reactivity/Effect';
 
 export default abstract class Signal {
@@ -9,7 +9,7 @@ export default abstract class Signal {
   }
 
   protected _track(): void {
-    const effect = pinned();
+    const effect = pinnedEffect();
 
     if (effect)
       this._effects.add(effect);

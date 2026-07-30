@@ -1,4 +1,4 @@
-import { RUN } from '#internal/effect';
+import { pinEffect, RUN, unpinEffect } from '#internal/effect';
 import type { EffectCallback } from '#reactivity';
 
 export default class Effect {
@@ -40,12 +40,16 @@ export default class Effect {
 
     this._running = true;
 
+    pinEffect(this);
+
     try {
       this._callback();
     } catch (error) {
-      this._running = false;
-
       throw error;
+    } finally {
+      unpinEffect(this);
+
+      this._running = false;
     }
   }
 }

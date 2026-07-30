@@ -3,7 +3,7 @@ import Document from '#engine/Document';
 import ComponentShell from '#engine/ComponentShell';
 
 export default class Component extends Document {
-  protected _shell: ComponentShell;
+  protected _shells: ComponentShell[];
 
   private readonly _definition: ComponentDefinition;
 
@@ -12,11 +12,13 @@ export default class Component extends Document {
 
     this._definition = definition;
 
-    this._shell = new ComponentShell(this._definition, {
-      children: this._children,
-      environment: this._environment,
-      parameters: this._parameters,
-      target: this._target,
-    });
+    this._shells = [
+      new ComponentShell(this._definition, {
+        children: this._children,
+        environment: this._environment,
+        parameters: this._parameters,
+        target: this._anchor,
+      }),
+    ];
   }
 }

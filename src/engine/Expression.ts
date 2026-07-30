@@ -13,6 +13,10 @@ export default class Expression extends Entity {
   private readonly _getter: Getter<any>;
   private readonly _root: Text;
 
+  get mounted(): boolean {
+    return (this._target instanceof Comment ? document : this._target).contains(this._root);
+  }
+
   constructor(code: CodeExtract, options: Pick<EntityOptions, 'environment' | 'target'>) {
     super(options);
 
@@ -25,11 +29,19 @@ export default class Expression extends Entity {
 
   mount(): void {
     this._effect.activate();
-    this._target.appendChild(this._root);
+
+    if (this._target instanceof Comment)
+      this._target.before(this._root);
+    else
+      this._target.appendChild(this._root);
   }
 
   unmount(): void {
     this._effect.deactivate();
-    this._root.remove();
+
+    if (this._target instanceof Comment)
+      this._root.replaceWith(this._target);
+    else
+      this._root.remove();
   }
 }

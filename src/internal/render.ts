@@ -136,14 +136,38 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
 export const DIRECTIVES: Record<string, DirectiveConfiguration> = {
   bind: {
     symbol: ':',
-    validator: (_, argument, value) => !!value,
+    validator(_, argument, value) {
+      return !!value;
+    },
+  },
+  else: {
+    control: true,
+    validator(_, argument, value) {
+      return !argument && !value;
+    },
+  },
+  'else-if': {
+    control: true,
+    validator(_, argument, value) {
+      return !argument && !!value;
+    },
+  },
+  if: {
+    control: true,
+    validator(_, argument, value) {
+      return !argument && !!value;
+    },
   },
   on: {
     symbol: '@',
-    validator: (_, argument, value) => !!argument || !!value,
+    validator(_, argument, value) {
+      return !!argument || !!value;
+    },
   },
   model: {
-    validator: (scope, argument, value) => (scope == 'ELEMENT' ? !argument : true) && !!value && value.isAccessor,
+    validator(scope, argument, value) {
+      return (scope == 'ELEMENT' ? !argument : true) && !!value && value.isAccessor;
+    },
   },
   slot: {
     symbol: '#',

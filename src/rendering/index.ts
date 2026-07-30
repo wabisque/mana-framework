@@ -32,7 +32,8 @@ export interface CodeExtract {
 }
 
 export interface DirectiveConfiguration {
-  symbol?: string,
+  symbol?: string;
+  control?: boolean;
   validator?: DirectiveValidator;
 }
 

@@ -10,14 +10,15 @@ export default abstract class Shell {
   protected readonly _environment: Environment;
   protected readonly _nodes: ParseNode[];
   protected readonly _parameters: ParseParameter[];
-  protected abstract readonly _root: Entity | ParentNode;
-  protected readonly _target: ParentNode;
+  protected readonly _target: ParentNode | Comment;
 
   get key() {
     return this._attrs.key;
   }
 
-  constructor(options: EntityOptions) {
+  abstract get mounted(): boolean;
+
+  constructor(options: Pick<EntityOptions, 'children' | 'environment' | 'parameters' | 'target'>) {
     this._environment = options.environment;
     this._nodes = options.children;
     this._parameters = options.parameters;

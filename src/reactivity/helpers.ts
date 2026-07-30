@@ -1,4 +1,4 @@
-import { pinned, RUN } from '#internal/effect';
+import { pinnedEffect, RUN } from '#internal/effect';
 import { getProxy, setProxy, REACTIVE_TARGET } from '#internal/reactive';
 import type { EffectCallback, Reactive } from '#reactivity';
 import Effect from '#reactivity/Effect';
@@ -16,14 +16,14 @@ export function reactive<TValue extends object>(value: TValue): TValue {
     const propertyEffects: Record<string | symbol, Set<Effect>> = {};
 
     const track = (key: string | symbol): void => {
-      const effect = pinned();
+      const effect = pinnedEffect();
 
       if (effect)
         (propertyEffects[key] ??= new Set()).add(effect);
     };
 
     const trackItem = (key: any): void => {
-      const effect = pinned();
+      const effect = pinnedEffect();
 
       if (effect) {
         if (!itemEffects.has(key))

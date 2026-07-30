@@ -37,13 +37,6 @@ export default class Environment {
   }
 
   extend(options: EnvironmentExtensionOptions): Environment {
-    const data = options.data
-      ? (typeof options.data == 'function'
-        ? options.data(this._data)
-        : options.data)
-      : this._data;
-    const local = options.local ?? this._local;
-
     return new Environment(
       options.data
         ? (typeof options.data == 'function'

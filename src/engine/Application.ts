@@ -1,7 +1,7 @@
 import { ComponentDefinition, ComponentRegistry, Environment } from '#engine';
 import Component from '#engine/Component';
-import { normaliseComponentData } from '#internal/component';
-import { isValidTag } from '#internal/dom';
+import { normaliseComponentData } from '#internal/document';
+import { isValidTag } from '#internal/document';
 import { toKebabCase } from '#util';
 
 export default class Application {
@@ -42,6 +42,7 @@ export default class Application {
     };
 
     this._instance = new Component(definition, {
+      children: [],
       environment: new Environment(
         normaliseComponentData({}),
         {
@@ -53,7 +54,7 @@ export default class Application {
           directives: {},
         },
       ),
-      children: [],
+      parameters: [],
       target,
     });
 

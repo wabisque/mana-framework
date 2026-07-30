@@ -4,11 +4,11 @@ import Element from '#engine/Element';
 import type Entity from '#engine/Entity';
 import Fragment from '#engine/Fragment';
 import Shell from '#engine/Shell';
-import { normaliseComponentData } from '#internal/component';
+import { normaliseComponentData } from '#internal/document';
 import { Lexer, Parser, Renderer } from '#rendering';
 
 export default class ComponentShell extends Shell {
-  protected readonly _children: Entity[];
+  protected readonly _entities: Entity[];
   protected readonly _root: Entity;
 
   private readonly _definition: ComponentDefinition;
@@ -34,11 +34,13 @@ export default class ComponentShell extends Shell {
       const options: EntityOptions = {
         children: nodes,
         environment: this._environment.extend({ data: normaliseComponentData(this._definition.setup()) }),
+        parameters: [],
         target: this._target,
       };
 
       if (nodes.length == 1 && (nodes[0].type == 'COMPONENT' || nodes[0].type == 'ELEMENT')) {
         options.children = nodes[0].children;
+        options.parameters = nodes[0].parameters;
 
         this._root = nodes[0].type == 'COMPONENT'
           ? new Component(nodes[0].definition, options)
@@ -46,7 +48,7 @@ export default class ComponentShell extends Shell {
       }
 
       this._root ??= new Fragment(options);
-      this._children = new Renderer(options.children, {
+      this._entities = new Renderer(options.children, {
         environment: this._environment,
         target: this._target,
       }).execute();

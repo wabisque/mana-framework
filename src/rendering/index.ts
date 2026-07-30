@@ -1,4 +1,11 @@
-import type { ComponentDefinition, DirectiveDefinition } from '#engine';
+import type {
+  ComponentDefinition,
+  DirectiveDefinition,
+  DocumentAttribute,
+  DocumentAttributeEntry,
+  DocumentEvent,
+  DocumentEventEntry,
+} from '#engine';
 
 export { default as Lexer } from '#rendering/Lexer';
 export { default as Parser } from '#rendering/Parser';
@@ -7,9 +14,12 @@ export { default as Renderer } from '#rendering/Renderer';
 export interface AttributeConfiguration {
   presence?: boolean;
   combinator?: AttributeConfigurationCombinator;
+  injector?: AttributeConfigurationInjector;
 }
 
-export type AttributeConfigurationCombinator = (...values: any) => any;
+export type AttributeConfigurationCombinator = (...values: DocumentAttribute[]) => DocumentAttributeEntry | null;
+
+export type AttributeConfigurationInjector = (target: Element, attribute: string, value: any) => void;
 
 export interface CodeExtract {
   value: string;
@@ -35,8 +45,10 @@ export interface ElementConfiguration {
 }
 
 export interface EventConfiguration {
-
+  combinator?: EventConfigurationCombinator;
 }
+
+export type EventConfigurationCombinator = (...values: DocumentEvent[]) => DocumentEventEntry | null;
 
 export interface LexCommentToken {
   type: 'COMMENT',

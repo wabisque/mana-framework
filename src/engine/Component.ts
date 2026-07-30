@@ -15,6 +15,7 @@ export default class Component extends Document {
     this._shell = new ComponentShell(this._definition, {
       children: this._children,
       environment: this._environment,
+      parameters: this._parameters,
       target: this._target,
     });
   }

@@ -36,7 +36,6 @@ export default class Parser {
         const node = this._extract();
 
         this._nodes.push(node);
-        console.log('[NEW_NODE]:', node);
 
         this._index = node.end;
       } while (this._index < this._tokens.length);
@@ -119,7 +118,6 @@ export default class Parser {
           }
 
           if (next) {
-            console.log(`[NEXT_NODE (${openingTag.tag})]:`, next)
             children.push(next);
 
             index = next.end;
@@ -232,14 +230,12 @@ export default class Parser {
               source: [token, value].filter(Boolean) as LexToken[],
               start: index,
               end: ++index + (value ? 1 : 0),
-            });
+            } as ParseParameter);
           }
 
           break;
         }
       }
-
-      console.log(`[PARSE_STUFF (${openingTag.tag})]:`, index, tokens[index], mode, closed);
     } while (index < tokens.length);
 
     for (const node of children) {

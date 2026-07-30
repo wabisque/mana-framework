@@ -1,6 +1,7 @@
+import { Getter } from '#!';
 import type Environment from '#engine/Environment';
 import type { REACTIVE_TARGET } from '#internal/reactive';
-import type { ParseNode } from '#rendering';
+import type { ParseNode, ParseParameter } from '#rendering';
 
 export { default as Application } from '#engine/Application';
 export { default as Comment } from '#engine/Comment';
@@ -43,9 +44,51 @@ export interface DirectiveRegistry {
   [key: string]: DirectiveDefinition;
 }
 
+export interface DocumentAttribute {
+  type: 'ATTRIBUTE';
+  name: string | null;
+  pattern: RegExp | null;
+  value: any;
+  computed?: boolean;
+}
+
+export interface DocumentAttributeEntry {
+  type: 'ATTRIBUTE';
+  name: string;
+  value: any;
+}
+
+export interface DocumentAttrs {
+  [key: string]: any;
+  [Symbol.iterator](): Generator<DocumentPropertyEntry>;
+}
+
+export interface DocumentEvent {
+  type: 'EVENT';
+  name: string | null;
+  pattern: RegExp | null;
+  event: string | null;
+  listener: EventListener;
+  modifiers: Record<string, true>;
+  computed?: boolean;
+}
+
+export interface DocumentEventEntry {
+  type: 'EVENT';
+  name: string;
+  event: string;
+  listener: EventListener;
+  modifiers: Record<string, true>;
+};
+
+export type DocumentProperty = DocumentAttribute | DocumentEvent;
+
+export type DocumentPropertyEntry = DocumentAttributeEntry | DocumentEventEntry;
+
 export interface EntityOptions {
   children: ParseNode[];
   environment: Environment;
+  parameters: ParseParameter[];
   target: ParentNode;
 }
 
@@ -58,6 +101,8 @@ export interface EnvironmentExtensionOptions {
   data?: NormalisedComponentData | ((old: NormalisedComponentData) => NormalisedComponentData);
   local?: EnvironmentContext;
 }
+
+export type EventListener = (...args: any[]) => void;
 
 export type NormalisedComponentData = ComponentData
   & { [REACTIVE_TARGET]: ComponentData };

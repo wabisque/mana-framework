@@ -15,6 +15,7 @@ export default class Element extends Document {
     this._shell = new ElementShell(this._tag, {
       children: this._children,
       environment: this._environment,
+      parameters: this._parameters,
       target: this._target,
     });
   }

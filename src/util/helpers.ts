@@ -9,6 +9,10 @@ export function stringify(value: any): string {
   }
 }
 
+export function toCamelCase(string: string): string {
+  return string.replace(/[-](.)/g, (_, $1) => $1.toUpperCase());
+}
+
 export function toKebabCase(string: string): string {
   return string
     .replace(/^[A-Z]/g, $0 => $0.toLowerCase())

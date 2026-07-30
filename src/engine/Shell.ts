@@ -1,16 +1,29 @@
-import { EntityOptions } from '#engine';
+import { DocumentAttrs, EntityOptions } from '#engine';
 import type Entity from '#engine/Entity';
 import Environment from '#engine/Environment';
+import { generateDocumentAttrs } from '#internal/document';
+import type { ParseNode, ParseParameter } from '#rendering';
 
 export default abstract class Shell {
-  protected abstract readonly _children: Entity[];
+  protected readonly _attrs: DocumentAttrs;
+  protected abstract readonly _entities: Entity[];
   protected readonly _environment: Environment;
+  protected readonly _nodes: ParseNode[];
+  protected readonly _parameters: ParseParameter[];
   protected abstract readonly _root: Entity | ParentNode;
   protected readonly _target: ParentNode;
 
-  constructor(options: Pick<EntityOptions, 'environment' | 'target'>) {
+  get key() {
+    return this._attrs.key;
+  }
+
+  constructor(options: EntityOptions) {
     this._environment = options.environment;
+    this._nodes = options.children;
+    this._parameters = options.parameters;
     this._target = options.target;
+
+    this._attrs = generateDocumentAttrs(this._parameters, this._environment);
   }
 
   abstract mount(): void;

@@ -1,6 +1,6 @@
 import { Getter } from '#!';
 import { ComponentDefinition, DirectiveDefinition, EnvironmentContext, EnvironmentExtensionOptions, NormalisedComponentData } from '#engine';
-import { isValidDirective, isValidTag } from '#internal/dom';
+import { isValidDirective, isValidTag } from '#internal/document';
 import { DIRECTIVES } from '#internal/render';
 import { toKebabCase } from '#util';
 

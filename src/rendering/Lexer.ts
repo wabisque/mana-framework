@@ -28,7 +28,6 @@ export default class Lexer {
         const { tokens, index, mode = this._mode } = this._extract();
 
         this._tokens.push(...tokens);
-        console.log('[NEW_TOKENS]:', ...tokens);
 
         this._index = index;
         this._mode = mode;

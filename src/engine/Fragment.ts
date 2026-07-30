@@ -11,6 +11,7 @@ export default class Fragment extends Document {
     this._shell = new FragmentShell({
       children: this._children,
       environment: this._environment,
+      parameters: this._parameters,
       target: this._target,
     });
   }

@@ -35,12 +35,14 @@ export default class Renderer {
           this._entities.push(new Component(node.definition, {
             ...options,
             children: node.children,
+            parameters: node.parameters,
           }));
           break;
         case 'ELEMENT':
           this._entities.push(new Element(node.tag, {
             ...options,
             children: node.children,
+            parameters: node.parameters,
           }));
           break;
         case 'EXPRESSION':

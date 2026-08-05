@@ -8,21 +8,25 @@ import { normaliseComponentData } from '#internal/document';
 import { Lexer, Parser, Renderer } from '#rendering';
 
 export default class ComponentShell extends Shell {
-  protected readonly _entities: Entity[];
-  protected readonly _root: Entity;
-
+  private _root: Entity | null;
   private readonly _definition: ComponentDefinition;
 
-  get mounted(): boolean {
-    return this._root.mounted;
+  get activated(): boolean {
+    return !!this._root?.mounted;
   }
 
   constructor(definition: ComponentDefinition, options: Pick<EntityOptions, 'children' | 'environment' | 'parameters' | 'target'>) {
     super(options);
 
     this._definition = definition;
+    this._root = null;
+  }
 
-    {
+  activate(): void {
+    if (this.activated)
+      return;
+
+    if (!this._root) {
       let template: string;
 
       try {
@@ -37,7 +41,7 @@ export default class ComponentShell extends Shell {
       const nodes = new Parser(tokens).execute();
       const options: EntityOptions = {
         children: nodes,
-        environment: this._environment.extend({ data: normaliseComponentData(this._definition.setup()) }),
+        environment: this._environment.extend({ data: () => normaliseComponentData(this._definition.setup()) }),
         parameters: [],
         target: this._target,
       };
@@ -52,18 +56,21 @@ export default class ComponentShell extends Shell {
       }
 
       this._root ??= new Fragment(options);
-      this._entities = new Renderer(options.children, {
-        environment: this._environment,
-        target: this._target,
-      }).execute();
+      // this._entities.push(
+      //   ...new Renderer(options.children, {
+      //     environment: this._environment,
+      //     target: this._target,
+      //   }).execute(),
+      // );
     }
-  }
 
-  mount(): void {
     this._root.mount();
   }
 
-  unmount(): void {
-    this._root.unmount();
+  deactivate(): void {
+    if (!this.activated)
+      return;
+
+    this._root!.unmount();
   }
 }

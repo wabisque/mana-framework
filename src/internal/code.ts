@@ -1,4 +1,4 @@
-import { CodeExtract } from '#rendering';
+import { CodeExtract, CodeLoopExtract } from '#rendering';
 
 type CodeMode = 'ACCESSOR' | 'ACCESSOR_COMMENT' | 'ACCESSOR_INDEX' | 'ACCESSOR_INDEX_COMMENT' | 'ACCESSOR_INDEX_MULTI_COMMENT' | 'ACCESSOR_INDEX_STRING' | 'ACCESSOR_INDEX_TEMPLATE' | 'ACCESSOR_MULTI_COMMENT' | 'ARROW' | 'ARROW_ARGS' | 'ARROW_ARGS_COMMENT' | 'ARROW_ARGS_MULTI_COMMENT' | 'ARROW_ARGS_STRING' | 'ARROW_ARGS_TEMPLATE' | 'ARROW_BODY' | 'ARROW_CONTENT' | 'ARROW_CONTENT_COMMENT' | 'ARROW_CONTENT_INTERPOLATE' | 'ARROW_CONTENT_MULTI_COMMENT' | 'ARROW_CONTENT_STRING' | 'ARROW_CONTENT_TEMPLATE' | 'ARROW_END' | 'ARROW_SCOPE' | 'ARROW_SCOPE_COMMENT' | 'ARROW_SCOPE_INTERPOLATE' | 'ARROW_SCOPE_MULTI_COMMENT' | 'ARROW_SCOPE_STRING' | 'ARROW_SCOPE_TEMPLATE' | 'COMMENT' | 'DEFAULT' | 'FUNCTION_ARGS' | 'FUNCTION_ARGS_COMMENT' | 'FUNCTION_ARGS_MULTI_COMMENT' | 'FUNCTION_ARGS_STRING' | 'FUNCTION_ARGS_TEMPLATE' | 'FUNCTION_BODY' | 'FUNCTION_END' | 'FUNCTION_SCOPE' | 'FUNCTION_SCOPE_COMMENT' | 'FUNCTION_SCOPE_INTERPOLATE' | 'FUNCTION_SCOPE_MULTI_COMMENT' | 'FUNCTION_SCOPE_STRING' | 'FUNCTION_SCOPE_TEMPLATE' | 'GENERAL' | 'MULTI_COMMENT' | 'STRING' | 'TEMPLATE';
 
@@ -13,7 +13,8 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
 
   let mode: CodeMode = 'DEFAULT';
   let braces = '';
-  let code = '';
+  let value = '';
+  let trim = '';
   let isAccessor = false;
   let isFunction = false;
   let cap: string | null = null;
@@ -36,19 +37,23 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
     switch (mode) {
       case 'ACCESSOR':
         if (match = slice.match(/^[A-Za-z_$][A-Za-z\d_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z\d_$]*)*\s*/)) {
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^\s*\[\s*/)) {
           mode = 'ACCESSOR_INDEX';
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
-        } else if (match = slice.match(/^\s*\/\//)) {
+        } else if (match = slice.match(/^(\s*)\/\//)) {
           mode = 'ACCESSOR_COMMENT';
-          code += match[0];
+          value += match[0];
+          trim += match[1];
           index += match[0].length;
-        } else if (match = slice.match(/^\s*\/\*/)) {
+        } else if (match = slice.match(/^(\s*)\/\*/)) {
           mode = 'ACCESSOR_MULTI_COMMENT';
-          code += match[0];
+          value += match[0];
+          trim += match[1];
           index += match[0].length;
         } else
           mode = 'GENERAL';
@@ -68,14 +73,16 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
 
         if (match = slice.match(/^[([{]/)) {
           braces += match[0];
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^[)\]}]/)) {
           if (braces[0] != CODE_BRACE_ENDS[match[0]])
             throw new Error(`Unexpected char '${match[0]}'.`);
 
           braces = braces.slice(0, -1);
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
 
           if (!braces) {
@@ -110,7 +117,8 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
           }
 
           braces += match[0];
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^\/\//)) {
           mode = mode == 'ACCESSOR_INDEX' ? 'ACCESSOR_INDEX_COMMENT'
@@ -119,7 +127,7 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
                 : (mode == 'ARROW_SCOPE' ? 'ARROW_SCOPE_COMMENT'
                   : (mode == 'FUNCTION_ARGS' ? 'FUNCTION_ARGS_COMMENT'
                     : (mode == 'FUNCTION_SCOPE' ? 'FUNCTION_SCOPE_COMMENT' : 'COMMENT')))));
-          code += match[0];
+          value += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^\/\*/)) {
           mode = mode == 'ACCESSOR_INDEX' ? 'ACCESSOR_INDEX_MULTI_COMMENT'
@@ -128,13 +136,14 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
                 : (mode == 'ARROW_SCOPE' ? 'ARROW_SCOPE_MULTI_COMMENT'
                   : (mode == 'FUNCTION_ARGS' ? 'FUNCTION_ARGS_MULTI_COMMENT'
                     : (mode == 'FUNCTION_SCOPE' ? 'FUNCTION_SCOPE_MULTI_COMMENT' : 'MULTI_COMMENT')))));
-          code += match[0];
+          value += match[0];
           index += match[0].length;
         } else {
           if (!braces && mode == 'ARROW_CONTENT' && slice[0] == ';')
             mode = 'GENERAL';
 
-          code += slice[0];
+          value += slice[0];
+          trim += slice[0];
           index++;
         }
 
@@ -147,7 +156,7 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
       case 'COMMENT':
       case 'FUNCTION_ARGS_COMMENT':
       case 'FUNCTION_SCOPE_COMMENT':
-        if (match = slice.match(/^.*[\r\n]*/)) {
+        if (match = slice.match(/^.*([\r\n]*)/)) {
           mode = mode == 'ACCESSOR_COMMENT' ? 'ACCESSOR'
             : (mode == 'ACCESSOR_INDEX_COMMENT' ? 'ACCESSOR_INDEX'
               : (mode == 'ARROW_ARGS_COMMENT' ? 'ARROW_ARGS'
@@ -155,7 +164,8 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
                   : (mode == 'ARROW_SCOPE_COMMENT' ? 'ARROW_SCOPE'
                     : (mode == 'FUNCTION_ARGS_COMMENT' ? 'FUNCTION_ARGS'
                       : (mode == 'FUNCTION_SCOPE_COMMENT' ? 'FUNCTION_SCOPE' : 'GENERAL'))))));
-          code += match[0];
+          value += match[0];
+          trim += match[1];
           index += match[0].length;
         } else
           throw new Error('Invalid comment.');
@@ -177,7 +187,7 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
                   : (mode == 'ARROW_SCOPE_MULTI_COMMENT' ? 'ARROW_SCOPE'
                     : (mode == 'FUNCTION_ARGS_MULTI_COMMENT' ? 'FUNCTION_ARGS'
                       : (mode == 'FUNCTION_SCOPE_MULTI_COMMENT' ? 'FUNCTION_SCOPE' : 'GENERAL'))))));
-          code += match[0];
+          value += match[0];
           index += match[0].length;
         } else
           throw new Error('Invalid multiline comment.');
@@ -209,10 +219,12 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
                       : (mode == 'FUNCTION_SCOPE_STRING' || mode == 'FUNCTION_SCOPE_TEMPLATE' ? 'FUNCTION_SCOPE' : 'GENERAL')))));
           }
 
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^\\(.)/)) {
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^.*(?<!\\)\$(\{)/)) {
           if (/`$/.test(braces)) {
@@ -223,10 +235,12 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
             braces += match[1];
           }
 
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else {
-          code += slice[0];
+          value += slice[0];
+          trim += slice[0];
           index++;
         }
 
@@ -234,7 +248,8 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
       case 'ARROW':
         if (match = slice.match(/^\s*=>\s*/)) {
           mode = 'ARROW_BODY';
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else
           mode = 'GENERAL';
@@ -245,46 +260,54 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
         if (match = slice.match(/^\s*(\{)/)) {
           mode = mode == 'ARROW_BODY' ? 'ARROW_SCOPE' : 'FUNCTION_SCOPE';
           braces += match[1];
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^\s*(?=[^\s])?/)) {
           if (mode == 'ARROW_BODY') {
             mode = 'ARROW_CONTENT';
-            code += match[0];
+            value += match[0];
+            trim += match[0];
             index += match[0].length;
           } else
             mode = 'GENERAL';
         } else {
-          code += slice[0];
+          value += slice[0];
+          trim += slice[0];
           index++;
         }
 
         break;
       case 'DEFAULT':
         if (match = slice.match(/^function(?:\s+[A-Za-z_$][A-Za-z\d_$]*)?\s*\(/)) {
-          code += match[0];
           isFunction = true;
-          mode = 'FUNCTION_ARGS';
           braces += '(';
+          mode = 'FUNCTION_ARGS';
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^[A-Za-z_$][A-Za-z\d_$]*\s*=>\s*/)) {
           isFunction = true;
           mode = 'ARROW_BODY';
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^[A-Za-z_$][A-Za-z\d_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z\d_$]*)*\s*/)) {
           isAccessor = true;
           mode = 'ACCESSOR';
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^\s+/)) {
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else if (match = slice.match(/^\(/)) {
           isFunction = true;
           mode = 'ARROW_ARGS';
           braces += match[0];
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else
           mode = 'GENERAL';
@@ -293,17 +316,20 @@ export function extractCode(source: string, index: number, terminator?: RegExp):
       case 'ARROW_END':
       case 'FUNCTION_END':
         if (match = slice.match(/^[\s]/)) {
-          code += match[0];
+          value += match[0];
+          trim += match[0];
           index += match[0].length;
         } else
           mode = 'GENERAL';
     }
   } while (index < source.length);
 
-  code = code.trim();
+  value = value.trim();
+  trim = trim.trim();
 
   return {
-    value: code,
+    value,
+    trim,
     cap,
     isAccessor,
     isFunction,

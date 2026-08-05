@@ -37,15 +37,25 @@ export default class Renderer {
 
     for (const node of this._nodes) {
       switch (node.type) {
+        case 'COMPONENT':
+        case 'ELEMENT':
+          if (node.parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.name == 'if'))
+            this._enchain();
+          else if (!node.parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.definition.control))
+            this._unchain();
+
+          break;
+        case 'EXPRESSION':
+        case 'TEXT':
+          this._unchain();
+          break;
+      }
+
+      switch (node.type) {
         case 'COMMENT':
           this._entities.push(new Comment(node.content, options));
           break;
         case 'COMPONENT':
-          if (node.parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.name == 'if'))
-            this._shackle();
-          else if (!node.parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.definition.control))
-            this._shatter();
-
           this._entities.push(new Component(node.definition, {
             ...options,
             ...this._chain ? { chain: this._chain } : {},
@@ -54,11 +64,6 @@ export default class Renderer {
           }));
           break;
         case 'ELEMENT':
-          if (node.parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.name == 'if'))
-            this._shackle();
-          else if (!node.parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.definition.control))
-            this._shatter();
-
           this._entities.push(new Element(node.tag, {
             ...options,
             ...this._chain ? { chain: this._chain } : {},
@@ -67,29 +72,27 @@ export default class Renderer {
           }));
           break;
         case 'EXPRESSION':
-          this._shatter();
           this._entities.push(new Expression(node.code, options));
           break;
         case 'TEXT':
-          this._shatter();
           this._entities.push(new Text(node.content, options));
           break;
       }
     }
 
-    this._shatter();
+    this._unchain();
 
     return this._entities;
   }
 
-  private _shackle() {
+  private _enchain() {
     if (this._chain && !this._chain.sealed)
       this._chain.seal();
 
     this._chain = new Chain;
   }
 
-  private _shatter() {
+  private _unchain() {
     if (this._chain) {
       if (!this._chain.sealed)
         this._chain.seal();

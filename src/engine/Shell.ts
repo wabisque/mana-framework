@@ -6,28 +6,28 @@ import type { ParseNode, ParseParameter } from '#rendering';
 
 export default abstract class Shell {
   protected readonly _attrs: DocumentAttrs;
-  protected abstract readonly _entities: Entity[];
+  protected readonly _children: ParseNode[];
+  protected readonly _entities: Entity[];
   protected readonly _environment: Environment;
-  protected readonly _nodes: ParseNode[];
   protected readonly _parameters: ParseParameter[];
   protected readonly _target: ParentNode | Comment;
+
+  abstract get activated(): boolean;
 
   get key() {
     return this._attrs.key;
   }
 
-  abstract get mounted(): boolean;
-
   constructor(options: Pick<EntityOptions, 'children' | 'environment' | 'parameters' | 'target'>) {
     this._environment = options.environment;
-    this._nodes = options.children;
+    this._children = options.children;
     this._parameters = options.parameters;
     this._target = options.target;
-
     this._attrs = generateDocumentAttrs(this._parameters, this._environment);
+    this._entities = [];
   }
 
-  abstract mount(): void;
+  abstract activate(): void;
 
-  abstract unmount(): void;
+  abstract deactivate(): void;
 }

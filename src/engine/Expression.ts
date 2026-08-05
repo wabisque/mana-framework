@@ -8,13 +8,13 @@ import { stringify } from '#util';
 
 export default class Expression extends Entity {
   private readonly _code: CodeExtract;
-  private readonly _effect: Effect;
+  private _effect: Effect | null;
   private readonly _environment: Environment;
   private readonly _getter: Getter<any>;
-  private readonly _root: Text;
+  private _root: Text | null;
 
   get mounted(): boolean {
-    return (this._target instanceof Comment ? document : this._target).contains(this._root);
+    return !!this._root?.parentNode;
   }
 
   constructor(code: CodeExtract, options: Pick<EntityOptions, 'environment' | 'target'>) {
@@ -22,12 +22,17 @@ export default class Expression extends Entity {
 
     this._code = code;
     this._environment = options.environment;
-    this._root = document.createTextNode('');
     this._getter = this._environment.getter(this._code.value);
-    this._effect = new Effect(() => this._root.textContent = stringify(this._getter()), true);
+    this._root = null;
+    this._effect = null;
   }
 
-  mount(): void {
+  override mount(): void {
+    super.mount();
+
+    this._root = document.createTextNode('');
+    this._effect = new Effect(() => this._root!.textContent = stringify(this._getter()), true);
+
     this._effect.activate();
 
     if (this._target instanceof Comment)
@@ -36,12 +41,17 @@ export default class Expression extends Entity {
       this._target.appendChild(this._root);
   }
 
-  unmount(): void {
-    this._effect.deactivate();
+  override unmount(): void {
+    super.unmount();
+
+    this._effect!.deactivate();
 
     if (this._target instanceof Comment)
-      this._root.replaceWith(this._target);
+      this._root!.replaceWith(this._target);
     else
-      this._root.remove();
+      this._root!.remove();
+
+    this._root = null;
+    this._effect = null;
   }
 }

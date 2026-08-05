@@ -59,7 +59,6 @@ export default class Application {
     });
 
     target.replaceChildren();
-
     this._instance.mount();
   }
 }

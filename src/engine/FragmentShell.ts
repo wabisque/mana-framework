@@ -4,26 +4,48 @@ import Shell from '#engine/Shell';
 import { Renderer } from '#rendering';
 
 export default class FragmentShell extends Shell {
-  protected readonly _entities: Entity[];
+  private _activated: boolean;
+  private _booted: boolean;
 
-  get mounted(): boolean {
-    return this._entities.every(entity => entity.mounted);
+  get activated(): boolean {
+    return this._activated;
   }
 
   constructor(options: EntityOptions) {
     super(options);
 
-    this._entities = new Renderer(options.children, {
-      environment: this._environment,
-      target: this._target,
-    }).execute();
+    this._activated = false;
+    this._booted = false;
   }
 
-  mount(): void {
-    this._entities.forEach(entity => entity.mount());
+  activate(): void {
+    if (this.activated)
+      return;
+
+    if (!this._booted) {
+      this._entities.push(
+        ...new Renderer(this._children, {
+          environment: this._environment,
+          target: this._target,
+        }).execute(),
+      );
+
+      this._booted = true;
+    }
+
+    for (const entity of this._entities)
+      entity.mount();
+
+    this._activated = true;
   }
 
-  unmount(): void {
-    this._entities.forEach(entity => entity.unmount());
+  deactivate(): void {
+    if (!this.activated)
+      return;
+
+    for (const entity of this._entities)
+      entity.unmount();
+
+    this._activated = false;
   }
 }

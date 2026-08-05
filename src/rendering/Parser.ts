@@ -186,10 +186,14 @@ export default class Parser {
 
               const scope: DirectiveValidatorScope = openingTag.type == 'COMPONENT_TAG' ? 'COMPONENT' : 'ELEMENT';
 
-              if ((typeof token.argument == 'string' || !token.argument) && token.definition.validator && !token.definition.validator(scope, token.argument, (value?.value ?? null) as CodeExtract | null))
+              if ((typeof token.argument == 'string' || !token.argument)
+                && token.definition.validator
+                && !token.definition.validator(scope, token.argument, (value?.value ?? null) as CodeExtract | null))
                 throw new Error(`Invalid argument directive 'm-${token.name}${token.argument ? `:${token.argument}` : ''}'.`);
 
-              if (parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.definition.control && token.definition.control))
+              if (parameters.some(parameter => parameter.type == 'DIRECTIVE'
+                && parameter.definition.control
+                && parameter.definition.control == token.definition.control))
                 throw new Error(`Multiple control directives detected.`);
 
               if ('configuration' in token) {

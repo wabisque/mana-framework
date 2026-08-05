@@ -104,6 +104,7 @@ export interface EntityOptions {
   children: ParseNode[];
   environment: Environment;
   parameters: ParseParameter[];
+  persistent?: boolean;
   target: ParentNode | Comment;
 }
 
@@ -113,9 +114,16 @@ export interface EnvironmentContext {
 }
 
 export interface EnvironmentExtensionOptions {
-  data?: NormalisedComponentData | ((old: NormalisedComponentData) => NormalisedComponentData);
+  data?: ((old: NormalisedComponentData) => NormalisedComponentData) | EnvironmentScope;
   local?: EnvironmentContext;
 }
+
+export interface EnvironmentScope {
+  code: string;
+  args: EnvironmentScopeArgs;
+}
+
+export type EnvironmentScopeArgs = Array<any>;
 
 export type EventListener = (...args: any[]) => void;
 

@@ -1,4 +1,9 @@
-import type { AttributeConfiguration, DirectiveConfiguration, ElementConfiguration, EventConfiguration } from '#rendering';
+import type {
+  AttributeConfiguration,
+  DirectiveConfiguration,
+  ElementConfiguration,
+  EventConfiguration,
+} from '#rendering';
 import { stringify } from '#util';
 
 const DEFAULT = Symbol('Default configuration');
@@ -141,19 +146,25 @@ export const DIRECTIVES: Record<string, DirectiveConfiguration> = {
     },
   },
   else: {
-    control: true,
+    control: 'FLOW',
     validator(_, argument, value) {
       return !argument && !value;
     },
   },
   'else-if': {
-    control: true,
+    control: 'FLOW',
     validator(_, argument, value) {
       return !argument && !!value;
     },
   },
+  for: {
+    control: 'LOOP',
+    validator(_, argument, value) {
+      return !argument && !!value && /^\s*[^\s]+\s*(in|of)\s*[^\s]+\s*$/.test(value.trim);
+    }
+  },
   if: {
-    control: true,
+    control: 'FLOW',
     validator(_, argument, value) {
       return !argument && !!value;
     },

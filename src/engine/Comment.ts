@@ -3,31 +3,38 @@ import Entity from '#engine/Entity';
 
 export default class Comment extends Entity {
   private readonly _content: string;
-  private readonly _root: globalThis.Comment;
+  private _root: globalThis.Comment | null;
 
   get mounted(): boolean {
-    return (this._target instanceof globalThis.Comment ? document : this._target).contains(this._root);
+    return !!this._root?.parentNode;
   }
 
   constructor(content: string, options: Pick<EntityOptions, 'target'>) {
     super(options);
 
     this._content = content;
-
-    this._root = document.createComment(this._content);
+    this._root = null;
   }
 
-  mount(): void {
+  override mount(): void {
+    super.mount();
+
+    this._root = document.createComment(this._content);
+
     if (this._target instanceof globalThis.Comment)
       this._target.before(this._root);
     else
       this._target.appendChild(this._root);
   }
 
-  unmount(): void {
+  override unmount(): void {
+    super.unmount();
+
     if (this._target instanceof globalThis.Comment)
-      this._root.replaceWith(this._target);
+      this._root!.replaceWith(this._target);
     else
-      this._root.remove();
+      this._root!.remove();
+
+    this._root = null;
   }
 }

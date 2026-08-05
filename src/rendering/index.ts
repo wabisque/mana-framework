@@ -23,6 +23,7 @@ export type AttributeConfigurationInjector = (target: Element, attribute: string
 
 export interface CodeExtract {
   value: string;
+  trim: string;
   cap: string | null;
   isAccessor: boolean;
   isFunction: boolean;
@@ -31,11 +32,19 @@ export interface CodeExtract {
   end: number;
 }
 
+export interface CodeLoopExtract {
+  iterator: string;
+  key: string | null;
+  value: string | null;
+}
+
 export interface DirectiveConfiguration {
   symbol?: string;
-  control?: boolean;
+  control?: DirectiveConfigurationControl;
   validator?: DirectiveValidator;
 }
+
+export type DirectiveConfigurationControl = 'FLOW' | 'LOOP';
 
 export type DirectiveValidator = (scope: DirectiveValidatorScope, argument: string | null, value: CodeExtract | null) => boolean;
 

@@ -1,5 +1,5 @@
 import { Getter } from '#!';
-import type { ComponentData, DocumentAttribute, DocumentAttrs, DocumentEvent, DocumentProperty, DocumentPropertyEntry, Environment, NormalisedComponentData } from '#engine';
+import type { ComponentData, DocumentAttribute, DocumentAttrs, DocumentEvent, DocumentProperty, DocumentPropertyEntry, Environment, EnvironmentScopeArgs, NormalisedComponentData } from '#engine';
 import { REACTIVE_TARGET } from '#internal/reactive';
 import { Ref } from '#reactivity';
 import { ParseParameter } from '#rendering';
@@ -32,6 +32,15 @@ const COMPONENT_DATA_PROXY_HANDLERS: ProxyHandler<ComponentData> = {
     return false;
   },
   deleteProperty: () => false,
+};
+
+const ENVIRONMENT_SCOPE_ARGS_PROXY_HANDLER: ProxyHandler<Getter<any>[]> = {
+  get: (target, key) => {
+    if (typeof key == 'string' && !isNaN(Number(key)))
+      return target[Number(key)]();
+
+    return target[key as keyof typeof target];
+  },
 };
 
 export function generateDocumentAttrs(parameters: ParseParameter[], environment: Environment): DocumentAttrs {
@@ -360,6 +369,10 @@ export function generateDocumentAttrs(parameters: ParseParameter[], environment:
       enumerable: true,
     }),
   }) as DocumentAttrs;
+}
+
+export function generateEnvironmentScopeArgs(getters: Getter<any>[]): EnvironmentScopeArgs {
+  return new Proxy(getters, ENVIRONMENT_SCOPE_ARGS_PROXY_HANDLER)
 }
 
 export function isValidDirective(directive: string): boolean {

@@ -90,25 +90,21 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
       if (typeof value != 'object' || !value)
         throw new Error('Invalid attribute value.');
 
-      const result: Record<string, string> = {};
-
       for (let [split, state] of value instanceof Map ? value.entries() : Object.entries(value)) {
         if (Array.isArray(state)) {
           for (let substate of state) {
             substate = stringify(substate);
 
-            if (CSS.supports(split, substate))
-              result[split] = substate;
+            if (CSS.supports(split, substate) || (split in target.style))
+              target.style[split] = substate;
           }
         } else {
           state = stringify(state);
 
-          if (CSS.supports(split, state))
-            result[split] = state;
+          if (CSS.supports(split, state) || (split in target.style))
+            target.style[split] = state;
         }
       }
-
-      target.setAttribute(attribute, Object.entries(result).map(entry => entry.join(': ')).join('; '));
     },
   },
   value: {

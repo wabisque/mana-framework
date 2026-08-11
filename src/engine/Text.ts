@@ -1,12 +1,16 @@
-import type { EntityOptions } from '#engine';
+import { EntityOptions } from '#engine';
 import Entity from '#engine/Entity';
 
 export default class Text extends Entity {
   private readonly _content: string;
   private _root: globalThis.Text | null;
 
+  get active(): boolean {
+    return this.mounted && !!this._root!.parentElement;
+  }
+
   get mounted(): boolean {
-    return !!this._root?.parentNode;
+    return !!this._root;
   }
 
   constructor(content: string, options: Pick<EntityOptions, 'target'>) {
@@ -16,24 +20,46 @@ export default class Text extends Entity {
     this._root = null;
   }
 
-  override mount(): void {
-    super.mount();
+  activate(): void {
+    if (!this.mounted)
+      throw new Error('Cannot activate unmounted text.');
 
-    this._root = document.createTextNode(this._content);
+    if (this.active)
+      return;
 
-    if (this._target instanceof Comment)
-      this._target.before(this._root);
+    if (this._target instanceof globalThis.Comment)
+      this._target.before(this._root!);
     else
-      this._target.appendChild(this._root);
+      this._target.appendChild(this._root!);
   }
 
-  override unmount(): void {
-    super.unmount();
+  deactivate(): void {
+    if (!this.mounted)
+      throw new Error('Cannot deactivate unmounted text.');
 
-    if (this._target instanceof Comment)
+    if (!this.active)
+      return;
+
+    if (this._target instanceof globalThis.Comment)
       this._root!.replaceWith(this._target);
     else
       this._root!.remove();
+  }
+
+  mount(): void {
+    if (this.mounted)
+      throw new Error('Cannot mount already mounted text.');
+
+    this._root = document.createTextNode(this._content);
+
+    this.activate();
+  }
+
+  unmount(): void {
+    if (!this.mounted)
+      throw new Error('Cannot unmount already unmounted text.');
+
+    this.deactivate();
 
     this._root = null;
   }

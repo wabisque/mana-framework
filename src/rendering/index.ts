@@ -19,7 +19,7 @@ export interface AttributeConfiguration {
 
 export type AttributeConfigurationCombinator = (...values: DocumentAttribute[]) => DocumentAttributeEntry | null;
 
-export type AttributeConfigurationInjector = (target: Element, attribute: string, value: any) => void;
+export type AttributeConfigurationInjector = (target: HTMLElement, attribute: string, value: any) => void;
 
 export interface CodeExtract {
   value: string;
@@ -244,6 +244,8 @@ export interface ParseDirectiveParameter {
   end: number;
 }
 
+export type ParseDocumentNode = ParseComponentNode | ParseElementNode;
+
 export interface ParseElementNode {
   type: 'ELEMENT';
   tag: string;
@@ -281,6 +283,6 @@ export interface ParseTextNode {
   end: number;
 }
 
-export type ParseNode = ParseCommentNode | ParseComponentNode | ParseElementNode | ParseExpressionNode | ParseTextNode;
+export type ParseNode = ParseCommentNode | ParseDocumentNode | ParseExpressionNode | ParseTextNode;
 
 export type ParseParameter = ParseCustomDirectiveParameter | ParseDirectiveParameter | ParsePlainParameter;

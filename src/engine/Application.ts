@@ -42,7 +42,6 @@ export default class Application {
     };
 
     this._instance = new Component(definition, {
-      children: [],
       environment: new Environment(
         normaliseComponentData({}),
         {

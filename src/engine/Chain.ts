@@ -1,91 +1,172 @@
-import { Getter } from '#!';
-import type { ChainLink } from '#engine';
-import type Document from '#engine/Document';
+import type { EntityOptions } from '#engine';
+import Entity from '#engine/Entity';
+import ChainLink from '#engine/ChainLink';
+import Comment from '#engine/Comment';
+import type Environment from '#engine/Environment';
 import { Effect } from '#reactivity';
+import type { ParseDirectiveParameter, ParseDocumentNode } from '#rendering';
 
-export default class Chain {
+export default class Chain extends Entity {
   private readonly _effect: Effect;
-  private _hooked: boolean;
-  private readonly _links: ChainLink[];
+  private readonly _environment: Environment;
+  private readonly _links: (ChainLink | Comment)[];
   private _sealed: boolean;
 
-  get sealed() {
+  get active(): boolean {
+    return this.mounted && this._links.every(link => link.active);
+  }
+
+  get hooked(): boolean {
+    return this._links.length > 0;
+  }
+
+  get mounted(): boolean {
+    return this.sealed && this._links.every(link => link.mounted);
+  }
+
+  get sealed(): boolean {
     return this._sealed;
   }
 
-  constructor() {
+  constructor(options: Pick<EntityOptions, 'environment' | 'target'>) {
+    super(options);
+
+    this._environment = options.environment;
+    this._effect = new Effect(() => this._update(), true);
     this._links = [];
-    this._effect = new Effect(() => {
-      let done = false;
-
-      for (const link of this._links) {
-        const check = !('condition' in link) || !!link.condition();
-
-        if (check && !done) {
-          link.document.activate();
-          done = true;
-        } else
-          link.document.deactivate();
-      }
-    }, true);
-    this._hooked = false;
     this._sealed = false;
   }
 
-  hook(document: Document, condition: Getter<any>): void {
-    if (this._sealed)
-      throw new Error('Chain already sealed.');
+  activate(): void {
+    if (!this.mounted)
+      throw new Error('Cannot activate unmounted chain.');
 
-    if (this._hooked)
-      throw new Error('Chain already hooked.');
+    if (this.active)
+      return;
 
-    this._links.push({ document, condition });
-
-    this._hooked = true;
+    this._effect.activate();
   }
 
-  latch(document: Document, condition: Getter<any>): void {
-    if (this._sealed)
-      throw new Error('Chain already sealed.');
+  deactivate(): void {
+    if (!this.mounted)
+      throw new Error('Cannot deactivate unmounted chain.');
 
-    if (!this._hooked)
-      throw new Error('Chain not yet hooked.');
+    if (!this.active)
+      return;
 
-    this._links.push({ document, condition });
+    this._effect.deactivate();
   }
 
-  seal(document?: Document): void {
-    if (this._sealed)
-      throw new Error('Chain already sealed.');
+  hook(node: ParseDocumentNode, parameter: ParseDirectiveParameter): void {
+    if (this.sealed)
+      throw new Error('Cannot hook sealed chain.');
 
-    if (!this._hooked)
-      throw new Error('Chain not yet hooked.');
+    if (this.hooked)
+      throw new Error('Cannot hook already hooked chain.');
 
-    if (document)
-      this._links.push({ document });
+    if (!(parameter.definition.control == 'FLOW' && parameter.name == 'if' && node.parameters.includes(parameter)))
+      throw new Error('Cannot hook non-if flow control directive.');
+
+    this._append(node, parameter);
+  }
+
+  latch(comment: Comment): void;
+  latch(node: ParseDocumentNode, parameter: ParseDirectiveParameter): void;
+  latch(commentOrNode: Comment | ParseDocumentNode, parameter?: ParseDirectiveParameter): void {
+    if (this.sealed)
+      throw new Error('Cannot latch sealed chain.');
+
+    if (!this.hooked)
+      throw new Error('Cannot latch unhooked chain.');
+
+    if (commentOrNode instanceof Comment) {
+      this._links.push(commentOrNode);
+
+      return;
+    }
+
+    if (!(parameter!.definition.control == 'FLOW' && parameter!.name == 'else-if' && commentOrNode.parameters.includes(parameter!)))
+      throw new Error('Cannot latch non-else-if flow control directive.');
+
+    this._append(commentOrNode, parameter!);
+  }
+
+  mount(): void {
+    if (!this.sealed)
+      throw new Error('Cannot mount unsealed chain.');
+
+    if (this.mounted)
+      throw new Error('Cannot mount already mounted chain.');
+
+    for (const link of this._links)
+      link.mount();
+
+    this.activate();
+  }
+
+  seal(): void;
+  seal(node: ParseDocumentNode, parameter: ParseDirectiveParameter): void;
+  seal(node?: ParseDocumentNode, parameter?: ParseDirectiveParameter): void {
+    if (this.sealed)
+      throw new Error('Cannot seal already sealed chain.');
+
+    if (!this.hooked)
+      throw new Error('Cannot seal unhooked chain.');
+
+    if (node && parameter) {
+      if (!(parameter.definition.control == 'FLOW' && parameter.name == 'else' && node.parameters.includes(parameter)))
+        throw new Error('Cannot seal non-else flow control directive.');
+
+      this._append(node, parameter);
+    }
 
     this._sealed = true;
   }
 
-  shackle() {
-    if (!this._hooked)
-      throw new Error('Chain not yet hooked.');
+  unmount(): void {
+    if (!this.sealed)
+      throw new Error('Cannot unmount unsealed chain.');
 
-    if (!this._sealed)
-      throw new Error('Chain not yet sealed.');
+    if (!this.mounted)
+      throw new Error('Cannot unmount already unmounted chain.');
 
-    if (this._links.every(link => link.document.mounted))
-      this._effect.activate();
+    this.deactivate();
+
+    for (const link of this._links)
+      link.unmount();
   }
 
-  shatter() {
-    if (!this._hooked)
-      throw new Error('Chain not yet hooked.');
+  private _append(node: ParseDocumentNode, parameter: ParseDirectiveParameter): void {
+    const getter = parameter.value
+      ? this._environment.getter(parameter.value!.value)
+      : () => true;
 
-    if (!this._sealed)
-      throw new Error('Chain not yet sealed.');
+    node = {
+      ...node,
+      parameters: node.parameters.filter(other => other != parameter),
+    };
 
-    if (!this._links.some(link => link.document.mounted))
-      this._effect.deactivate();
+    this._links.push(new ChainLink(parameter.name, node, getter, {
+      environment: this._environment,
+      target: this._target,
+    }));
+  }
+
+  private _update(): void {
+    if (!this.mounted)
+      throw new Error('Cannot update unmounted chain.');
+
+    let evaluated = false;
+
+    for (const link of this._links) {
+      if (link instanceof Comment)
+        link.activate();
+      else if (link.evaluate() && !evaluated) {
+        evaluated = true;
+
+        link.activate();
+      } else
+        link.deactivate();
+    }
   }
 }

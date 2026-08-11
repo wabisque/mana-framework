@@ -1,37 +1,21 @@
-import { Getter } from '#!';
-import type Chain from '#engine/Chain';
-import type Document from '#engine/Document';
 import type Environment from '#engine/Environment';
 import type { REACTIVE_TARGET } from '#internal/reactive';
 import type { ParseNode, ParseParameter } from '#rendering';
 
 export { default as Application } from '#engine/Application';
 export { default as Chain } from '#engine/Chain';
+export { default as ChainLink } from '#engine/ChainLink';
 export { default as Comment } from '#engine/Comment';
 export { default as Component } from '#engine/Component';
-export { default as ComponentShell } from '#engine/ComponentShell';
 export { default as Document } from '#engine/Document';
 export { default as Element } from '#engine/Element';
-export { default as ElementShell } from '#engine/ElementShell';
 export { default as Entity } from '#engine/Entity';
 export { default as Environment } from '#engine/Environment';
 export { default as Expression } from '#engine/Expression';
 export { default as Fragment } from '#engine/Fragment';
-export { default as FragmentShell } from '#engine/FragmentShell';
-export * from '#engine/helpers';
-export { default as Shell } from '#engine/Shell';
+export { default as List } from '#engine/List';
 export { default as Text } from '#engine/Text';
-
-export interface ChainConditionedLink {
-  document: Document;
-  condition: Getter<any>;
-}
-
-export interface ChainFallbackLink {
-  document: Document;
-}
-
-export type ChainLink = ChainConditionedLink | ChainFallbackLink;
+export * from '#engine/helpers';
 
 export interface ComponentData {
   [key: string]: any;
@@ -99,12 +83,18 @@ export type DocumentProperty = DocumentAttribute | DocumentEvent;
 
 export type DocumentPropertyEntry = DocumentAttributeEntry | DocumentEventEntry;
 
+export interface ElementTracker {
+  attributes: Record<string, boolean>;
+  events: Record<string, {
+    active: boolean;
+    listener: EventListener;
+  }>;
+}
+
 export interface EntityOptions {
-  chain?: Chain;
   children: ParseNode[];
   environment: Environment;
   parameters: ParseParameter[];
-  persistent?: boolean;
   target: ParentNode | Comment;
 }
 

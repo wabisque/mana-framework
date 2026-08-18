@@ -1,153 +1,178 @@
-import type { Getter } from '#!';
+import type { Getter, ListItemEntry } from '#!';
 import type { EntityOptions } from '#engine';
-import Document from '#engine/Document';
 import Entity from '#engine/Entity';
 import type Environment from '#engine/Environment';
+import ListItem from '#engine/ListItem';
 import { extractCode } from '#internal/code';
-import { generateEnvironmentScopeArgs } from '#internal/document';
+import { generateDocumentAspects, generateEnvironmentScopeArgs } from '#internal/document';
 import { Effect } from '#reactivity';
-import { Renderer, type CodeExtract, type ParseDirectiveParameter, type ParseDocumentNode } from '#rendering';
+import type { ParseDirectiveParameter, ParseDocumentNode, ParseParameter } from '#rendering';
 
 export default class List extends Entity {
-  private _active: boolean;
-  private readonly _code: string;
-  private readonly _documents: Document[];
   private readonly _effect: Effect;
   private readonly _environment: Environment;
-  private readonly _getter: Getter<any>;
-  private _mounted: boolean;
-  private readonly _node: ParseDocumentNode;
-
-  get active(): boolean {
-    return this.mounted && this._active;
-  }
-
-  get mounted(): boolean {
-    return this._mounted;
-  }
+  private readonly _identityParseParameters: ParseParameter[];
+  private readonly _items: ListItem[];
+  private readonly _iterableGetter: Getter<any>;
+  private readonly _iteratorCode: string;
+  private readonly _parseNode: ParseDocumentNode;
+  private readonly _tracker: Map<any, ListItem[]>;
 
   constructor(node: ParseDocumentNode, parameter: ParseDirectiveParameter, options: Pick<EntityOptions, 'environment' | 'target'>) {
-    if (parameter.definition.control != 'LOOP' || !parameter.value || !node.parameters.includes(parameter))
-      throw new Error('Invalid loop control parameter.');
+    if (parameter.definition.control != 'ITERATION' || !parameter.value || !node.parameters.includes(parameter))
+      throw new TypeError('Invalid iteration control parameter.');
 
     super(options);
 
-    this._node = {
+    this._parseNode = {
       ...node,
       parameters: node.parameters.filter(other => other != parameter),
     };
+    this._identityParseParameters = node.parameters.filter(
+      parameter => parameter.type == 'DIRECTIVE'
+        && parameter.name == 'bind'
+        && (!parameter.argument || parameter.argument == 'key')
+        || parameter.type == 'PLAIN' && parameter.name == 'key'
+    );
     this._environment = options.environment;
     this._effect = new Effect(() => this._update(), true);
-    this._documents = [];
-    this._active = false;
-    this._mounted = false;
+    this._items = [];
+    this._tracker = new Map;
+    this._isActive = false;
+    this._isMounted = false;
 
     {
-      const iteratorCode = extractCode(parameter.value.trim, 0, /^in|of(?=[^A-Za-z\d_$])/);
-      const iterableCode = extractCode(parameter.value.trim, iteratorCode.end + (iteratorCode.cap?.length ?? 0));
+      const iterator = extractCode(parameter.value.value, 0, /^in|of(?=[^A-Za-z\d_$])/);
+      const iterable = extractCode(parameter.value.value, iterator.end + (iterator.cap?.length ?? 0));
 
-      this._code = iteratorCode.value
-        .trim()
-        .replace(/^\(?/g, '([')
-        .replace(/\)?$/g, '])');
-      this._getter = this._environment.getter(iterableCode.value);
+      this._iteratorCode = iterator.value;
+      this._iterableGetter = this._environment.getter(iterable.value);
     }
   }
 
   activate(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot activate unmounted list.');
 
-    if (this.active)
+    if (this.isActive)
       return;
 
-    this._active = true;
+    this._isActive = true;
 
     this._effect.activate();
   }
 
   deactivate(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot deactivate unmounted list.');
 
-    if (!this.active)
+    if (!this.isActive)
       return;
 
     this._effect.deactivate();
 
-    for (const document of this._documents)
-      document.deactivate();
+    for (const item of this._items)
+      item.deactivate();
 
-    this._active = false;
+    this._isActive = false;
   }
 
   mount(): void {
-    if (this.mounted)
+    if (this.isMounted)
       throw new Error('Cannot mount already mounted list.');
 
-    this._mounted = true;
-
-    this.activate();
+    this._isMounted = true;
   }
 
   unmount(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot unmount already unmounted list.');
 
     this.deactivate();
 
-    let document: Document | undefined;
+    for (const item of this._items)
+      item.unmount();
 
-    while (document = this._documents.shift())
-      document.unmount();
+    this._isMounted = false;
+  }
 
-    this._mounted = false;
+  private _identify(entry: ListItemEntry): any {
+    if (!this._identityParseParameters.length)
+      return null;
+
+    return generateDocumentAspects(
+      this._identityParseParameters,
+      this._environment.extend({
+        code: this._iteratorCode,
+        args: generateEnvironmentScopeArgs(entry.value, entry.key, entry.index),
+      }),
+    ).key ?? null;
   }
 
   private _update(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot update unmounted list.');
 
-    const iterable = this._getter();
+    const iterable = this._iterableGetter();
+    const entries: ListItemEntry[] = [];
 
-    if (!(iterable instanceof Array || iterable instanceof Map || iterable instanceof Set || iterable == null))
-      throw new Error(`Cannot loop over ${typeof iterable}.`);
+    if (Array.isArray(iterable))
+      entries.push(...iterable.map((value, key) => ({ value, key })));
+    else if (iterable instanceof Set)
+      entries.push(...iterable.values().map((value, key) => ({ value, key })));
+    else if (iterable instanceof Map)
+      entries.push(...iterable.entries().map(([key, value], index) => ({ value, key, index })))
+    else if (typeof iterable == 'object' && iterable != null) {
+      if (Symbol.iterator in iterable)
+        entries.push(...Array.from(iterable).map((value, key) => ({ value, key })));
+      else
+        entries.push(...Object.entries(iterable).map(([key, value], index) => ({ value, key, index })));
+    } else if (typeof iterable == 'number')
+      entries.push(...Array.from({ length: iterable }, (_, key) => ({ value: key + 1, key })));
+    else if (typeof iterable == 'string')
+      entries.push(...iterable.split('').map((value, key) => ({ value, key })));
+    else
+      throw new TypeError('Cannot iterate over the given value.');
 
-    const documents: Document[] = [];
-    const keys = iterable
-      ? (iterable instanceof Map ? iterable.keys()
-        : (iterable instanceof Set ? iterable.values()
-          : Object.keys(iterable))) : [];
+    for (const item of this._items)
+      item.deactivate();
 
-    for (const key of keys) {
-      const keyGetter = () => key;
-      const valueGetter = () => iterable instanceof Map ? iterable.get(key)
-        : (iterable instanceof Set ? key : iterable[key]);
-      const document = new Renderer([this._node], {
-        environment: this._environment.extend({
-          data: {
-            code: this._code,
-            args: generateEnvironmentScopeArgs([valueGetter, keyGetter]),
-          },
-        }),
-        target: this._target,
-      }).execute()[0] as Document;
-      const oldDocument = this._documents.find(other => other.key != null && other.key == document.key);
+    const items: ListItem[] = [];
 
-      if (!oldDocument)
-        document.mount();
+    for (const entry of entries) {
+      const identity = this._identify(entry);
+      let item = this._tracker.get(identity)?.shift();
 
-      documents.push(oldDocument ?? document)
+      if (item)
+        item.update(entry);
+      else {
+        item = new ListItem(this._parseNode, identity, entry, this._iteratorCode, {
+          environment: this._environment,
+          target: this._target,
+        });
+
+        item.mount();
+      }
+
+      items.push(item);
     }
 
-    let document: Document | undefined;
+    this._tracker.clear();
 
-    while (document = this._documents.shift()) {
-      if (!documents.includes(document))
-        document.unmount();
+    while (this._items.length > 0) {
+      if (!items.includes(this._items[0]))
+        this._items[0].unmount();
+
+      this._items.shift();
     }
 
-    while (document = documents.shift())
-      this._documents.push(document);
+    for (const item of items) {
+      if (!this._tracker.has(item.identity))
+        this._tracker.set(item.identity, []);
+
+      item.activate();
+      this._tracker.get(item.identity)!.push(item);
+      this._items.push(item);
+    }
   }
 }

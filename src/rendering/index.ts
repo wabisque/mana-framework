@@ -1,10 +1,15 @@
+import type { Setter } from '#!';
 import type {
   ComponentDefinition,
   DirectiveDefinition,
+  DirectiveModifiers,
+  DocumentAspects,
   DocumentAttribute,
   DocumentAttributeEntry,
   DocumentEvent,
   DocumentEventEntry,
+  DocumentModel,
+  DocumentModelEntry,
 } from '#engine';
 
 export { default as Lexer } from '#rendering/Lexer';
@@ -17,13 +22,13 @@ export interface AttributeConfiguration {
   injector?: AttributeConfigurationInjector;
 }
 
-export type AttributeConfigurationCombinator = (...values: DocumentAttribute[]) => DocumentAttributeEntry | null;
+export type AttributeConfigurationCombinator = (...attributes: DocumentAttribute[] | DocumentModel[]) => DocumentAttributeEntry | DocumentModelEntry | null;
 
 export type AttributeConfigurationInjector = (target: HTMLElement, attribute: string, value: any) => void;
 
 export interface CodeExtract {
   value: string;
-  trim: string;
+  rawValue: string;
   cap: string | null;
   isAccessor: boolean;
   isFunction: boolean;
@@ -32,19 +37,13 @@ export interface CodeExtract {
   end: number;
 }
 
-export interface CodeLoopExtract {
-  iterator: string;
-  key: string | null;
-  value: string | null;
-}
-
 export interface DirectiveConfiguration {
   symbol?: string;
   control?: DirectiveConfigurationControl;
   validator?: DirectiveValidator;
 }
 
-export type DirectiveConfigurationControl = 'FLOW' | 'LOOP';
+export type DirectiveConfigurationControl = 'ITERATION' | 'SELECTION';
 
 export type DirectiveValidator = (scope: DirectiveValidatorScope, argument: string | null, value: CodeExtract | null) => boolean;
 
@@ -52,13 +51,28 @@ export type DirectiveValidatorScope = 'COMPONENT' | 'ELEMENT';
 
 export interface ElementConfiguration {
   sealed?: boolean;
+  model?: ElementConfigurationModel;
 }
+
+export interface ElementConfigurationModel {
+  action: ElementConfigurationModelAction;
+  effect: ElementConfigurationModelEffect;
+}
+
+export type ElementConfigurationModelEffect = (element: HTMLElement, value: any, aspects: DocumentAspects) => void;
+
+export type ElementConfigurationModelAction = (event: Event, element: HTMLElement, setter: Setter<any>, modifiers: DirectiveModifiers) => void;
 
 export interface EventConfiguration {
   combinator?: EventConfigurationCombinator;
 }
 
 export type EventConfigurationCombinator = (...values: DocumentEvent[]) => DocumentEventEntry | null;
+
+export interface IterationExtract {
+  iterator: string;
+  iterable: string;
+}
 
 export interface LexCommentToken {
   type: 'COMMENT',
@@ -108,7 +122,7 @@ export interface LexParameterBindDirectiveToken {
   type: 'PARAMETER_DIRECTIVE';
   name: 'bind';
   argument: string | CodeExtract | null;
-  modifiers: Record<string, true>;
+  modifiers: DirectiveModifiers;
   assigned: boolean;
   definition: DirectiveConfiguration;
   configuration?: AttributeConfiguration;
@@ -121,7 +135,7 @@ export interface LexParameterCustomDirectiveToken {
   type: 'PARAMETER_CUSTOM_DIRECTIVE';
   name: string;
   argument: string | CodeExtract | null;
-  modifiers: Record<string, true>;
+  modifiers: DirectiveModifiers;
   assigned: boolean;
   definition: DirectiveDefinition;
   source: string;
@@ -135,7 +149,7 @@ export interface LexParameterGenericDirectiveToken {
   type: 'PARAMETER_DIRECTIVE';
   name: string;
   argument: string | CodeExtract | null;
-  modifiers: Record<string, true>;
+  modifiers: DirectiveModifiers;
   assigned: boolean;
   definition: DirectiveConfiguration;
   source: string;
@@ -157,7 +171,7 @@ export interface LexParameterOnDirectiveToken {
   type: 'PARAMETER_DIRECTIVE';
   name: 'on';
   argument: string | CodeExtract | null;
-  modifiers: Record<string, true>;
+  modifiers: DirectiveModifiers;
   assigned: boolean;
   definition: DirectiveConfiguration;
   configuration?: EventConfiguration;
@@ -223,7 +237,7 @@ export interface ParseCustomDirectiveParameter {
   type: 'CUSTOM_DIRECTIVE';
   name: string;
   argument: string | CodeExtract | null;
-  modifiers: Record<string, true>;
+  modifiers: DirectiveModifiers;
   value: CodeExtract | null;
   definition: DirectiveDefinition;
   source: LexToken[];
@@ -235,7 +249,7 @@ export interface ParseDirectiveParameter {
   type: 'DIRECTIVE';
   name: string;
   argument: string | CodeExtract | null;
-  modifiers: Record<string, true>;
+  modifiers: DirectiveModifiers;
   value: CodeExtract | null;
   definition: DirectiveConfiguration;
   configuration?: AttributeConfiguration;
@@ -244,7 +258,7 @@ export interface ParseDirectiveParameter {
   end: number;
 }
 
-export type ParseDocumentNode = ParseComponentNode | ParseElementNode;
+export type ParseDocumentNode = ParseComponentNode | ParseElementNode | ParseFragmentNode;
 
 export interface ParseElementNode {
   type: 'ELEMENT';
@@ -260,6 +274,15 @@ export interface ParseElementNode {
 export interface ParseExpressionNode {
   type: 'EXPRESSION';
   code: CodeExtract;
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParseFragmentNode {
+  type: 'FRAGMENT';
+  parameters: ParseParameter[];
+  children: ParseNode[];
   source: LexToken[];
   start: number;
   end: number;

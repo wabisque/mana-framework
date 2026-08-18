@@ -2,7 +2,7 @@ import { Reactive } from '#reactivity';
 
 const proxies: WeakMap<object, Reactive<object>> = new WeakMap;
 
-export const REACTIVE_TARGET = Symbol('Retrieves the actual target of a reactive proxy');
+export const REACTIVE_TARGET = Symbol('reactiveTarget');
 
 export function getProxy<TValue extends object>(value: TValue): Reactive<TValue> | null {
   let proxy = proxies.get(value);

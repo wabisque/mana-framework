@@ -1,8 +1,15 @@
-import type { Environment } from '#engine';
+import type { DirectiveModifiers, Environment } from '#engine';
 import { extractCode } from '#internal/code';
-import { getAttributeConfiguration, getDirectiveConfiguration, getDirectiveNameFromSymbol, getDirectiveSymbols, getElementConfiguration, getEventConfiguration } from '#internal/render';
-import type { LexExtract, LexMode, LexParameterCustomDirectiveToken, LexParameterDirectiveToken, LexToken } from '#rendering';
-import { toKebabCase, unescapeHTMLEntities } from '#util';
+import {
+  getAttributeConfiguration,
+  getDirectiveConfiguration,
+  getDirectiveNameFromSymbol,
+  getDirectiveSymbols,
+  getElementConfiguration,
+  getEventConfiguration,
+} from '#internal/render';
+import type { LexExtract, LexMode, LexToken } from '#rendering';
+import { stringIsCamelCase, stringToKebabCase, unescapeHTMLEntities } from '#util';
 
 export default class Lexer {
   private readonly _environment: Environment;
@@ -153,7 +160,7 @@ export default class Lexer {
         throw new Error('Invalid parameter argument.');
 
       const start = index;
-      const modifiers: Record<string, true> = {};
+      const modifiers: DirectiveModifiers = {};
       const [modSource = '', mods = '', assigned] = template.slice(index = code.end + code.cap.length).match(/^(\.[^.\s=/>]*)*\s*([=]?)\s*/) ?? [];
 
       mods.split('.')
@@ -199,13 +206,6 @@ export default class Lexer {
 
       if (dynamicMatch) {
         const name = dynamicMatch.groups!.name ?? getDirectiveNameFromSymbol(dynamicMatch.groups!.symbol)!;
-        const argument = dynamicMatch.groups!.argument ?? null;
-        const mods = dynamicMatch.groups!.mods ?? '';
-        const modifiers: Record<string, true> = {};
-
-        mods.split('.')
-          .filter(Boolean)
-          .forEach(mod => modifiers[unescapeHTMLEntities(mod)] = true);
 
         const directive = environment.directive(name);
         const config = getDirectiveConfiguration(name);
@@ -213,8 +213,19 @@ export default class Lexer {
         if (!directive && !config)
           throw new Error(`Invalid directive name: '${name}'.`);
 
+        const type = directive ? 'PARAMETER_CUSTOM_DIRECTIVE' : 'PARAMETER_DIRECTIVE';
+        const argument = dynamicMatch.groups!.argument
+          ? ((type == 'PARAMETER_DIRECTIVE' && stringIsCamelCase(dynamicMatch.groups!.argument))
+            ? stringToKebabCase(dynamicMatch.groups!.argument) : dynamicMatch.groups!.argument) : null;
+        const modifiers = Object.fromEntries(
+          (dynamicMatch.groups!.mods ?? '')
+            .split('.')
+            .filter(Boolean)
+            .map(mod => [unescapeHTMLEntities(mod), true])
+        );
+
         tokens.push({
-          type: directive ? 'PARAMETER_CUSTOM_DIRECTIVE' : 'PARAMETER_DIRECTIVE',
+          type,
           name,
           argument,
           modifiers,
@@ -230,7 +241,7 @@ export default class Lexer {
 
         expressive = true;
       } else {
-        const name = match[1].toLowerCase();
+        const name = stringIsCamelCase(match[1]) ? stringToKebabCase(match[1]) : match[1].toLowerCase();
 
         tokens.push({
           type: 'PARAMETER_NAME',
@@ -332,7 +343,7 @@ export default class Lexer {
     if (!match)
       return null;
 
-    const tag = toKebabCase(match[1]);
+    const tag = stringToKebabCase(match[1]);
     const component = environment.component(tag);
     const spaced = match[2].length > 0;
 
@@ -360,12 +371,12 @@ export default class Lexer {
 
     const tokens: LexToken[] = [];
     const slice = template.slice(index);
-    const match = slice.match(/^\/?>/);
+    const match = slice.match(/^\s*(\/?>)/);
 
     if (!match)
       return null;
 
-    const slashed = match[0].length > 1;
+    const slashed = match[1].length > 1;
 
     if (mode == 'CLOSING_TAGGED' && slashed)
       throw new Error('Unexpected character \'/\'.');

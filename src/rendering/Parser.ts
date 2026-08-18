@@ -1,4 +1,3 @@
-import type { Environment } from '#engine';
 import type {
   CodeExtract,
   DirectiveValidatorScope,
@@ -180,33 +179,38 @@ export default class Parser {
                 throw new Error(`Duplicate custom directive 'm-${token.name}${token.argument ? `:${token.argument}` : ''}'.`);
 
               break;
-            case 'PARAMETER_DIRECTIVE':
-              if (parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.name == token.name && parameter.argument == token.argument))
-                throw new Error(`Duplicate directive 'm-${token.name}${token.argument ? `:${token.argument}` : ''}'.`);
-
+            case 'PARAMETER_DIRECTIVE': {
               const scope: DirectiveValidatorScope = openingTag.type == 'COMPONENT_TAG' ? 'COMPONENT' : 'ELEMENT';
+              let parameter = token;
 
-              if ((typeof token.argument == 'string' || !token.argument)
-                && token.definition.validator
-                && !token.definition.validator(scope, token.argument, (value?.value ?? null) as CodeExtract | null))
-                throw new Error(`Invalid argument directive 'm-${token.name}${token.argument ? `:${token.argument}` : ''}'.`);
+              if (scope == 'COMPONENT' && parameter.name == 'model' && !parameter.argument)
+                parameter = { ...token, argument: 'model-value' };
 
-              if (parameters.some(parameter => parameter.type == 'DIRECTIVE'
-                && parameter.definition.control
-                && parameter.definition.control == token.definition.control))
+              if (parameters.some(other => other.type == 'DIRECTIVE' && other.name == parameter.name && other.argument == parameter.argument))
+                throw new Error(`Duplicate directive 'm-${parameter.name}${parameter.argument ? `:${parameter.argument}` : ''}'.`);
+
+              if ((typeof parameter.argument == 'string' || !parameter.argument)
+                && parameter.definition.validator
+                && !parameter.definition.validator(scope, parameter.argument, (value?.value ?? null) as CodeExtract | null))
+                throw new Error(`Invalid argument directive 'm-${parameter.name}${parameter.argument ? `:${parameter.argument}` : ''}'.`);
+
+              if (parameters.some(other => other.type == 'DIRECTIVE'
+                && other.definition.control
+                && parameter.definition.control))
                 throw new Error(`Multiple control directives detected.`);
 
-              if ('configuration' in token) {
-                if (token.name == 'bind' && parameters.some(parameter => parameter.type == 'PLAIN' && parameter.name == token.argument) && !token.configuration?.combinator)
-                  throw new Error(`The argument of the bind directive cannot be used together with the attribute '${token.argument}'.`);
+              if ('configuration' in parameter) {
+                if (parameter.name == 'bind' && parameters.some(other => other.type == 'PLAIN' && other.name == parameter.argument) && !parameter.configuration?.combinator)
+                  throw new Error(`The argument of the bind directive cannot be used together with the attribute '${parameter.argument}'.`);
               }
 
               break;
+            }
             case 'PARAMETER_NAME':
-              if (parameters.some(parameter => parameter.type == 'PLAIN' && parameter.name == token.name))
+              if (parameters.some(other => other.type == 'PLAIN' && other.name == token.name))
                 throw new Error(`Duplicate attribute '${token.name}'.`);
 
-              if (parameters.some(parameter => parameter.type == 'DIRECTIVE' && parameter.name == 'bind' && parameter.argument == token.name) && !token.configuration?.combinator)
+              if (parameters.some(other => other.type == 'DIRECTIVE' && other.name == 'bind' && other.argument == token.name) && !token.configuration?.combinator)
                 throw new Error(`The attribute '${token.name}' cannot be used together with the bind directive.`);
 
               break;
@@ -244,13 +248,13 @@ export default class Parser {
       }
     } while (index < tokens.length);
 
-    for (const node of children) {
-      const index = children.indexOf(node);
+    for (let index = 0; index < children.length; index++) {
+      const node = children[index];
       const previous = children[index - 1];
       const next = children[index + 1];
 
       if (node.type == 'TEXT' && !node.content.trim() && previous?.type != 'EXPRESSION' && next?.type != 'EXPRESSION')
-        children.splice(index, 1);
+        children.splice(index--, 1);
     }
 
     return {

@@ -1,12 +1,16 @@
-import { List, type EntityOptions } from '#engine';
-import Chain from '#engine/Chain';
-import Comment from '#engine/Comment';
-import Component from '#engine/Component';
-import Element from '#engine/Element';
-import type Entity from '#engine/Entity';
-import type Environment from '#engine/Environment';
-import Expression from '#engine/Expression';
-import Text from '#engine/Text';
+import {
+  Chain,
+  Comment,
+  Component,
+  Element,
+  type Entity,
+  Expression,
+  Fragment,
+  List,
+  Text,
+  type EntityOptions,
+  type Environment,
+} from '#engine';
 import { ParseDirectiveParameter, ParseDocumentNode, ParseNode } from '#rendering';
 
 export default class Renderer {
@@ -39,37 +43,49 @@ export default class Renderer {
     for (const node of this._nodes) {
       switch (node.type) {
         case 'COMMENT':
-          if (!this._chain?.hooked || this._chain.sealed)
+          if (!this._chain?.isHooked || this._chain.isSealed)
             this._append(new Comment(node.content, options));
           else
             this._comments.push(new Comment(node.content, options));
 
           break;
         case 'COMPONENT':
-          if (!this._enchain(node) && !this._iterate(node)) {
+          if (!this._enchain(node) && !this._enlist(node)) {
             this._append(new Component(node.definition, {
               ...options,
-              parameters: node.parameters,
+              parseParameters: node.parameters,
             }));
           }
 
           break;
         case 'ELEMENT':
-          if (!this._enchain(node) && !this._iterate(node)) {
+          if (!this._enchain(node) && !this._enlist(node)) {
             this._append(new Element(node.tag, {
               ...options,
-              children: node.children,
-              parameters: node.parameters,
+              childParseNodes: node.children,
+              parseParameters: node.parameters,
             }));
           }
 
           break;
         case 'EXPRESSION':
-          this._append(new Expression(node.code, options));
+          this._append(new Expression(node.code.value, options));
+          break;
+        case 'FRAGMENT':
+          if (!this._enchain(node) && !this._enlist(node)) {
+            this._append(new Fragment({
+              ...options,
+              childParseNodes: node.children,
+              parseParameters: node.parameters,
+            }));
+          }
+
           break;
         case 'TEXT':
           this._append(new Text(node.content, options));
           break;
+        default:
+          throw new Error(`Unhandled node type: '${(node as ParseNode).type}'.`);
       }
     }
 
@@ -85,13 +101,13 @@ export default class Renderer {
 
   private _enchain(node: ParseDocumentNode): boolean {
     const parameter = node.parameters.find(
-      parameter => parameter.type == 'DIRECTIVE' && parameter.definition.control == 'FLOW'
+      parameter => parameter.type == 'DIRECTIVE' && parameter.definition.control == 'SELECTION'
     ) as ParseDirectiveParameter | undefined;
 
     if (!parameter)
       return false;
 
-    if (!this._chain || this._chain.sealed) {
+    if (!this._chain || this._chain.isSealed) {
       this._chain = new Chain({
         environment: this._environment,
         target: this._target,
@@ -119,9 +135,9 @@ export default class Renderer {
     return true;
   }
 
-  private _iterate(node: ParseDocumentNode): boolean {
+  private _enlist(node: ParseDocumentNode): boolean {
     const parameter = node.parameters.find(
-      parameter => parameter.type == 'DIRECTIVE' && parameter.definition.control == 'LOOP'
+      parameter => parameter.type == 'DIRECTIVE' && parameter.definition.control == 'ITERATION'
     ) as ParseDirectiveParameter | undefined;
 
     if (!parameter)
@@ -137,7 +153,7 @@ export default class Renderer {
 
   private _unchain(): void {
     if (this._chain) {
-      if (!this._chain.sealed)
+      if (!this._chain.isSealed)
         this._chain.seal();
 
       this._entities!.push(this._chain);

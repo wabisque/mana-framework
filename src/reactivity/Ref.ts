@@ -7,9 +7,7 @@ export default class Ref<TValue> extends Signal {
   get value(): TValue {
     this._track();
 
-    return typeof this._value === 'object' && this._value
-      ? reactive(this._value)
-      : this._value;
+    return typeof this._value === 'object' && this._value ? reactive(this._value) : this._value;
   }
 
   set value(value: TValue) {

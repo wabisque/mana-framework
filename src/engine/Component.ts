@@ -1,96 +1,103 @@
-import type { ComponentDefinition, EntityOptions } from '#engine';
+import type { ComponentDefinition, EntityOptions, ParentEnvironment } from '#engine';
+import Chain from '#engine/Chain';
 import Document from '#engine/Document';
-import Element from '#engine/Element';
-import Fragment from '#engine/Fragment';
+import List from '#engine/List';
 import { normaliseComponentData } from '#internal/document';
-import { Lexer, Parser, type ParseParameter } from '#rendering';
+import { Lexer, Parser, Renderer } from '#rendering';
 
 export default class Component extends Document {
+  private readonly _biome: ParentEnvironment;
   private readonly _definition: ComponentDefinition;
-  private _root: Document | null;
+  private readonly _root: Document | Chain | List;
 
-  get active(): boolean {
-    return !!this._root?.active;
-  }
-
-  get mounted(): boolean {
-    return !!this._root?.mounted;
-  }
-
-  constructor(definition: ComponentDefinition, options: Pick<EntityOptions, 'environment' | 'parameters' | 'target'>) {
+  constructor(definition: ComponentDefinition, options: Pick<EntityOptions, 'environment' | 'parseParameters' | 'target'>) {
     super(options);
 
-    this._definition = definition;
-    this._root = null;
+    this._definition = {
+      ...definition,
+      template: (() => {
+        try {
+          return definition.template
+            ? (document.querySelector(definition.template!)?.innerHTML ?? definition.template)
+            : '';
+        } catch { }
+
+        return definition.template ?? '';
+      })(),
+    };
+    this._biome = this._environment.propagate({
+      dataBuilder: () => normaliseComponentData(this._definition.setup()),
+      localContext: {
+        components: this._definition.components,
+        directives: this._definition.directives,
+      },
+    });
+
+    {
+      const tokens = new Lexer(this._definition.template!, this._biome).execute();
+      const nodes = new Parser(tokens).execute();
+      const options: Pick<EntityOptions, 'environment' | 'target'> = { environment: this._biome, target: this._target };
+
+      if (nodes.length == 1 && (nodes[0].type == 'COMPONENT' || nodes[0].type == 'ELEMENT'))
+        this._root = new Renderer(nodes, options).execute()[0] as Document;
+
+      this._root ??= new Renderer(
+        [
+          {
+            type: 'FRAGMENT',
+            parameters: [],
+            children: nodes,
+            source: [],
+            start: 0,
+            end: 0,
+          },
+        ],
+        options,
+      ).execute()[0] as Document;
+    }
   }
 
   activate(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot activate unmounted component.');
 
-    if (this.active)
+    if (this.isActive)
       return;
+
+    this._isActive = true;
 
     this._root!.activate();
   }
 
   deactivate(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot deactivate unmounted component.');
 
-    if (!this.active)
+    if (!this.isActive)
       return;
 
     this._root!.deactivate();
+
+    this._isActive = false;
   }
 
   mount(): void {
-    if (this.mounted)
+    if (this.isMounted)
       throw new Error('Cannot mount already mounted component.');
 
-    let template: string;
-
-    try {
-      template = this._definition.template
-        ? (document.querySelector(this._definition.template)?.innerHTML ?? this._definition.template)
-        : '';
-    } catch {
-      template = this._definition.template ?? '';
-    }
-
-    const tokens = new Lexer(template, this._environment).execute();
-    const nodes = new Parser(tokens).execute();
-    const options: EntityOptions = {
-      children: nodes,
-      environment: this._environment.extend({
-        data: () => normaliseComponentData(this._definition.setup()),
-      }),
-      parameters: [],
-      target: this._target,
-    };
-
-    if (nodes.length == 1 && (nodes[0].type == 'COMPONENT' || nodes[0].type == 'ELEMENT')) {
-      options.children = nodes[0].children;
-      options.parameters = nodes[0].parameters;
-
-      this._root = nodes[0].type == 'COMPONENT'
-        ? new Component(nodes[0].definition, options)
-        : new Element(nodes[0].tag, options);
-    }
-
-    this._root ??= new Fragment(options)
+    this._isMounted = true;
 
     this._root.mount();
-
-    console.log('[COMPONENT_TREE]:', this);
   }
 
   unmount(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot unmount already unmounted component.');
 
-    this._root!.unmount();
+    this.deactivate();
+    this._root.unmount();
+    this._biome.reset();
 
-    this._root = null;
+    this._isMounted = false;
   }
 }

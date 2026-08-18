@@ -1,6 +1,6 @@
 import type { Effect } from '#reactivity';
 
-export const RUN = Symbol('Runs an effect\'s callback');
+export const RUN_EFFECT = Symbol('runEffect');
 
 let pinned: Effect[] = [];
 

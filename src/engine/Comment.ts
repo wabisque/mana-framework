@@ -3,64 +3,58 @@ import Entity from '#engine/Entity';
 
 export default class Comment extends Entity {
   private readonly _content: string;
-  private _root: globalThis.Comment | null;
-
-  get active(): boolean {
-    return this.mounted && !!this._root!.parentNode;
-  }
-
-  get mounted(): boolean {
-    return !!this._root;
-  }
+  private readonly _root: globalThis.Comment;
 
   constructor(content: string, options: Pick<EntityOptions, 'target'>) {
     super(options);
 
     this._content = content;
-    this._root = null;
+    this._root = document.createComment(this._content);
   }
 
   activate(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot activate unmounted comment.');
 
-    if (this.active)
+    if (this.isActive)
       return;
 
+    this._isActive = true;
+
     if (this._target instanceof globalThis.Comment)
-      this._target.before(this._root!);
+      this._target.before(this._root);
     else
-      this._target.appendChild(this._root!);
+      this._target.appendChild(this._root);
   }
 
   deactivate(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot deactivate unmounted comment.');
 
-    if (!this.active)
+    if (!this.isActive)
       return;
 
     if (this._target instanceof globalThis.Comment)
       this._root!.replaceWith(this._target);
     else
       this._root!.remove();
+
+    this._isActive = false;
   }
 
   mount(): void {
-    if (this.mounted)
+    if (this.isMounted)
       throw new Error('Cannot mount already mounted comment.');
 
-    this._root = document.createComment(this._content);
-
-    this.activate();
+    this._isMounted = true;
   }
 
   unmount(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot unmount already unmounted comment.');
 
     this.deactivate();
 
-    this._root = null;
+    this._isMounted = false;
   }
 }

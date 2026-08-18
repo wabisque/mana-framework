@@ -1,44 +1,48 @@
-import { pinEffect, RUN, unpinEffect } from '#internal/effect';
+import { pinEffect, RUN_EFFECT, unpinEffect } from '#internal/effect';
 import type { EffectCallback } from '#reactivity';
 
 export default class Effect {
   private readonly _callback: EffectCallback;
 
-  private _active: boolean;
-  private _running: boolean;
+  private _isActive: boolean;
+  private _isRunning: boolean;
 
-  get active(): boolean {
-    return this._active;
+  get isActive(): boolean {
+    return this._isActive;
+  }
+
+  get isRunning(): boolean {
+    return this._isActive && this._isRunning;
   }
 
   constructor(callback: EffectCallback, lazy: boolean = false) {
     this._callback = callback;
 
-    this._active = false;
-    this._running = false;
+    this._isActive = false;
+    this._isRunning = false;
 
     if (!lazy)
       this.activate();
   }
 
   activate() {
-    if (this._active)
+    if (this.isActive)
       return;
 
-    this._active = true;
+    this._isActive = true;
 
-    this[RUN]();
+    this[RUN_EFFECT]();
   }
 
   deactivate() {
-    this._active = false;
+    this._isActive = false;
   }
 
-  [RUN]() {
-    if (this._running || !this._active)
+  [RUN_EFFECT]() {
+    if (this.isRunning || !this.isActive)
       return;
 
-    this._running = true;
+    this._isRunning = true;
 
     pinEffect(this);
 
@@ -49,7 +53,7 @@ export default class Effect {
     } finally {
       unpinEffect(this);
 
-      this._running = false;
+      this._isRunning = false;
     }
   }
 }

@@ -1,88 +1,67 @@
 import type { EntityOptions } from '#engine';
 import Document from '#engine/Document';
 import type Entity from '#engine/Entity';
-import type Environment from '#engine/Environment';
 import { Renderer, type ParseNode } from '#rendering';
 
 export default class Fragment extends Document {
-  private readonly _children: ParseNode[];
-  private readonly _entities: Entity[];
-  private _active: boolean;
-  private _mounted: boolean;
+  private readonly _childParseNodes: ParseNode[];
+  private readonly _children: Entity[];
 
-  get active(): boolean {
-    return this.mounted && this._active;
-  }
-
-  get mounted(): boolean {
-    return this._mounted;
-  }
-
-  constructor(options: Pick<EntityOptions, 'children' | 'environment' | 'parameters' | 'target'>) {
+  constructor(options: Pick<EntityOptions, 'childParseNodes' | 'environment' | 'parseParameters' | 'target'>) {
     super(options);
 
-    this._children = options.children;
-    this._entities = [];
-    this._active = false;
-    this._mounted = false;
-  }
-
-  activate(): void {
-    if (!this.mounted)
-      throw new Error('Cannot activate unmounted fragment.');
-
-    if (this.active)
-      return;
-
-    for (const entity of this._entities)
-      entity.activate();
-
-    this._active = true;
-  }
-
-  deactivate(): void {
-    if (!this.mounted)
-      throw new Error('Cannot deactivate unmounted fragment.');
-
-    if (!this.active)
-      return;
-
-    for (const entity of this._entities)
-      entity.deactivate();
-
-    this._active = false;
-  }
-
-  mount(): void {
-    if (this.mounted)
-      throw new Error('Cannot mount already mounted fragment.');
-
-    const entities = new Renderer(this._children, {
+    this._childParseNodes = options.childParseNodes;
+    this._children = new Renderer(this._childParseNodes, {
       environment: this._environment,
       target: this._target,
     }).execute();
+  }
 
-    for (const entity of entities) {
-      this._entities.push(entity);
-      entity.mount();
-    }
+  activate(): void {
+    if (!this.isMounted)
+      throw new Error('Cannot activate unmounted fragment.');
 
-    this._mounted = true;
+    if (this.isActive)
+      return;
 
-    this.activate();
+    this._isActive = true;
+
+    for (const child of this._children)
+      child.activate();
+  }
+
+  deactivate(): void {
+    if (!this.isMounted)
+      throw new Error('Cannot deactivate unmounted fragment.');
+
+    if (!this.isActive)
+      return;
+
+    for (const child of this._children)
+      child.deactivate();
+
+    this._isActive = false;
+  }
+
+  mount(): void {
+    if (this.isMounted)
+      throw new Error('Cannot mount already mounted fragment.');
+
+    this._isMounted = true;
+
+    for (const child of this._children)
+      child.mount();
   }
 
   unmount(): void {
-    if (!this.mounted)
+    if (!this.isMounted)
       throw new Error('Cannot unmount already unmounted fragment.');
 
     this.deactivate();
 
-    let entity: Entity | undefined;
+    for (const child of this._children)
+      child.unmount();
 
-    while (entity = this._entities.shift())
-      entity.unmount();
-
-    this._mounted = false;
+    this._isMounted = false;
   }
 }

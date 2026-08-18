@@ -1,14 +1,22 @@
 import type { EntityOptions } from '#engine';
 
 export default abstract class Entity {
+  protected _isActive: boolean;
+  protected _isMounted: boolean;
   protected readonly _target: ParentNode | Comment;
 
-  abstract get active(): boolean;
+  get isActive(): boolean {
+    return this.isMounted && this._isActive;
+  }
 
-  abstract get mounted(): boolean;
+  get isMounted(): boolean {
+    return this._isMounted;
+  }
 
   constructor(options: Pick<EntityOptions, 'target'>) {
     this._target = options.target;
+    this._isActive = false;
+    this._isMounted = false;
   }
 
   abstract activate(): void;

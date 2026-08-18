@@ -1,8 +1,10 @@
-import { pinnedEffect, RUN } from '#internal/effect';
+import { pinnedEffect, RUN_EFFECT } from '#internal/effect';
 import type Effect from '#reactivity/Effect';
 
 export default abstract class Signal {
   private readonly _effects: Set<Effect>;
+
+  abstract get value(): any;
 
   constructor() {
     this._effects = new Set;
@@ -17,8 +19,8 @@ export default abstract class Signal {
 
   protected _trigger(): void {
     for (const effect of this._effects) {
-      if (effect.active)
-        effect[RUN]();
+      if (effect.isActive)
+        effect[RUN_EFFECT]();
       else
         this._effects.delete(effect);
     }

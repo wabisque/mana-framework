@@ -1,10 +1,22 @@
-import { Getter } from '#!';
-import type { ComponentData, DocumentAttribute, DocumentAttrs, DocumentEvent, DocumentProperty, DocumentPropertyEntry, Environment, EnvironmentScopeArgs, NormalisedComponentData } from '#engine';
+import { Getter, Setter } from '#!';
+import type {
+  ComponentData,
+  DocumentAttribute,
+  DocumentAspects,
+  DocumentEvent,
+  DocumentProperty,
+  DocumentPropertyEntry,
+  Environment,
+  EnvironmentScopeArgs,
+  NormalisedComponentData,
+  DocumentModel,
+  DirectiveModifiers,
+} from '#engine';
 import { REACTIVE_TARGET } from '#internal/reactive';
-import { Ref } from '#reactivity';
-import { ParseParameter } from '#rendering';
-import { toCamelCase } from '#util';
-import { getAttributeConfiguration, getEventConfiguration } from './render';
+import { getAttributeConfiguration, getEventConfiguration } from '#internal/render';
+import { Signal } from '#reactivity';
+import type { ParseParameter } from '#rendering';
+import { stringIsCamelCase, stringIsKebabCase, stringToCamelCase, stringToKebabCase } from '#util';
 
 const COMPONENT_DATA_PROXY_HANDLERS: ProxyHandler<ComponentData> = {
   has: (target, key) => key != REACTIVE_TARGET && Object.hasOwn(target, key),
@@ -15,7 +27,7 @@ const COMPONENT_DATA_PROXY_HANDLERS: ProxyHandler<ComponentData> = {
     if (typeof key == 'string' && Object.hasOwn(target, key)) {
       const value = Reflect.get(target, key, receiver);
 
-      if (value instanceof Ref)
+      if (value instanceof Signal)
         return value.value;
 
       return value;
@@ -23,7 +35,7 @@ const COMPONENT_DATA_PROXY_HANDLERS: ProxyHandler<ComponentData> = {
   },
   set: (target, key, value, receiver) => {
     if (typeof key == 'string' && Object.hasOwn(target, key)) {
-      if (target[key] instanceof Ref)
+      if (target[key] instanceof Signal)
         return Reflect.set(target[key], 'value', value);
 
       return Reflect.set(target, key, value, receiver);
@@ -34,16 +46,96 @@ const COMPONENT_DATA_PROXY_HANDLERS: ProxyHandler<ComponentData> = {
   deleteProperty: () => false,
 };
 
-const ENVIRONMENT_SCOPE_ARGS_PROXY_HANDLER: ProxyHandler<Getter<any>[]> = {
+const ENVIRONMENT_SCOPE_ARGS_PROXY_HANDLER: ProxyHandler<any[]> = {
   get: (target, key) => {
-    if (typeof key == 'string' && !isNaN(Number(key)))
-      return target[Number(key)]();
+    if (typeof key == 'string' && !isNaN(Number(key))) {
+      const value = target[Number(key)];
+
+      return value instanceof Signal ? value.value : value;
+    }
 
     return target[key as keyof typeof target];
   },
 };
 
-export function generateDocumentAttrs(parameters: ParseParameter[], environment: Environment): DocumentAttrs {
+function generateDocumentAttribute(key: Getter<any> | string, value: Getter<any> | string | null): DocumentAttribute {
+  return {
+    type: 'ATTRIBUTE',
+    get name() {
+      return generateDocumentPropertyName(typeof key == 'function' ? key() : key);
+    },
+    get pattern() {
+      return generateDocumentPropertyPattern(this.name);
+    },
+    get value() {
+      return typeof value == 'function' ? value() : value;
+    },
+    computed: typeof value == 'function',
+    dynamic: typeof key == 'function',
+  };
+}
+
+function generateDocumentEvent(key: Getter<any> | string, listener: EventListener, modifiers: DirectiveModifiers = {}): DocumentEvent {
+  return {
+    type: 'EVENT',
+    get event() {
+      return generateDocumentPropertyName(typeof key == 'function' ? key() : key);
+    },
+    get name() {
+      const event = this.event;
+
+      return event != null
+        ? `on${stringIsKebabCase(event) ? '-' : ''}${event}`
+        : null;
+    },
+    get pattern() {
+      return generateDocumentPropertyPattern(this.name);
+    },
+    listener,
+    modifiers,
+    computed: true,
+    dynamic: typeof key == 'function',
+  };
+}
+
+function generateDocumentModel(key: Getter<any> | string | null, value: Getter<any>, setter: Setter<any>, modifiers: DirectiveModifiers): DocumentModel {
+  return {
+    type: 'MODEL',
+    get name() {
+      return generateDocumentPropertyName(typeof key == 'function' ? key() : key);
+    },
+    get pattern() {
+      return generateDocumentPropertyPattern(this.name);
+    },
+    get value() {
+      return value();
+    },
+    setter,
+    modifiers,
+    computed: true,
+    dynamic: typeof key == 'function',
+  };
+}
+
+function generateDocumentPropertyName(key: any): string | null {
+  if (key == null)
+    return null;
+
+  if (typeof key != 'string' || /^['"`>=<]+$/.test(key))
+    throw new Error('Invalid property name.');
+
+  return stringIsCamelCase(key) ? stringToKebabCase(key) : key;
+}
+
+function generateDocumentPropertyPattern(name: string | null): RegExp | null {
+  return name != null
+    ? new RegExp(`^${RegExp.escape(name)}${stringIsKebabCase(name)
+      ? `|${RegExp.escape(stringToCamelCase(name))}`
+      : ''}$`)
+    : null;
+}
+
+export function generateDocumentAspects(parameters: ParseParameter[], environment: Environment): DocumentAspects {
   const properties: DocumentProperty[] = [];
   let attributeFallback: Getter<DocumentAttribute[]> | null = null;
   let eventFallback: Getter<DocumentEvent[]> | null = null;
@@ -51,220 +143,117 @@ export function generateDocumentAttrs(parameters: ParseParameter[], environment:
   for (const parameter of parameters) {
     switch (parameter.type) {
       case 'PLAIN':
-        properties.push({
-          type: 'ATTRIBUTE',
-          name: parameter.name,
-          pattern: new RegExp(`^${RegExp.escape(parameter.name)}|${RegExp.escape(toCamelCase(parameter.name))}$`),
-          value: parameter.value,
-        });
+        properties.push(generateDocumentAttribute(parameter.name, parameter.value));
         break;
       case 'DIRECTIVE':
         switch (parameter.name) {
           case 'bind':
+            if (!parameter.value)
+              throw new Error('Invalid attribute value.');
+
+            if (!parameter.argument && !attributeFallback) {
+              const fallbackGetter = environment.getter(parameter.value!.value);
+
+              attributeFallback = () => {
+                const fallback = fallbackGetter();
+                const attributes: DocumentAttribute[] = [];
+
+                if (typeof fallback != 'object' || !fallback)
+                  throw new Error('Invalid attribute value.');
+
+                for (const [key, value] of fallback instanceof Map ? fallback.entries() : Object.entries(fallback)) {
+                  if (typeof key == 'string' && value != null)
+                    attributes.push(generateDocumentAttribute(() => key, () => value));
+                }
+
+                return attributes;
+              };
+            } else if (parameter.argument) {
+              const valueGetter = environment.getter(parameter.value.value);
+
+              properties.push(generateDocumentAttribute(
+                typeof parameter.argument == 'string' ? parameter.argument : environment.getter(parameter.argument.value),
+                valueGetter,
+              ));
+            }
+
+            break;
+          case 'model':
+            if (!parameter.value)
+              throw new Error(`Invalid model value.`);
+
+            properties.push(generateDocumentModel(
+              typeof parameter.argument == 'object' && parameter.argument
+                ? environment.getter(parameter.argument.value)
+                : parameter.argument,
+              environment.getter(parameter.value.value),
+              environment.setter(parameter.value.value),
+              parameter.modifiers,
+            ));
+            break;
           case 'on':
-            if ((parameter.name == 'bind' || !parameter.argument) && !parameter.value)
-              throw new Error(`Invalid ${parameter.name == 'bind' ? 'attribute' : 'event'} value.`);
+            if (!parameter.argument && !parameter.value)
+              throw new Error(`Invalid event value.`);
 
-            if (!parameter.argument) {
-              if (parameter.name == 'bind' && !attributeFallback) {
-                const getter = environment.getter(parameter.value!.value);
+            if (!parameter.argument && !eventFallback) {
+              const fallbackGetter = environment.getter(parameter.value!.value);
 
-                attributeFallback = () => {
-                  const value = getter();
-                  const attributes: DocumentAttribute[] = [];
+              eventFallback = () => {
+                const fallback = fallbackGetter();
+                const events: DocumentEvent[] = [];
 
-                  if (typeof value != 'object' || !value)
-                    throw new Error('Invalid attribute value.');
+                if (typeof fallback != 'object' || !fallback)
+                  throw new Error('Invalid event value.');
 
-                  for (let [key, subvalue] of value instanceof Map ? value.entries() : Object.entries(value)) {
-                    if (typeof key != 'string')
-                      continue;
+                for (const [key, value] of fallback instanceof Map ? fallback.entries() : Object.entries(fallback)) {
+                  if (typeof key == 'string' && value != null) {
+                    if (typeof value != 'function')
+                      throw new Error('Invalid event listener.');
 
-                    if (subvalue != null) {
-                      key = key.toLowerCase();
+                    events.push(generateDocumentEvent(key, value));
+                  }
+                }
 
-                      if (!/^[^'"`>=<]+$/.test(key))
-                        throw new Error('Invalid attribute name.');
+                return events;
+              };
+            } else if (parameter.argument) {
+              const valueGetter = environment.getter(parameter.value ? (parameter.value!.isAccessor || parameter.value!.isFunction
+                ? parameter.value!.value : `function ($event) {\n${parameter.value!.value}\n}`) : `function() {}`);
+              const callback = valueGetter();
 
-                      attributes.push({
-                        type: 'ATTRIBUTE',
-                        name: key,
-                        pattern: new RegExp(`^${RegExp.escape(key)}|${RegExp.escape(toCamelCase(key))}$`),
-                        value: subvalue,
-                        computed: true,
-                      });
+              if (typeof callback != 'function')
+                throw new Error('Invalid event listener.');
+
+              const listener = function (this: any, event: any, ...args: any[]) {
+                if (event instanceof Event) {
+                  let cancelled = false;
+
+                  for (const modifier in parameter.modifiers) {
+                    switch (modifier) {
+                      case 'prevent':
+                        event.preventDefault();
+                        break;
+                      case 'self':
+                        cancelled = event.target != event.currentTarget ? true : cancelled;
+                        break;
+                      case 'stop':
+                        event.stopPropagation();
+                        break;
                     }
                   }
 
-                  return attributes;
-                };
-              } else if (parameter.name == 'on' && !eventFallback) {
-                const getter = environment.getter(parameter.value!.value);
+                  if (cancelled)
+                    return;
+                }
 
-                eventFallback = () => {
-                  const value = getter();
-                  const events: DocumentEvent[] = [];
+                return callback.call(this, event, ...args);
+              };
 
-                  if (typeof value != 'object' || !value)
-                    throw new Error('Invalid event value.');
-
-                  for (let [key, subvalue] of value instanceof Map ? value.entries() : Object.entries(value)) {
-                    if (typeof key != 'string')
-                      continue;
-
-                    if (subvalue != null) {
-                      key = key.toLowerCase();
-
-                      if (!/^[^'"`>=<]+$/.test(key))
-                        throw new Error('Invalid attribute name.');
-
-                      if (typeof subvalue != 'function')
-                        throw new Error('Invalid event listener.');
-
-                      events.push({
-                        type: 'EVENT',
-                        name: `on-${key}`,
-                        pattern: new RegExp(`^${RegExp.escape(`on-${key}`)}|${RegExp.escape(toCamelCase(`on-${key}`))}$`),
-                        event: key,
-                        listener: subvalue,
-                        modifiers: {},
-                        computed: true,
-                      });
-                    }
-                  }
-
-                  return events;
-                };
-              }
-            } else if (typeof parameter.argument == 'string') {
-              const getter = environment.getter(
-                parameter.name == 'bind'
-                  ? parameter.value!.value : (parameter.value ? (parameter.value!.isAccessor || parameter.value!.isFunction
-                    ? parameter.value!.value : `function ($event) {\n${parameter.value!.value}\n}`) : `function() {}`)
-              );
-
-              if (parameter.name == 'bind') {
-                properties.push({
-                  type: 'ATTRIBUTE',
-                  name: parameter.argument,
-                  pattern: new RegExp(`^${RegExp.escape(parameter.argument)}|${RegExp.escape(toCamelCase(parameter.argument))}$`),
-                  get value() {
-                    return getter();
-                  },
-                  computed: true,
-                });
-              } else {
-                const callback = getter();
-
-                if (typeof callback != 'function')
-                  throw new Error('Invalid event listener.');
-
-                properties.push({
-                  type: 'EVENT',
-                  name: `on-${parameter.argument}`,
-                  pattern: new RegExp(`^${RegExp.escape(`on-${parameter.argument}`)}|${RegExp.escape(toCamelCase(`on-${parameter.argument}`))}$`),
-                  event: parameter.argument,
-                  listener: function (this: any, event: any, ...args: any[]) {
-                    if (event instanceof Event) {
-                      let cancelled = false;
-
-                      for (const modifier in parameter.modifiers) {
-                        switch (modifier) {
-                          case 'prevent':
-                            event.preventDefault();
-                            break;
-                          case 'self':
-                            cancelled = event.target != event.currentTarget ? true : cancelled;
-                            break;
-                          case 'stop':
-                            event.stopPropagation();
-                            break;
-                        }
-                      }
-
-                      if (cancelled)
-                        return;
-                    }
-
-                    return callback.call(this, event, ...args);
-                  },
-                  modifiers: parameter.modifiers,
-                  computed: true,
-                });
-              }
-            } else {
-              const nameGetter = environment.getter(parameter.argument.value);
-              const valueGetter = environment.getter(
-                parameter.name == 'bind'
-                  ? parameter.value!.value : (parameter.value ? (parameter.value!.isAccessor || parameter.value!.isFunction
-                    ? parameter.value!.value : `function ($event) {\n${parameter.value!.value}\n}`) : `function() {}`)
-              );
-
-              if (parameter.name == 'bind') {
-                properties.push({
-                  type: 'ATTRIBUTE',
-                  get name() {
-                    const name = nameGetter() ?? null;
-
-                    if (!(name == null || typeof name == 'string' && /^[^'"`>=<]+$/.test(name)))
-                      throw new Error('Invalid attribute name.');
-
-                    return name;
-                  },
-                  get pattern() {
-                    const name = nameGetter() ?? null;
-
-                    if (!(name == null || typeof name == 'string' && /^[^'"`>=<]+$/.test(name)))
-                      throw new Error('Invalid attribute name.');
-
-                    return name
-                      ? new RegExp(`^${RegExp.escape(name)}|${RegExp.escape(toCamelCase(name))}$`)
-                      : null;
-                  },
-                  get value() {
-                    return valueGetter();
-                  },
-                  computed: true,
-                });
-              } else {
-                const listener = valueGetter();
-
-                if (typeof listener != 'function')
-                  throw new Error('Invalid event listener.');
-
-                properties.push({
-                  type: 'EVENT',
-                  get name() {
-                    const name = nameGetter() ?? null;
-
-                    if (!(name == null || typeof name == 'string' && /^[^'"`>=<]+$/.test(name)))
-                      throw new Error('Invalid event name.');
-
-                    return name ? `on-${name}` : null;
-                  },
-                  get pattern() {
-                    const name = nameGetter() ?? null;
-
-                    if (!(name == null || typeof name == 'string' && /^[^'"`>=<]+$/.test(name)))
-                      throw new Error('Invalid attribute name.');
-
-                    return name
-                      ? new RegExp(`^${RegExp.escape(`on-${name}`)}|${RegExp.escape(toCamelCase(`on-${name}`))}$`)
-                      : null;
-                  },
-                  get event() {
-                    const name = nameGetter() ?? null;
-
-                    if (!(name == null || typeof name == 'string' && /^[^'"`>=<]+$/.test(name)))
-                      throw new Error('Invalid event name.');
-
-                    return name;
-                  },
-                  listener,
-                  modifiers: parameter.modifiers,
-                  computed: true,
-                });
-              }
+              properties.push(generateDocumentEvent(
+                typeof parameter.argument == 'string' ? parameter.argument : environment.getter(parameter.argument.value),
+                listener,
+                parameter.modifiers,
+              ));
             }
 
             break;
@@ -285,53 +274,83 @@ export function generateDocumentAttrs(parameters: ParseParameter[], environment:
     }
   };
 
-  const getNames = (): string[] => {
-    const names: Set<string> = new Set;
+  const getNames = (): (string | null)[] => {
+    let hasNull = false;
+    const names: Set<string | null> = new Set;
 
-    properties.forEach(property => property.name && names.add(property.name));
-    eventFallback?.().forEach(event => event.name && names.add(event.name));
-    attributeFallback?.().forEach(attribute => attribute.name && names.add(attribute.name));
+    for (const property of properties) {
+      if (property.name == null && property.type == 'MODEL' && !property.dynamic)
+        hasNull = true;
 
-    return names.values().toArray();
+      if (property.name)
+        names.add(property.name);
+    }
+
+    if (eventFallback) {
+      for (const event of eventFallback()) {
+        if (event.name)
+          names.add(event.name);
+      }
+    }
+
+    if (attributeFallback) {
+      for (const attribute of attributeFallback()) {
+        if (attribute.name)
+          names.add(attribute.name);
+      }
+    }
+
+    if (hasNull)
+      names.add(null);
+
+    return [...names];
   };
 
-  const getValue = (key: string): DocumentPropertyEntry | null => {
-    let found = properties
-      .filter(property => property.pattern?.test(key))
-      .reduce((acc, property) => {
-        if (!acc.some(other => !!other.computed == !!property.computed) && acc.every(other => other.type == property.type))
-          acc.push(property);
+  const getValue = (key: string | null): DocumentPropertyEntry | null => {
+    const found: DocumentProperty[] = [];
 
-        return acc;
-      }, [] as DocumentProperty[]);
+    for (const property of properties) {
+      if (key != null && property.pattern?.test(key) || key == null && property.name == key) {
+        if (property.type == 'MODEL') {
+          found.splice(0, found.length, property);
+          break;
+        }
 
-    if (!found.length && eventFallback) {
-      found = eventFallback()
-        .filter(property => property.pattern?.test(key))
-        .reduce((acc, property) => {
-          if (!acc.some(other => !!other.computed == !!property.computed) && acc.every(other => other.type == property.type))
-            acc.push(property);
-
-          return acc;
-        }, [] as DocumentEvent[]);
+        if (!found.length || found[0].type == property.type && !!found[0].computed != !!property.computed)
+          found.push(property);
+      }
     }
 
-    if (!found.length && attributeFallback) {
-      found = attributeFallback()
-        .filter(property => property.pattern?.test(key))
-        .reduce((acc, property) => {
-          if (!acc.some(other => !!other.computed == !!property.computed) && acc.every(other => other.type == property.type))
-            acc.push(property);
+    if (key != null) {
+      if (!found.length && eventFallback) {
+        for (const event of eventFallback()) {
+          if (event.pattern?.test(key)) {
+            found.push(event);
+            break;
+          }
+        }
+      }
 
-          return acc;
-        }, [] as DocumentAttribute[]);
+      if (!found.length && attributeFallback) {
+        for (const attribute of attributeFallback()) {
+          if (attribute.pattern?.test(key)) {
+            found.push(attribute);
+            break;
+          }
+        }
+      }
     }
+
+    if (!found.length)
+      return null;
 
     switch (found[0].type) {
       case 'ATTRIBUTE':
         return getAttributeConfiguration(found[0].name!).combinator?.(...found as DocumentAttribute[]) ?? null;
       case 'EVENT':
         return getEventConfiguration(found[0].name!).combinator?.(...found as DocumentEvent[]) ?? null;
+      case 'MODEL':
+        return getAttributeConfiguration(found[0].name!).combinator?.(...found as DocumentModel[]) ?? null;
     }
   };
 
@@ -356,23 +375,23 @@ export function generateDocumentAttrs(parameters: ParseParameter[], environment:
             return property.value;
           case 'EVENT':
             return property.listener;
-          default:
-            return;
         }
+
+        return undefined;
       }
     },
     set: () => false,
     deleteProperty: () => false,
-    ownKeys: () => getNames(),
+    ownKeys: () => getNames().filter(key => key != null),
     getOwnPropertyDescriptor: () => ({
       configurable: true,
       enumerable: true,
     }),
-  }) as DocumentAttrs;
+  }) as DocumentAspects;
 }
 
-export function generateEnvironmentScopeArgs(getters: Getter<any>[]): EnvironmentScopeArgs {
-  return new Proxy(getters, ENVIRONMENT_SCOPE_ARGS_PROXY_HANDLER)
+export function generateEnvironmentScopeArgs(...values: any[]): EnvironmentScopeArgs {
+  return new Proxy(values, ENVIRONMENT_SCOPE_ARGS_PROXY_HANDLER)
 }
 
 export function isValidDirective(directive: string): boolean {

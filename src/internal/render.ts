@@ -1,3 +1,6 @@
+import type { Setter } from '#!';
+import type { DirectiveModifiers, DocumentAttributeEntry, DocumentModelEntry } from '#engine';
+import { extractIteration } from '#internal/code';
 import type {
   AttributeConfiguration,
   DirectiveConfiguration,
@@ -6,7 +9,7 @@ import type {
 } from '#rendering';
 import { stringify } from '#util';
 
-const DEFAULT = Symbol('Default configuration');
+const DEFAULT = Symbol('default');
 
 export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: AttributeConfiguration } = {
   checked: {
@@ -35,11 +38,33 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
       for (const property of properties)
         append(property.value);
 
-      return result.size ? {
-        type: 'ATTRIBUTE',
-        name: properties[0].name!,
-        value: result.values().toArray().join(' '),
-      } : null;
+      if (!result.size)
+        return null;
+
+      const value = [...result].join(' ');
+
+      switch (properties[0].type) {
+        case 'ATTRIBUTE':
+          return {
+            type: 'ATTRIBUTE',
+            name: properties[0].name!,
+            value,
+          };
+        case 'MODEL':
+          return {
+            type: 'MODEL',
+            name: properties[0].name!,
+            value,
+            setter: properties[0].setter,
+            modifiers: properties[0].modifiers,
+          };
+      }
+    },
+  },
+  'false-value': {
+    injector(target, attribute, value) {
+      if (!getElementConfiguration(target.tagName.toLowerCase()).model || !!value)
+        target.setAttribute(attribute, stringify(value));
     },
   },
   key: {
@@ -50,7 +75,7 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
   },
   style: {
     combinator(...properties) {
-      const result: Record<string, any> = {};
+      const result: Map<string, any> = new Map;
 
       const append = (value: any): void => {
         if (typeof value == 'string') {
@@ -62,7 +87,7 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
               const state = match[2];
 
               if (CSS.supports(split, state))
-                result[split] = state;
+                result.set(split, state);
             }
           }
         } else if (Array.isArray(value) || value instanceof Set) {
@@ -71,7 +96,7 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
         } else if (typeof value == 'object' && value) {
           for (const [split, state] of value instanceof Map ? value.entries() : Object.entries(value)) {
             if (typeof split == 'string')
-              result[split] = state;
+              result.set(split, state);
           }
         } else if (value)
           append(stringify(value));
@@ -80,11 +105,27 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
       for (const property of properties)
         append(property.value);
 
-      return Object.keys(result).length ? {
-        type: 'ATTRIBUTE',
-        name: properties[0].name!,
-        value: result,
-      } : null;
+      if (!result.size)
+        return null;
+
+      const value = Object.fromEntries(result);
+
+      switch (properties[0].type) {
+        case 'ATTRIBUTE':
+          return {
+            type: 'ATTRIBUTE',
+            name: properties[0].name!,
+            value,
+          };
+        case 'MODEL':
+          return {
+            type: 'MODEL',
+            name: properties[0].name!,
+            value,
+            setter: properties[0].setter,
+            modifiers: properties[0].modifiers,
+          };
+      }
     },
     injector(target, attribute, value) {
       if (typeof value != 'object' || !value)
@@ -107,6 +148,12 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
       }
     },
   },
+  'true-value': {
+    injector(target, attribute, value) {
+      if (!getElementConfiguration(target.tagName.toLowerCase()).model || !!value)
+        target.setAttribute(attribute, stringify(value));
+    },
+  },
   value: {
     injector(target, attribute, value) {
       if (attribute in target)
@@ -122,7 +169,10 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
           type: property.type,
           name: property.name!,
           value: property.value,
-        };
+          ...property.type == 'MODEL'
+            ? { setter: property.setter, modifiers: property.modifiers }
+            : undefined,
+        } as DocumentAttributeEntry | DocumentModelEntry;
       }
 
       return null;
@@ -142,25 +192,25 @@ export const DIRECTIVES: Record<string, DirectiveConfiguration> = {
     },
   },
   else: {
-    control: 'FLOW',
+    control: 'SELECTION',
     validator(_, argument, value) {
       return !argument && !value;
     },
   },
   'else-if': {
-    control: 'FLOW',
+    control: 'SELECTION',
     validator(_, argument, value) {
       return !argument && !!value;
     },
   },
   for: {
-    control: 'LOOP',
+    control: 'ITERATION',
     validator(_, argument, value) {
-      return !argument && !!value && /^\s*[^\s]+\s*(in|of)\s*[^\s]+\s*$/.test(value.trim);
+      return !argument && !!value && !!extractIteration(value.value);
     }
   },
   if: {
-    control: 'FLOW',
+    control: 'SELECTION',
     validator(_, argument, value) {
       return !argument && !!value;
     },
@@ -187,6 +237,28 @@ export const ELEMENTS: Record<string, ElementConfiguration> & { [DEFAULT]: Eleme
   },
   input: {
     sealed: true,
+    model: {
+      action(event: Event, element: HTMLElement, setter: Setter<any>, modifiers: DirectiveModifiers): void {
+        if (!(element instanceof HTMLInputElement) || event.type != 'change' && event.type != 'input')
+          return;
+
+        switch (element.type) {
+          default:
+            if (event.type == 'input')
+              setter(element.value);
+        }
+      },
+      effect(element: HTMLElement, value: any): void {
+        if (!(element instanceof HTMLInputElement))
+          return;
+
+        switch (element.type) {
+          default:
+            if (value !== element.value)
+              element.value = stringify(value);
+        }
+      },
+    },
   },
   [DEFAULT]: {},
 };

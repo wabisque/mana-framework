@@ -1,12 +1,12 @@
-import { Setter } from '#!';
-import { ComputeGetter, ComputeOptions } from '#reactivity';
+import type { Setter } from '#!';
+import type { ComputeGetter, ComputeOptions } from '#reactivity';
 import Effect from '#reactivity/Effect';
 import Signal from '#reactivity/Signal';
 
 export default class Computed<TValue> extends Signal {
   private readonly _effect: Effect;
-  private readonly _getter: ComputeGetter<TValue>;
-  private readonly _setter: Setter<TValue> | null;
+  private readonly _valueGetter: ComputeGetter<TValue>;
+  private readonly _valueSetter: Setter<TValue> | null;
 
   private _value!: TValue;
 
@@ -17,7 +17,10 @@ export default class Computed<TValue> extends Signal {
   }
 
   set value(value: TValue) {
-    this._setter?.(value);
+    if (!this._valueSetter)
+      throw new Error('Cannot set read-only computed value.');
+
+    this._valueSetter(value);
   }
 
   constructor(compute: ComputeGetter<TValue>)
@@ -25,22 +28,24 @@ export default class Computed<TValue> extends Signal {
   constructor(computeOrOptions: ComputeGetter<TValue> | ComputeOptions<TValue>) {
     super();
 
-    if (typeof computeOrOptions === 'function') {
-      this._getter = computeOrOptions;
-      this._setter = null;
+    if (typeof computeOrOptions == 'function') {
+      this._valueGetter = computeOrOptions;
+      this._valueSetter = null;
     } else {
-      this._getter = computeOrOptions.get;
-      this._setter = computeOrOptions.set;
+      this._valueGetter = computeOrOptions.get;
+      this._valueSetter = computeOrOptions.set;
     }
 
     this._effect = new Effect(() => {
-      const value = this._getter(this._value);
+      const value = this._valueGetter(this._value);
 
       if (value !== this._value) {
         this._value = value;
 
         this._trigger();
       }
-    });
+    }, true);
+
+    this._effect.activate();
   }
 }

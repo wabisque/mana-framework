@@ -402,6 +402,6 @@ export function isValidTag(tag: string): boolean {
   return /^[a-z][a-z\d]*(-[a-z\d]+)*|[A-Z][A-Za-z\d]*$/.test(tag);
 }
 
-export function normaliseComponentData(data: ComponentData): NormalisedComponentData {
-  return new Proxy(data, COMPONENT_DATA_PROXY_HANDLERS) as NormalisedComponentData;
+export function normaliseComponentData<const TData extends ComponentData>(data: TData): NormalisedComponentData<TData> {
+  return new Proxy(data, COMPONENT_DATA_PROXY_HANDLERS) as NormalisedComponentData<TData>;
 }

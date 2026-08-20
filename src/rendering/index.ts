@@ -85,7 +85,7 @@ export interface LexCommentToken {
 export interface LexComponentTagToken {
   type: 'COMPONENT_TAG';
   tag: string;
-  definition: ComponentDefinition;
+  definition: ComponentDefinition<any>;
   spaced: boolean;
   source: string;
   start: number;
@@ -225,7 +225,7 @@ export interface ParseCommentNode {
 export interface ParseComponentNode {
   type: 'COMPONENT';
   tag: string;
-  definition: ComponentDefinition;
+  definition: ComponentDefinition<any>;
   parameters: ParseParameter[];
   children: ParseNode[];
   source: LexToken[];

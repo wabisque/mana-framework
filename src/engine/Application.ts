@@ -1,25 +1,26 @@
-import { type ComponentDefinition, type ComponentRegistry, ParentEnvironment } from '#engine';
+import type { ComponentData, ComponentDefinition, ComponentRegistry } from '#engine';
 import Component from '#engine/Component';
+import ParentEnvironment from '#engine/ParentEnvironment';
 import { isValidTag } from '#internal/document';
 import { stringToKebabCase } from '#util';
 
 export default class Application {
   private readonly _componentRegistry: ComponentRegistry;
   private _isMounted: boolean;
-  private _root?: Component;
-  private _rootDefinition: ComponentDefinition;
+  private _root?: Component<any>;
+  private _rootDefinition: ComponentDefinition<any>;
 
   get isMounted(): boolean {
     return this._isMounted;
   }
 
-  constructor(rootDefinition: ComponentDefinition) {
+  constructor(rootDefinition: ComponentDefinition<any>) {
     this._rootDefinition = rootDefinition;
     this._componentRegistry = {};
     this._isMounted = false;
   }
 
-  component(name: string, definition: ComponentDefinition): this {
+  component<const TData extends ComponentData>(name: string, definition: ComponentDefinition<TData>): this {
     if (this.isMounted)
       throw new Error('Cannot assign components to already mounted application.');
 

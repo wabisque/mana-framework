@@ -1,10 +1,10 @@
 import { pinnedEffect, RUN_EFFECT } from '#internal/effect';
 import type Effect from '#reactivity/Effect';
 
-export default abstract class Signal {
+export default abstract class Signal<TValue> {
   private readonly _effects: Set<Effect>;
 
-  abstract get value(): any;
+  abstract get value(): TValue;
 
   constructor() {
     this._effects = new Set;

@@ -1,5 +1,6 @@
 import type { Getter, Setter } from '#!';
 import type {
+  ComponentData,
   ComponentDefinition,
   DirectiveDefinition,
   EnvironmentScope,
@@ -9,11 +10,11 @@ import type ChildEnvironment from '#engine/ChildEnvironment';
 import type ParentEnvironment from '#engine/ParentEnvironment';
 
 export default abstract class Environment {
-  abstract component(name: string): ComponentDefinition | null;
+  abstract component(name: string): ComponentDefinition<any> | null;
 
   abstract directive(name: string): DirectiveDefinition | null;
 
-  abstract extend(scope: EnvironmentScope): ChildEnvironment
+  abstract extend(scope: EnvironmentScope): ChildEnvironment;
 
   abstract getter(code: string, ...scopes: EnvironmentScope[]): Getter<any>;
 

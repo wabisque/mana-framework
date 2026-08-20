@@ -3,7 +3,7 @@ import type { ComputeGetter, ComputeOptions } from '#reactivity';
 import Effect from '#reactivity/Effect';
 import Signal from '#reactivity/Signal';
 
-export default class Computed<TValue> extends Signal {
+export default class Computed<TValue> extends Signal<TValue> {
   private readonly _effect: Effect;
   private readonly _valueGetter: ComputeGetter<TValue>;
   private readonly _valueSetter: Setter<TValue> | null;

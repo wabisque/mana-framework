@@ -1,6 +1,6 @@
 import type { Getter, Setter } from '#!';
 import type Environment from '#engine/Environment';
-import type { REACTIVE_TARGET } from '#internal/reactive';
+import type { Reactive } from '#reactivity';
 import type { ParseNode, ParseParameter } from '#rendering';
 
 export { default as Application } from '#engine/Application';
@@ -29,17 +29,17 @@ export interface ComponentData {
   [key: string]: any;
 }
 
-export type ComponentDataBuilder = () => ComponentData;
+export type ComponentDataBuilder<TData extends ComponentData> = () => TData;
 
-export interface ComponentDefinition {
+export interface ComponentDefinition<TData extends ComponentData> {
   components?: ComponentRegistry;
   directives?: DirectiveRegistry;
-  setup: ComponentDataBuilder;
+  setup: ComponentDataBuilder<TData>;
   template?: string;
 }
 
 export interface ComponentRegistry {
-  [key: string]: ComponentDefinition;
+  [key: string]: ComponentDefinition<any>;
 }
 
 export interface DirectiveDefinition {
@@ -153,10 +153,10 @@ export interface EnvironmentContext {
   directives: DirectiveRegistry;
 }
 
-export type EnvironmentDataBuilder = () => NormalisedComponentData;
+export type EnvironmentDataBuilder<TData extends ComponentData> = () => NormalisedComponentData<TData>;
 
 export interface ParentEnvironmentOptions {
-  dataBuilder?: EnvironmentDataBuilder;
+  dataBuilder?: EnvironmentDataBuilder<any>;
   localContext?: Partial<EnvironmentContext>;
 }
 
@@ -175,5 +175,4 @@ export interface ListItemEntry {
   index?: number;
 }
 
-export type NormalisedComponentData = ComponentData
-  & { [REACTIVE_TARGET]: ComponentData };
+export type NormalisedComponentData<TData extends ComponentData> = Reactive<TData>;

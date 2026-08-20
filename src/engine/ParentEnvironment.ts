@@ -1,5 +1,6 @@
 import type { Getter, Setter } from '#!';
 import type {
+  ComponentData,
   ComponentDefinition,
   DirectiveDefinition,
   EnvironmentContext,
@@ -16,8 +17,8 @@ import { DIRECTIVES } from '#internal/render';
 import { stringToKebabCase } from '#util';
 
 export default class ParentEnvironment extends Environment {
-  private readonly _dataBuilder: EnvironmentDataBuilder | null;
-  private _data!: NormalisedComponentData;
+  private readonly _dataBuilder: EnvironmentDataBuilder<any> | null;
+  private _data!: NormalisedComponentData<any>;
   private readonly _localContext: EnvironmentContext;
   private readonly _globalContext: EnvironmentContext;
 
@@ -31,7 +32,7 @@ export default class ParentEnvironment extends Environment {
     this.reset();
   }
 
-  component(name: string): ComponentDefinition | null {
+  component(name: string): ComponentDefinition<any> | null {
     if (!isValidTag(name))
       throw new Error(`Invalid component name: '${name}'`);
 
@@ -56,10 +57,6 @@ export default class ParentEnvironment extends Environment {
     return new ChildEnvironment(this, scope);
   }
 
-  propagate(options: ParentEnvironmentOptions): ParentEnvironment {
-    return new ParentEnvironment(this._globalContext, options);
-  }
-
   getter(code: string, ...scopes: EnvironmentScope[]): Getter<any> {
     const func = new Function(`with (this) return ${scopes.map(scope => `${scope.code} => `).join('')}(\n${code}\n);`);
 
@@ -71,6 +68,10 @@ export default class ParentEnvironment extends Environment {
 
       return value;
     };
+  }
+
+  propagate(options: ParentEnvironmentOptions): ParentEnvironment {
+    return new ParentEnvironment(this._globalContext, options);
   }
 
   reset(): void {

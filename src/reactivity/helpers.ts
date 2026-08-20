@@ -1,14 +1,23 @@
 import { pinnedEffect, RUN_EFFECT } from '#internal/effect';
 import { getProxy, setProxy, REACTIVE_TARGET } from '#internal/reactive';
-import type { EffectCallback, Reactive } from '#reactivity';
+import type { ComputeGetter, ComputeOptions, EffectCallback, Reactive } from '#reactivity';
+import Computed from '#reactivity/Computed';
 import Effect from '#reactivity/Effect';
 import Ref from '#reactivity/Ref';
+
+export function computed<TValue>(compute: ComputeGetter<TValue>): Computed<TValue>;
+export function computed<TValue>(options: ComputeOptions<TValue>): Computed<TValue>;
+export function computed<TValue>(computeOrOptions: ComputeGetter<TValue> | ComputeOptions<TValue>): Computed<TValue> {
+  return typeof computeOrOptions == 'function'
+    ? new Computed(computeOrOptions)
+    : new Computed(computeOrOptions);
+}
 
 export function effect(callback: EffectCallback, lazy: boolean = false): Effect {
   return new Effect(callback, lazy);
 }
 
-export function reactive<TValue extends object>(value: TValue): TValue {
+export function reactive<const TValue extends object>(value: TValue): Reactive<TValue> {
   let proxy: Reactive<TValue> | null = getProxy(value);
 
   if (!proxy) {
@@ -276,7 +285,6 @@ export function reactive<TValue extends object>(value: TValue): TValue {
         if (key == REACTIVE_TARGET)
           return target;
 
-
         if (Object.hasOwn(target, key))
           track(key);
 
@@ -334,7 +342,7 @@ export function reactive<TValue extends object>(value: TValue): TValue {
     setProxy(value, proxy);
   }
 
-  return proxy;
+  return proxy as Reactive<TValue>;
 }
 
 export function ref<TValue>(value: TValue): Ref<TValue> {

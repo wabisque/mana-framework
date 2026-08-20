@@ -1,5 +1,6 @@
 import type { Getter, Setter } from '#!';
 import type {
+  ComponentData,
   ComponentDefinition,
   DirectiveDefinition,
   EnvironmentScope,
@@ -19,7 +20,7 @@ export default class ChildEnvironment extends Environment {
     this._scope = scope;
   }
 
-  component(name: string): ComponentDefinition | null {
+  component(name: string): ComponentDefinition<any> | null {
     return this._parent.component(name);
   }
 
@@ -31,12 +32,12 @@ export default class ChildEnvironment extends Environment {
     return new ChildEnvironment(this, scope);
   }
 
-  propagate(options: ParentEnvironmentOptions): ParentEnvironment {
-    return this._parent.propagate(options);
-  }
-
   getter(code: string, ...scopes: EnvironmentScope[]): Getter<any> {
     return this._parent.getter(code, this._scope, ...scopes);
+  }
+
+  propagate(options: ParentEnvironmentOptions): ParentEnvironment {
+    return this._parent.propagate(options);
   }
 
   setter(code: string, ...scopes: EnvironmentScope[]): Setter<any> {

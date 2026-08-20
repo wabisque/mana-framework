@@ -1,13 +1,15 @@
 import Signal from '#reactivity/Signal';
 import { reactive } from '#reactivity/helpers';
 
-export default class Ref<TValue> extends Signal {
+export default class Ref<TValue> extends Signal<TValue> {
   private _value: TValue;
 
   get value(): TValue {
     this._track();
 
-    return typeof this._value === 'object' && this._value ? reactive(this._value) : this._value;
+    return typeof this._value === 'object' && this._value
+      ? reactive(this._value) as TValue
+      : this._value;
   }
 
   set value(value: TValue) {

@@ -1,9 +1,10 @@
 import { pinnedEffect, RUN_EFFECT } from '#internal/effect';
-import { getProxy, setProxy, REACTIVE_TARGET } from '#internal/reactive';
+import { getProxy, setProxy, REACTIVE_TARGET, isProxy } from '#internal/reactive';
 import type { ComputeGetter, ComputeOptions, EffectCallback, Reactive } from '#reactivity';
 import Computed from '#reactivity/Computed';
 import Effect from '#reactivity/Effect';
 import Ref from '#reactivity/Ref';
+import Signal from '#reactivity/Signal';
 
 export function computed<TValue>(compute: ComputeGetter<TValue>): Computed<TValue>;
 export function computed<TValue>(options: ComputeOptions<TValue>): Computed<TValue>;
@@ -273,7 +274,7 @@ export function reactive<const TValue extends object>(value: TValue): Reactive<T
 
     proxy = new Proxy(value, {
       has: (target, key) => {
-        if (key === REACTIVE_TARGET)
+        if (key == REACTIVE_TARGET)
           return false;
 
         if (Object.hasOwn(target, key))
@@ -288,37 +289,44 @@ export function reactive<const TValue extends object>(value: TValue): Reactive<T
         if (Object.hasOwn(target, key))
           track(key);
 
-        if (Array.isArray(target) && Object.hasOwn(ARRAY_OPTIONS, key) && (target as any)[key] === (Array.prototype as any)[key])
+        if (Array.isArray(target) && Object.hasOwn(ARRAY_OPTIONS, key) && (target as any)[key] == (Array.prototype as any)[key])
           return ARRAY_OPTIONS[key as keyof typeof ARRAY_OPTIONS].bind(target);
 
-        if (target instanceof Set && Object.hasOwn(SET_OPTIONS, key) && (target as any)[key] === (Set.prototype as any)[key])
+        if (target instanceof Set && Object.hasOwn(SET_OPTIONS, key) && (target as any)[key] == (Set.prototype as any)[key])
           return SET_OPTIONS[key as keyof typeof SET_OPTIONS].bind(target);
 
-        if (target instanceof Map && Object.hasOwn(MAP_OPTIONS, key) && (target as any)[key] === (Map.prototype as any)[key])
+        if (target instanceof Map && Object.hasOwn(MAP_OPTIONS, key) && (target as any)[key] == (Map.prototype as any)[key])
           return MAP_OPTIONS[key as keyof typeof MAP_OPTIONS].bind(target);
 
         const result = Reflect.get(target, key, receiver);
 
-        return typeof result === 'object' && result ? reactive(result) : result;
+        return result instanceof Signal ? result.value
+          : (typeof result == 'object' && result ? reactive(result) : result);
       },
       set: (target, key, value, receiver) => {
-        if (key === REACTIVE_TARGET)
+        if (key == REACTIVE_TARGET)
           return false;
 
-        if (Object.hasOwn(target, key)) {
-          if (value === Reflect.get(target, key, receiver))
-            return true;
-        } else
+        value = value instanceof Signal ? value.value
+          : (typeof value == 'object' && value && isProxy(value) ? value[REACTIVE_TARGET] : value);
+
+        const existing = (target as any)[key];
+
+        if (existing instanceof Signal)
+          return Reflect.set(existing, 'value', value);
+
+        if (!Object.hasOwn(target, key))
           track(key);
 
         const result = Reflect.set(target, key, value, receiver);
 
-        trigger(key);
+        if (existing !== value)
+          trigger(key);
 
         return result;
       },
       deleteProperty: (target, key) => {
-        if (key === REACTIVE_TARGET)
+        if (key == REACTIVE_TARGET)
           return false;
 
         const result = Reflect.deleteProperty(target, key);

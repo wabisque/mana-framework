@@ -6,6 +6,8 @@ export default abstract class Signal<TValue> {
 
   abstract get value(): TValue;
 
+  abstract set value(value: TValue);
+
   constructor() {
     this._effects = new Set;
   }

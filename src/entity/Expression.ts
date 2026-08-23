@@ -1,18 +1,19 @@
 import type { Getter } from '#!';
-import type { EntityOptions } from '#engine';
-import Entity from '#engine/Entity';
-import type Environment from '#engine/Environment';
+import type { Environment } from '#engine';
+import type { EntityOptions } from '#entity';
+import Entity from '#entity/Entity';
 import { Effect } from '#reactivity';
+import type { CodeExtract } from '#rendering';
 import { stringify } from '#util';
 
 export default class Expression extends Entity {
-  private readonly _code: string;
+  private readonly _code: CodeExtract;
   private readonly _effect: Effect;
   private readonly _environment: Environment;
   private readonly _expressionGetter: Getter<any>;
   private readonly _root: Text;
 
-  constructor(code: string, options: Pick<EntityOptions, 'environment' | 'target'>) {
+  constructor(code: CodeExtract, options: Pick<EntityOptions, 'environment' | 'target'>) {
     super(options);
 
     this._code = code;

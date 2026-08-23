@@ -1,8 +1,5 @@
 import type { Getter, Setter } from '#!';
 import type {
-  ComponentData,
-  ComponentDefinition,
-  DirectiveDefinition,
   EnvironmentContext,
   EnvironmentDataBuilder,
   EnvironmentScope,
@@ -11,9 +8,11 @@ import type {
 } from '#engine';
 import ChildEnvironment from '#engine/ChildEnvironment';
 import Environment from '#engine/Environment';
+import type { ComponentDefinition, DirectiveDefinition } from '#entity';
 import { generateRandomIdentifier } from '#internal/code';
 import { isValidDirective, isValidTag, normaliseComponentData } from '#internal/document';
 import { DIRECTIVES } from '#internal/render';
+import type { CodeExtract } from '#rendering';
 import { stringToKebabCase } from '#util';
 
 export default class ParentEnvironment extends Environment {
@@ -57,14 +56,14 @@ export default class ParentEnvironment extends Environment {
     return new ChildEnvironment(this, scope);
   }
 
-  getter(code: string, ...scopes: EnvironmentScope[]): Getter<any> {
-    const func = new Function(`with (this) return ${scopes.map(scope => `${scope.code} => `).join('')}(\n${code}\n);`);
+  getter(code: CodeExtract, ...scopes: EnvironmentScope[]): Getter<any> {
+    const func = new Function(`with (this) return ${scopes.map(scope => `${scope.code.value} => `).join('')}(\n${code.value}\n);`);
 
     return () => {
       let value = func.call(this._data);
 
       for (const scope of scopes)
-        value = value.call(this._data, ...scope.args);
+        value = value.call(this._data, ...scope.arguments);
 
       return value;
     };
@@ -78,24 +77,27 @@ export default class ParentEnvironment extends Environment {
     this._data = this._dataBuilder?.() ?? normaliseComponentData({});
   }
 
-  setter(code: string, ...scopes: EnvironmentScope[]): Setter<any> {
+  setter(code: CodeExtract, ...scopes: EnvironmentScope[]): Setter<any> {
+    if (!code.isAccessor)
+      throw new Error('Invalid setter code');
+
     let argName = '';
     let regex;
 
-    while (!argName || !regex || regex.test(code)) {
+    while (!argName || !regex || regex.test(code.value)) {
       argName = generateRandomIdentifier();
       regex = new RegExp(`(?<![A-Za-z\\d_$])${RegExp.escape(argName)}(?![A-Za-z\\d_$])`);
     }
 
-    const func = new Function(`with (this) return ${scopes.map(scope => `${scope.code} => `).join('')}(${argName}) => void (\n${code}\n = ${argName});`);
+    const func = new Function(`with (this) return ${scopes.map(scope => `${scope.code.value} => `).join('')}(${argName}) => void (\n${code.value}\n = ${argName});`);
 
     return (value) => {
-      let setter = func.call(this._data);
+      let apply = func.call(this._data);
 
       for (const scope of scopes)
-        setter = setter.call(this._data, ...scope.args);
+        apply = apply.call(this._data, ...scope.arguments);
 
-      return setter(value);
+      apply(value);
     };
   }
 

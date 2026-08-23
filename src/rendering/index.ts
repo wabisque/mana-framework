@@ -1,20 +1,24 @@
 import type { Setter } from '#!';
 import type {
-  ComponentDefinition,
-  DirectiveDefinition,
-  DirectiveModifiers,
-  DocumentAspects,
-  DocumentAttribute,
-  DocumentAttributeEntry,
-  DocumentEvent,
-  DocumentEventEntry,
-  DocumentModel,
-  DocumentModelEntry,
+  Aspects,
+  AttributeProperty,
+  AttributePropertyEntry,
+  EventProperty,
+  EventPropertyEntry,
+  ModelProperty,
+  ModelPropertyEntry,
+  Environment,
 } from '#engine';
+import type { ComponentDefinition, DirectiveDefinition, DirectiveModifiers } from '#entity';
 
 export { default as Lexer } from '#rendering/Lexer';
 export { default as Parser } from '#rendering/Parser';
 export { default as Renderer } from '#rendering/Renderer';
+
+export interface ArtefactConfiguration {
+  type: ParseArtefactNode['type'];
+  raw?: boolean;
+}
 
 export interface AttributeConfiguration {
   presence?: boolean;
@@ -22,7 +26,7 @@ export interface AttributeConfiguration {
   injector?: AttributeConfigurationInjector;
 }
 
-export type AttributeConfigurationCombinator = (...attributes: DocumentAttribute[] | DocumentModel[]) => DocumentAttributeEntry | DocumentModelEntry | null;
+export type AttributeConfigurationCombinator = (...attributes: AttributeProperty[] | ModelProperty[]) => AttributePropertyEntry | ModelPropertyEntry | null;
 
 export type AttributeConfigurationInjector = (target: HTMLElement, attribute: string, value: any) => void;
 
@@ -59,7 +63,7 @@ export interface ElementConfigurationModel {
   effect: ElementConfigurationModelEffect;
 }
 
-export type ElementConfigurationModelEffect = (element: HTMLElement, value: any, aspects: DocumentAspects) => void;
+export type ElementConfigurationModelEffect = (element: HTMLElement, value: any, aspects: Aspects) => void;
 
 export type ElementConfigurationModelAction = (event: Event, element: HTMLElement, setter: Setter<any>, modifiers: DirectiveModifiers) => void;
 
@@ -67,11 +71,22 @@ export interface EventConfiguration {
   combinator?: EventConfigurationCombinator;
 }
 
-export type EventConfigurationCombinator = (...values: DocumentEvent[]) => DocumentEventEntry | null;
+export type EventConfigurationCombinator = (...values: EventProperty[]) => EventPropertyEntry | null;
 
 export interface IterationExtract {
-  iterator: string;
-  iterable: string;
+  iterator: CodeExtract;
+  iterable: CodeExtract;
+  source: CodeExtract;
+}
+
+export interface LexArtefactTagToken {
+  type: 'ARTEFACT_TAG';
+  tag: string;
+  configuration: ArtefactConfiguration;
+  spaced: boolean;
+  source: string;
+  start: number;
+  end: number;
 }
 
 export interface LexCommentToken {
@@ -92,6 +107,16 @@ export interface LexComponentTagToken {
   end: number;
 }
 
+export interface LexContentToken {
+  type: 'CONTENT',
+  code: CodeExtract;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export type LexDocumentTagToken = LexArtefactTagToken | LexComponentTagToken | LexElementTagToken;
+
 export interface LexElementTagToken {
   type: 'ELEMENT_TAG';
   tag: string;
@@ -106,6 +131,13 @@ export interface LexExtract {
   tokens: LexToken[];
   index: number;
   mode?: LexMode;
+  raw?: RegExp | null;
+}
+
+export interface LexExtractionOptions {
+  environment: Environment;
+  mode: LexMode;
+  raw: RegExp | null;
 }
 
 export interface LexExpressionToken {
@@ -212,7 +244,9 @@ export interface LexTextToken {
   end: number;
 }
 
-export type LexToken = LexCommentToken | LexComponentTagToken | LexElementTagToken | LexExpressionToken | LexParameterCustomDirectiveToken | LexParameterDirectiveToken | LexParameterNameToken | LexParameterValueToken | LexTagCapToken | LexTagTabToken | LexTextToken;
+export type LexToken = LexContentToken | LexCommentToken | LexDocumentTagToken | LexExpressionToken | LexParameterCustomDirectiveToken | LexParameterDirectiveToken | LexParameterNameToken | LexParameterValueToken | LexTagCapToken | LexTagTabToken | LexTextToken;
+
+export type ParseArtefactNode = ParseFragmentNode | ParseScriptNode | ParseStyleNode;
 
 export interface ParseCommentNode {
   type: 'COMMENT';
@@ -258,7 +292,7 @@ export interface ParseDirectiveParameter {
   end: number;
 }
 
-export type ParseDocumentNode = ParseComponentNode | ParseElementNode | ParseFragmentNode;
+export type ParseDocumentNode = ParseArtefactNode | ParseComponentNode | ParseElementNode;
 
 export interface ParseElementNode {
   type: 'ELEMENT';
@@ -293,6 +327,24 @@ export interface ParsePlainParameter {
   name: string;
   value: string | null;
   configuration: AttributeConfiguration;
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParseScriptNode {
+  type: 'SCRIPT';
+  parameters: ParseParameter[];
+  content: CodeExtract;
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+export interface ParseStyleNode {
+  type: 'STYLE';
+  parameters: ParseParameter[];
+  content: CodeExtract;
   source: LexToken[];
   start: number;
   end: number;

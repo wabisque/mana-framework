@@ -1,9 +1,9 @@
-import type { Getter, ParseDirectiveParameter } from '#!';
-import type { ChainLinkOptions, EntityOptions } from '#engine';
-import Document from '#engine/Document';
-import Entity from '#engine/Entity';
-import Environment from '#engine/Environment';
-import { Renderer, type ParseDocumentNode } from '#rendering';
+import type { Getter } from '#!';
+import type { Environment } from '#engine';
+import type { EntityOptions } from '#entity';
+import Document from '#entity/Document';
+import Entity from '#entity/Entity';
+import { type ParseDirectiveParameter, type ParseDocumentNode, Renderer } from '#rendering';
 
 export default class ChainLink extends Entity {
   private readonly _anchor: Comment;
@@ -13,19 +13,19 @@ export default class ChainLink extends Entity {
   private readonly _root: Document;
   private readonly _selectionGetter: Getter<any>;
 
-  constructor(node: ParseDocumentNode, controlParameter: ParseDirectiveParameter, entityOptions: Pick<EntityOptions, 'environment' | 'isPersistent' | 'target'>) {
+  constructor(node: ParseDocumentNode, selectionParameter: ParseDirectiveParameter, entityOptions: Pick<EntityOptions, 'environment' | 'isPersistent' | 'target'>) {
     super(entityOptions);
 
     this._parseNode = node;
     this._environment = entityOptions.environment;
     this._isPersistent = entityOptions.isPersistent ?? false;
-    this._anchor = document.createComment(`[m-${controlParameter.name}]`);
+    this._anchor = document.createComment(`[m-${selectionParameter.name}]`);
     this._root = new Renderer([this._parseNode], {
       environment: this._environment,
       target: this._anchor!,
     }).execute()[0] as Document;
-    this._selectionGetter = controlParameter.value
-      ? this._environment.getter(controlParameter.value!.value)
+    this._selectionGetter = selectionParameter.value
+      ? this._environment.getter(selectionParameter.value)
       : () => true;
   }
 

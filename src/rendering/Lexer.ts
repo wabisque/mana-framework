@@ -1,6 +1,8 @@
-import type { DirectiveModifiers, Environment } from '#engine';
+import type { Environment } from '#engine';
+import type { DirectiveModifiers } from '#entity';
 import { extractCode } from '#internal/code';
 import {
+  getArtefactConfiguration,
   getAttributeConfiguration,
   getDirectiveConfiguration,
   getDirectiveNameFromSymbol,
@@ -8,7 +10,7 @@ import {
   getElementConfiguration,
   getEventConfiguration,
 } from '#internal/render';
-import type { LexExtract, LexMode, LexToken } from '#rendering';
+import type { LexDocumentTagToken, LexExtract, LexExtractionOptions, LexMode, LexToken } from '#rendering';
 import { stringIsCamelCase, stringToKebabCase, unescapeHTMLEntities } from '#util';
 
 export default class Lexer {
@@ -17,14 +19,15 @@ export default class Lexer {
 
   private _index: number;
   private _mode: LexMode;
+  private _raw: RegExp | null;
   private _tokens?: LexToken[];
 
   constructor(template: string, environment: Environment) {
     this._template = template;
     this._environment = environment;
-
     this._index = 0;
     this._mode = 'DEFAULT';
+    this._raw = null;
   }
 
   execute(): LexToken[] {
@@ -32,12 +35,13 @@ export default class Lexer {
       this._tokens = [];
 
       do {
-        const { tokens, index, mode = this._mode } = this._extract();
+        const { tokens, index, mode = this._mode, raw = this._raw } = this._extract();
 
         this._tokens.push(...tokens);
 
         this._index = index;
         this._mode = mode;
+        this._raw = raw;
       } while (this._index < this._template.length);
 
       if (this._mode != 'DEFAULT')
@@ -48,7 +52,15 @@ export default class Lexer {
   }
 
   private _extract(): LexExtract {
-    const args = [this._template, this._index, this._mode, this._environment] as const;
+    const args = [
+      this._template,
+      this._index,
+      {
+        environment: this._environment,
+        mode: this._mode,
+        raw: this._raw,
+      },
+    ] as const;
 
     for (const extractor of Lexer._EXTRACTORS) {
       const extract = extractor.call(Lexer, ...args);
@@ -65,6 +77,7 @@ export default class Lexer {
 
 
   private static readonly _EXTRACTORS = [
+    this._extractContent,
     this._extractComment,
     this._extractTagTab,
     this._extractTag,
@@ -75,7 +88,9 @@ export default class Lexer {
     this._extractText,
   ] as const;
 
-  private static _extractComment(template: string, index: number, mode: LexMode): LexExtract | null {
+  private static _extractComment(template: string, index: number, options: LexExtractionOptions): LexExtract | null {
+    let { mode } = options;
+
     if (mode != 'DEFAULT')
       return null;
 
@@ -103,8 +118,28 @@ export default class Lexer {
     };
   }
 
-  private static _extractExpression(template: string, index: number, mode: LexMode): LexExtract | null {
-    if (mode != 'DEFAULT')
+  private static _extractContent(template: string, index: number, options: LexExtractionOptions): LexExtract | null {
+    if (options.mode != 'DEFAULT' || !options.raw)
+      return null;
+
+    const code = extractCode(template, index, options.raw);
+
+    return {
+      tokens: [{
+        type: 'CONTENT',
+        code,
+        source: code.source,
+        start: index,
+        end: code.end,
+      }],
+      index: code.end,
+      mode: 'DEFAULT',
+      raw: null,
+    };
+  }
+
+  private static _extractExpression(template: string, index: number, options: LexExtractionOptions): LexExtract | null {
+    if (options.mode != 'DEFAULT')
       return null;
 
     const tokens: LexToken[] = [];
@@ -136,8 +171,8 @@ export default class Lexer {
     };
   }
 
-  private static _extractParameterName(template: string, index: number, mode: LexMode, environment: Environment): LexExtract | null {
-    if (mode != 'PARAMETERS')
+  private static _extractParameterName(template: string, index: number, options: LexExtractionOptions): LexExtract | null {
+    if (options.mode != 'PARAMETERS')
       return null;
 
     const tokens: LexToken[] = [];
@@ -151,23 +186,23 @@ export default class Lexer {
 
     if (match) {
       const name = match.groups!.name ?? getDirectiveNameFromSymbol(match.groups!.symbol);
-      const code = extractCode(template, index + match[0].length, /^\s*\]/);
+      const argumentCode = extractCode(template, index + match[0].length, /^\s*\]/);
 
-      if (code.cap == null)
+      if (argumentCode.cap == null)
         throw new Error('Unexpected end of parameter argument.');
 
-      if (!code.value)
+      if (!argumentCode.value)
         throw new Error('Invalid parameter argument.');
 
       const start = index;
       const modifiers: DirectiveModifiers = {};
-      const [modSource = '', mods = '', assigned] = template.slice(index = code.end + code.cap.length).match(/^(\.[^.\s=/>]*)*\s*([=]?)\s*/) ?? [];
+      const [modSource = '', mods = '', assigned] = template.slice(index = argumentCode.end + argumentCode.cap.length).match(/^(\.[^.\s=/>]*)*\s*([=]?)\s*/) ?? [];
 
       mods.split('.')
         .filter(Boolean)
         .forEach(mod => modifiers[unescapeHTMLEntities(mod)] = true);
 
-      const directive = environment.directive(name);
+      const directive = options.environment.directive(name);
       const config = getDirectiveConfiguration(name);
 
       if (!directive && !config)
@@ -176,7 +211,7 @@ export default class Lexer {
       tokens.push({
         type: directive ? 'PARAMETER_CUSTOM_DIRECTIVE' : 'PARAMETER_DIRECTIVE',
         name,
-        argument: code,
+        argument: argumentCode,
         modifiers,
         assigned: !!assigned,
         definition: directive ?? config,
@@ -207,7 +242,7 @@ export default class Lexer {
       if (dynamicMatch) {
         const name = dynamicMatch.groups!.name ?? getDirectiveNameFromSymbol(dynamicMatch.groups!.symbol)!;
 
-        const directive = environment.directive(name);
+        const directive = options.environment.directive(name);
         const config = getDirectiveConfiguration(name);
 
         if (!directive && !config)
@@ -262,8 +297,8 @@ export default class Lexer {
     };
   }
 
-  private static _extractParameterValue(template: string, index: number, mode: LexMode): LexExtract | null {
-    if (mode != 'PARAMETER_EXPRESSION' && mode != 'PARAMETER_VALUE')
+  private static _extractParameterValue(template: string, index: number, options: LexExtractionOptions): LexExtract | null {
+    if (options.mode != 'PARAMETER_EXPRESSION' && options.mode != 'PARAMETER_VALUE')
       return null;
 
     const tokens: LexToken[] = [];
@@ -274,21 +309,21 @@ export default class Lexer {
     if (match) {
       index += match[0].length;
 
-      if (mode == 'PARAMETER_EXPRESSION') {
-        const code = extractCode(template, index, new RegExp(`^\\s*[${match[1]}]`));
+      if (options.mode == 'PARAMETER_EXPRESSION') {
+        const valueCode = extractCode(template, index, new RegExp(`^\\s*[${match[1]}]`));
 
-        if (code.cap == null)
+        if (valueCode.cap == null)
           throw new Error('Unexpected end of parameter expression.');
 
-        if (!code.value)
+        if (!valueCode.value)
           throw new Error('Invalid parameter expression.');
 
         tokens.push({
           type: 'PARAMETER_VALUE',
-          value: code,
-          source: match[0] + code.source + code.cap,
+          value: valueCode,
+          source: match[0] + valueCode.source + valueCode.cap,
           start,
-          end: code.end + code.cap.length,
+          end: valueCode.end + valueCode.cap.length,
         });
       } else {
         const value = template.slice(index).match(new RegExp(`^([^${match[1]}]*)[${match[1]}]`));
@@ -313,12 +348,12 @@ export default class Lexer {
       if (value.cap == null)
         throw new Error('Unexpected end of parameter value.');
 
-      if (!value.value || mode == 'PARAMETER_VALUE' && /['"`<]/.test(value.value))
+      if (!value.value || options.mode == 'PARAMETER_VALUE' && /['"`<]/.test(value.value))
         throw new Error('Invalid parameter value.');
 
       tokens.push({
         type: 'PARAMETER_VALUE',
-        value: mode == 'PARAMETER_EXPRESSION' ? value : unescapeHTMLEntities(value.value),
+        value: options.mode == 'PARAMETER_EXPRESSION' ? value : unescapeHTMLEntities(value.value),
         source: value.source + value.cap,
         start,
         end: value.end,
@@ -332,8 +367,8 @@ export default class Lexer {
     };
   }
 
-  private static _extractTag(template: string, index: number, mode: LexMode, environment: Environment): LexExtract | null {
-    if (mode != 'CLOSING_TAG' && mode != 'OPENING_TAG')
+  private static _extractTag(template: string, index: number, options: LexExtractionOptions): LexExtract | null {
+    if (options.mode != 'CLOSING_TAG' && options.mode != 'OPENING_TAG')
       return null;
 
     const tokens: LexToken[] = [];
@@ -344,29 +379,35 @@ export default class Lexer {
       return null;
 
     const tag = stringToKebabCase(match[1]);
-    const component = environment.component(tag);
+    const artefact = getArtefactConfiguration(tag);
+    const component = options.environment.component(tag);
+    const type = artefact ? 'ARTEFACT_TAG'
+      : (component ? 'COMPONENT_TAG' : 'ELEMENT_TAG');
     const spaced = match[2].length > 0;
 
     tokens.push({
-      type: component ? 'COMPONENT_TAG' : 'ELEMENT_TAG',
+      type,
       tag,
-      ...component
-        ? { definition: component }
-        : { configuration: getElementConfiguration(tag) },
+      ...type == 'ARTEFACT_TAG' ? { configuration: artefact }
+        : (type == 'COMPONENT_TAG' ? { definition: component }
+          : { configuration: getElementConfiguration(tag) }),
       source: match[0],
       start: index,
       end: index + match[0].length,
-    } as LexToken);
+    } as LexDocumentTagToken);
 
     return {
       tokens,
       index: tokens.at(-1)!.end,
-      mode: mode == 'OPENING_TAG' && spaced ? 'PARAMETERS' : `${mode}GED`,
+      mode: options.mode == 'OPENING_TAG' && spaced ? 'PARAMETERS' : `${options.mode}GED`,
+      raw: options.mode == 'OPENING_TAG' && type == 'ARTEFACT_TAG'
+        ? new RegExp(`^<\\/${RegExp.escape(tag)}\\s*>`)
+        : null,
     };
   }
 
-  private static _extractTagCap(template: string, index: number, mode: LexMode): LexExtract | null {
-    if (mode != 'CLOSING_TAGGED' && mode != 'OPENING_TAGGED' && mode != 'PARAMETERS')
+  private static _extractTagCap(template: string, index: number, options: LexExtractionOptions): LexExtract | null {
+    if (options.mode != 'CLOSING_TAGGED' && options.mode != 'OPENING_TAGGED' && options.mode != 'PARAMETERS')
       return null;
 
     const tokens: LexToken[] = [];
@@ -378,7 +419,7 @@ export default class Lexer {
 
     const slashed = match[1].length > 1;
 
-    if (mode == 'CLOSING_TAGGED' && slashed)
+    if (options.mode == 'CLOSING_TAGGED' && slashed)
       throw new Error('Unexpected character \'/\'.');
 
     tokens.push({
@@ -393,11 +434,12 @@ export default class Lexer {
       tokens,
       index: tokens.at(-1)!.end,
       mode: 'DEFAULT',
+      raw: options.mode == 'CLOSING_TAGGED' || slashed ? null : undefined,
     };
   }
 
-  private static _extractTagTab(template: string, index: number, mode: LexMode): LexExtract | null {
-    if (mode != 'DEFAULT')
+  private static _extractTagTab(template: string, index: number, options: LexExtractionOptions): LexExtract | null {
+    if (options.mode != 'DEFAULT')
       return null;
 
     const tokens: LexToken[] = [];
@@ -424,8 +466,8 @@ export default class Lexer {
     };
   }
 
-  private static _extractText(template: string, index: number, mode: LexMode, environment: Environment): LexExtract | null {
-    if (mode != 'DEFAULT')
+  private static _extractText(template: string, index: number, options: LexExtractionOptions): LexExtract | null {
+    if (options.mode != 'DEFAULT')
       return null;
 
     const tokens: LexToken[] = [];
@@ -438,7 +480,7 @@ export default class Lexer {
         if (extractor == this._extractText)
           continue;
 
-        next = extractor.call(this, template, index, mode, environment);
+        next = extractor.call(this, template, index, options);
 
         if (next)
           break main;
@@ -461,13 +503,13 @@ export default class Lexer {
       tokens.push(...next.tokens);
 
       index = next.index;
-      mode = next.mode ?? mode;
+      options.mode = next.mode ?? options.mode;
     }
 
     return {
       tokens,
       index,
-      mode,
+      mode: options.mode,
     };
   }
 }

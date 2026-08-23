@@ -1,3 +1,4 @@
+import type { Environment } from '#engine';
 import {
   Chain,
   Comment,
@@ -9,9 +10,8 @@ import {
   List,
   Text,
   type EntityOptions,
-  type Environment,
-} from '#engine';
-import { ParseDirectiveParameter, ParseDocumentNode, ParseNode } from '#rendering';
+} from '#entity';
+import type { ParseDirectiveParameter, ParseDocumentNode, ParseNode } from '#rendering';
 
 export default class Renderer {
   private _chain: Chain | null;
@@ -69,7 +69,7 @@ export default class Renderer {
 
           break;
         case 'EXPRESSION':
-          this._append(new Expression(node.code.value, options));
+          this._append(new Expression(node.code, options));
           break;
         case 'FRAGMENT':
           if (!this._enchain(node) && !this._enlist(node)) {

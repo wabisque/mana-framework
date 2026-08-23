@@ -1,12 +1,8 @@
-import type {
-  ComponentData,
-  ComponentDefinition,
-  EntityOptions,
-  ParentEnvironment,
-} from '#engine';
-import Chain from '#engine/Chain';
-import Document from '#engine/Document';
-import List from '#engine/List';
+import type { ParentEnvironment } from '#engine';
+import type { ComponentData, ComponentDefinition, EntityOptions } from '#entity';
+import Chain from '#entity/Chain';
+import Document from '#entity/Document';
+import List from '#entity/List';
 import { normaliseComponentData } from '#internal/document';
 import { Lexer, Parser, Renderer } from '#rendering';
 

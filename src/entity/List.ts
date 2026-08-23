@@ -1,12 +1,12 @@
-import type { Getter, ListItemEntry } from '#!';
-import type { EntityOptions } from '#engine';
-import Entity from '#engine/Entity';
-import type Environment from '#engine/Environment';
-import ListItem from '#engine/ListItem';
-import { extractCode } from '#internal/code';
+import type { Getter } from '#!';
+import type { Environment } from '#engine';
+import type { EntityOptions, ListItemEntry } from '#entity';
+import Entity from '#entity/Entity';
+import ListItem from '#entity/ListItem';
+import { extractCode, extractIteration } from '#internal/code';
 import { generateDocumentAspects, generateEnvironmentScopeArgs } from '#internal/document';
 import { Effect } from '#reactivity';
-import type { ParseDirectiveParameter, ParseDocumentNode, ParseParameter } from '#rendering';
+import type { CodeExtract, ParseDirectiveParameter, ParseDocumentNode, ParseParameter } from '#rendering';
 
 export default class List extends Entity {
   private readonly _effect: Effect;
@@ -14,19 +14,19 @@ export default class List extends Entity {
   private readonly _identityParseParameters: ParseParameter[];
   private readonly _items: ListItem[];
   private readonly _iterableGetter: Getter<any>;
-  private readonly _iteratorCode: string;
+  private readonly _iteratorCode: CodeExtract;
   private readonly _parseNode: ParseDocumentNode;
   private readonly _tracker: Map<any, ListItem[]>;
 
-  constructor(node: ParseDocumentNode, parameter: ParseDirectiveParameter, options: Pick<EntityOptions, 'environment' | 'target'>) {
-    if (parameter.definition.control != 'ITERATION' || !parameter.value || !node.parameters.includes(parameter))
+  constructor(node: ParseDocumentNode, iterationParameter: ParseDirectiveParameter, options: Pick<EntityOptions, 'environment' | 'target'>) {
+    if (iterationParameter.definition.control != 'ITERATION' || !iterationParameter.value || !node.parameters.includes(iterationParameter))
       throw new TypeError('Invalid iteration control parameter.');
 
     super(options);
 
     this._parseNode = {
       ...node,
-      parameters: node.parameters.filter(other => other != parameter),
+      parameters: node.parameters.filter(other => other != iterationParameter),
     };
     this._identityParseParameters = node.parameters.filter(
       parameter => parameter.type == 'DIRECTIVE'
@@ -35,6 +35,7 @@ export default class List extends Entity {
         || parameter.type == 'PLAIN' && parameter.name == 'key'
     );
     this._environment = options.environment;
+    this._iteratorCode = extractCode(iterationParameter.value.value, 0, /^in|of(?=[^A-Za-z\d_$])/);
     this._effect = new Effect(() => this._update(), true);
     this._items = [];
     this._tracker = new Map;
@@ -42,11 +43,13 @@ export default class List extends Entity {
     this._isMounted = false;
 
     {
-      const iterator = extractCode(parameter.value.value, 0, /^in|of(?=[^A-Za-z\d_$])/);
-      const iterable = extractCode(parameter.value.value, iterator.end + (iterator.cap?.length ?? 0));
+      const extract = extractIteration(iterationParameter.value);
 
-      this._iteratorCode = iterator.value;
-      this._iterableGetter = this._environment.getter(iterable.value);
+      if (!extract)
+        throw new Error('Invalid iteration expression.');
+
+      this._iteratorCode = extract.iterator;
+      this._iterableGetter = this._environment.getter(extract.iterable);
     }
   }
 
@@ -104,7 +107,7 @@ export default class List extends Entity {
       this._identityParseParameters,
       this._environment.extend({
         code: this._iteratorCode,
-        args: generateEnvironmentScopeArgs(entry.value, entry.key, entry.index),
+        arguments: generateEnvironmentScopeArgs(entry.value, entry.key, entry.index),
       }),
     ).key ?? null;
   }

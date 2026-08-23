@@ -1,13 +1,9 @@
 import type { Getter, Setter } from '#!';
-import type {
-  ComponentData,
-  ComponentDefinition,
-  DirectiveDefinition,
-  EnvironmentScope,
-  ParentEnvironmentOptions,
-} from '#engine';
+import type { EnvironmentScope, ParentEnvironmentOptions } from '#engine';
 import Environment from '#engine/Environment';
 import type ParentEnvironment from '#engine/ParentEnvironment';
+import type { ComponentDefinition, DirectiveDefinition } from '#entity';
+import type { CodeExtract } from '#rendering';
 
 export default class ChildEnvironment extends Environment {
   private readonly _parent: Environment;
@@ -32,7 +28,7 @@ export default class ChildEnvironment extends Environment {
     return new ChildEnvironment(this, scope);
   }
 
-  getter(code: string, ...scopes: EnvironmentScope[]): Getter<any> {
+  getter(code: CodeExtract, ...scopes: EnvironmentScope[]): Getter<any> {
     return this._parent.getter(code, this._scope, ...scopes);
   }
 
@@ -40,7 +36,7 @@ export default class ChildEnvironment extends Environment {
     return this._parent.propagate(options);
   }
 
-  setter(code: string, ...scopes: EnvironmentScope[]): Setter<any> {
+  setter(code: CodeExtract, ...scopes: EnvironmentScope[]): Setter<any> {
     return this._parent.setter(code, this._scope, ...scopes);
   }
 }

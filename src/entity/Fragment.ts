@@ -1,9 +1,9 @@
-import type { EntityOptions } from '#engine';
-import Document from '#engine/Document';
-import type Entity from '#engine/Entity';
+import type { EntityOptions } from '#entity';
+import Artefact from '#entity/Artefact';
+import type Entity from '#entity/Entity';
 import { Renderer, type ParseNode } from '#rendering';
 
-export default class Fragment extends Document {
+export default class Fragment extends Artefact {
   private readonly _childParseNodes: ParseNode[];
   private readonly _children: Entity[];
 

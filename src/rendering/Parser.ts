@@ -1,8 +1,7 @@
 import type {
   CodeExtract,
   DirectiveValidatorScope,
-  LexComponentTagToken,
-  LexElementTagToken,
+  LexDocumentTagToken,
   LexParameterCustomDirectiveToken,
   LexParameterDirectiveToken,
   LexParameterNameToken,
@@ -98,7 +97,7 @@ export default class Parser {
       return null;
 
     const start = index;
-    const openingTag = tokens[index + 1] as LexComponentTagToken | LexElementTagToken;
+    const openingTag = tokens[index + 1] as LexDocumentTagToken;
     const children: ParseNode[] = [];
     const parameters: ParseParameter[] = [];
     let closed = false;
@@ -126,6 +125,8 @@ export default class Parser {
 
           const token = tokens[index];
 
+          if (token?.type != 'TAG_TAB' || !token.slashed)
+            console.log(token);
           if (token?.type != 'TAG_TAB' || !token.slashed)
             throw new Error(`Parser error at ${index}: '${token?.source ?? ''}'.`);
 
@@ -258,7 +259,8 @@ export default class Parser {
     }
 
     return {
-      type: openingTag.type == 'COMPONENT_TAG' ? 'COMPONENT' : 'ELEMENT',
+      type: openingTag.type == 'ARTEFACT_TAG' ? openingTag.configuration.type
+        : (openingTag.type == 'COMPONENT_TAG' ? 'COMPONENT' : 'ELEMENT'),
       tag: openingTag.tag,
       ...openingTag.type == 'COMPONENT_TAG'
         ? { definition: openingTag.definition }

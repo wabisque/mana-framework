@@ -1,4 +1,4 @@
-import type { ComponentData, ComponentDefinition } from '#engine';
+import type { ComponentData, ComponentDefinition } from '#entity';
 import Application from '#engine/Application';
 
 export function defineComponent<const TData extends ComponentData>(definition: ComponentDefinition<TData>): ComponentDefinition<TData> {

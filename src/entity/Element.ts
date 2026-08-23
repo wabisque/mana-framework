@@ -1,6 +1,7 @@
-import type { DocumentAspects, DocumentModelEntry, ElementTracker, EntityOptions } from '#engine';
-import Document from '#engine/Document';
-import type Entity from '#engine/Entity';
+import type { Aspects, ModelPropertyEntry } from '#engine';
+import type { ElementTracker, EntityOptions } from '#entity';
+import Document from '#entity/Document';
+import type Entity from '#entity/Entity';
 import { generateDocumentAspects } from '#internal/document';
 import { getAttributeConfiguration, getElementConfiguration } from '#internal/render';
 import { Effect } from '#reactivity';
@@ -8,7 +9,7 @@ import { Renderer, type ParseNode } from '#rendering';
 
 export default class Element extends Document {
   private _abortController: AbortController | null;
-  private readonly _aspects: DocumentAspects;
+  private readonly _aspects: Aspects;
   private readonly _childParseNodes: ParseNode[];
   private readonly _effect: Effect;
   private readonly _children: Entity[];
@@ -109,7 +110,7 @@ export default class Element extends Document {
     if (!this.isMounted)
       throw new Error('Cannot update unmounted element.');
 
-    let modelEntry: DocumentModelEntry | null = null;
+    let modelEntry: ModelPropertyEntry | null = null;
 
     for (const entry of this._aspects) {
       switch (entry.type) {

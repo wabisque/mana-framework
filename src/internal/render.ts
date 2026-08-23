@@ -1,7 +1,9 @@
 import type { Setter } from '#!';
-import type { DirectiveModifiers, DocumentAttributeEntry, DocumentModelEntry } from '#engine';
+import type { AttributePropertyEntry, ModelPropertyEntry } from '#engine';
+import type { DirectiveModifiers } from '#entity';
 import { extractIteration } from '#internal/code';
 import type {
+  ArtefactConfiguration,
   AttributeConfiguration,
   DirectiveConfiguration,
   ElementConfiguration,
@@ -10,6 +12,20 @@ import type {
 import { stringify } from '#util';
 
 const DEFAULT = Symbol('default');
+
+export const ARTEFACTS: Record<string, ArtefactConfiguration> = {
+  script: {
+    type: 'SCRIPT',
+    raw: true,
+  },
+  style: {
+    type: 'STYLE',
+    raw: true,
+  },
+  template: {
+    type: 'FRAGMENT',
+  },
+};
 
 export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: AttributeConfiguration } = {
   checked: {
@@ -167,12 +183,12 @@ export const ATTRIBUTES: Record<string, AttributeConfiguration> & { [DEFAULT]: A
       for (const property of properties) {
         return {
           type: property.type,
-          name: property.name!,
+          name: property.name,
           value: property.value,
           ...property.type == 'MODEL'
             ? { setter: property.setter, modifiers: property.modifiers }
             : undefined,
-        } as DocumentAttributeEntry | DocumentModelEntry;
+        } as AttributePropertyEntry | ModelPropertyEntry;
       }
 
       return null;
@@ -206,7 +222,7 @@ export const DIRECTIVES: Record<string, DirectiveConfiguration> = {
   for: {
     control: 'ITERATION',
     validator(_, argument, value) {
-      return !argument && !!value && !!extractIteration(value.value);
+      return !argument && !!value && !!extractIteration(value);
     }
   },
   if: {
@@ -265,8 +281,8 @@ export const ELEMENTS: Record<string, ElementConfiguration> & { [DEFAULT]: Eleme
 
 export const EVENTS: Record<string, EventConfiguration> & { [DEFAULT]: EventConfiguration } = {
   [DEFAULT]: {
-    combinator(...properties) {
-      for (const property of properties) {
+    combinator(...event) {
+      for (const property of event) {
         return {
           type: property.type,
           name: property.name!,
@@ -280,6 +296,10 @@ export const EVENTS: Record<string, EventConfiguration> & { [DEFAULT]: EventConf
     }
   },
 };
+
+export function getArtefactConfiguration(name: string): ArtefactConfiguration | null {
+  return Object.hasOwn(ARTEFACTS, name) ? ARTEFACTS[name] : null;
+}
 
 export function getAttributeConfiguration(name: string): AttributeConfiguration {
   return Object.hasOwn(ATTRIBUTES, name)

@@ -1,8 +1,8 @@
-import type { EntityOptions } from '#engine';
-import Entity from '#engine/Entity';
-import ChainLink from '#engine/ChainLink';
-import Comment from '#engine/Comment';
-import type Environment from '#engine/Environment';
+import type { Environment } from '#engine';
+import type { EntityOptions } from '#entity';
+import Entity from '#entity/Entity';
+import ChainLink from '#entity/ChainLink';
+import Comment from '#entity/Comment';
 import { Effect } from '#reactivity';
 import type { ParseDirectiveParameter, ParseDocumentNode } from '#rendering';
 

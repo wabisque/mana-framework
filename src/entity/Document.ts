@@ -1,6 +1,6 @@
-import type { EntityOptions } from '#engine';
-import Entity from '#engine/Entity';
-import type Environment from '#engine/Environment';
+import type { Environment } from '#engine';
+import type { EntityOptions } from '#entity';
+import Entity from '#entity/Entity';
 import type { ParseParameter } from '#rendering';
 
 export default abstract class Document extends Entity {

@@ -1,10 +1,10 @@
-import type { EntityOptions, ListItemEntry } from '#engine';
-import type Document from '#engine/Document';
-import Entity from '#engine/Entity';
-import type Environment from '#engine/Environment';
+import type { Environment } from '#engine';
+import type { EntityOptions, ListItemEntry } from '#entity';
+import type Document from '#entity/Document';
+import Entity from '#entity/Entity';
 import { generateEnvironmentScopeArgs } from '#internal/document';
 import { Ref } from '#reactivity';
-import { Renderer, type ParseDocumentNode } from '#rendering';
+import { type CodeExtract, Renderer, type ParseDocumentNode } from '#rendering';
 
 export default class ListItem extends Entity {
   readonly identity: any;
@@ -16,7 +16,7 @@ export default class ListItem extends Entity {
   private readonly _root: Document;
   private readonly _value: Ref<any>;
 
-  constructor(node: ParseDocumentNode, identity: any, entry: ListItemEntry, iteratorCode: string, entityOptions: Pick<EntityOptions, 'environment' | 'target'>) {
+  constructor(node: ParseDocumentNode, identity: any, entry: ListItemEntry, iteratorCode: CodeExtract, entityOptions: Pick<EntityOptions, 'environment' | 'target'>) {
     super(entityOptions);
 
     this._node = node;
@@ -26,7 +26,7 @@ export default class ListItem extends Entity {
     this._index = new Ref(entry.index);
     this._environment = entityOptions.environment.extend({
       code: iteratorCode,
-      args: generateEnvironmentScopeArgs(this._value, this._key, this._index),
+      arguments: generateEnvironmentScopeArgs(this._value, this._key, this._index),
     });
     this._root = new Renderer([this._node], {
       environment: this._environment,

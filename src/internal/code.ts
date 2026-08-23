@@ -344,14 +344,18 @@ export function extractCode(source: string, index: number = 0, terminator?: RegE
   };
 }
 
-export function extractIteration(code: string): IterationExtract | null {
-  const iterator = extractCode(code, 0, /^in|of(?=[^A-Za-z\d_$])/);
-  const iterable = extractCode(code, iterator.end + (iterator.cap?.length ?? 0));
+export function extractIteration(code: CodeExtract): IterationExtract | null {
+  const iterator = extractCode(code.value, 0, /^in|of(?=[^A-Za-z\d_$])/);
+  const iterable = extractCode(code.value, iterator.end + (iterator.cap?.length ?? 0));
 
   if (!iterator.value || !iterable.value)
     return null;
 
-  return { iterator: iterator.value, iterable: iterable.value };
+  return {
+    iterator,
+    iterable,
+    source: code,
+  };
 }
 
 export function generateRandomIdentifier(length: number = 16): string {

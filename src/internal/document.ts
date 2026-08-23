@@ -1,17 +1,17 @@
 import { Getter, Setter } from '#!';
 import type {
-  ComponentData,
-  DocumentAttribute,
-  DocumentAspects,
-  DocumentEvent,
-  DocumentProperty,
-  DocumentPropertyEntry,
+  AttributeProperty,
+  Aspects,
+  EventProperty,
+  Property,
+  PropertyEntry,
   Environment,
-  EnvironmentScopeArgs,
+  EnvironmentScopeArguments,
   NormalisedComponentData,
-  DocumentModel,
-  DirectiveModifiers,
+  ModelProperty,
 } from '#engine';
+import type { ComponentData, DirectiveModifiers } from '#entity';
+import { extractCode } from '#internal/code';
 import { REACTIVE_TARGET } from '#internal/reactive';
 import { getAttributeConfiguration, getEventConfiguration } from '#internal/render';
 import { Signal } from '#reactivity';
@@ -58,7 +58,7 @@ const ENVIRONMENT_SCOPE_ARGS_PROXY_HANDLER: ProxyHandler<any[]> = {
   },
 };
 
-function generateDocumentAttribute(key: Getter<any> | string, value: Getter<any> | string | null): DocumentAttribute {
+function generateDocumentAttribute(key: Getter<any> | string, value: Getter<any> | string | null): AttributeProperty {
   return {
     type: 'ATTRIBUTE',
     get name() {
@@ -75,7 +75,7 @@ function generateDocumentAttribute(key: Getter<any> | string, value: Getter<any>
   };
 }
 
-function generateDocumentEvent(key: Getter<any> | string, listener: EventListener, modifiers: DirectiveModifiers = {}): DocumentEvent {
+function generateDocumentEvent(key: Getter<any> | string, listener: EventListener, modifiers: DirectiveModifiers = {}): EventProperty {
   return {
     type: 'EVENT',
     get event() {
@@ -98,7 +98,7 @@ function generateDocumentEvent(key: Getter<any> | string, listener: EventListene
   };
 }
 
-function generateDocumentModel(key: Getter<any> | string | null, value: Getter<any>, setter: Setter<any>, modifiers: DirectiveModifiers): DocumentModel {
+function generateDocumentModel(key: Getter<any> | string | null, value: Getter<any>, setter: Setter<any>, modifiers: DirectiveModifiers): ModelProperty {
   return {
     type: 'MODEL',
     get name() {
@@ -135,10 +135,10 @@ function generateDocumentPropertyPattern(name: string | null): RegExp | null {
     : null;
 }
 
-export function generateDocumentAspects(parameters: ParseParameter[], environment: Environment): DocumentAspects {
-  const properties: DocumentProperty[] = [];
-  let attributeFallback: Getter<DocumentAttribute[]> | null = null;
-  let eventFallback: Getter<DocumentEvent[]> | null = null;
+export function generateDocumentAspects(parameters: ParseParameter[], environment: Environment): Aspects {
+  const properties: Property[] = [];
+  let attributeFallback: Getter<AttributeProperty[]> | null = null;
+  let eventFallback: Getter<EventProperty[]> | null = null;
 
   for (const parameter of parameters) {
     switch (parameter.type) {
@@ -152,11 +152,11 @@ export function generateDocumentAspects(parameters: ParseParameter[], environmen
               throw new Error('Invalid attribute value.');
 
             if (!parameter.argument && !attributeFallback) {
-              const fallbackGetter = environment.getter(parameter.value!.value);
+              const fallbackGetter = environment.getter(parameter.value);
 
               attributeFallback = () => {
                 const fallback = fallbackGetter();
-                const attributes: DocumentAttribute[] = [];
+                const attributes: AttributeProperty[] = [];
 
                 if (typeof fallback != 'object' || !fallback)
                   throw new Error('Invalid attribute value.');
@@ -169,10 +169,10 @@ export function generateDocumentAspects(parameters: ParseParameter[], environmen
                 return attributes;
               };
             } else if (parameter.argument) {
-              const valueGetter = environment.getter(parameter.value.value);
+              const valueGetter = environment.getter(parameter.value);
 
               properties.push(generateDocumentAttribute(
-                typeof parameter.argument == 'string' ? parameter.argument : environment.getter(parameter.argument.value),
+                typeof parameter.argument == 'string' ? parameter.argument : environment.getter(parameter.argument),
                 valueGetter,
               ));
             }
@@ -184,10 +184,10 @@ export function generateDocumentAspects(parameters: ParseParameter[], environmen
 
             properties.push(generateDocumentModel(
               typeof parameter.argument == 'object' && parameter.argument
-                ? environment.getter(parameter.argument.value)
+                ? environment.getter(parameter.argument)
                 : parameter.argument,
-              environment.getter(parameter.value.value),
-              environment.setter(parameter.value.value),
+              environment.getter(parameter.value),
+              environment.setter(parameter.value),
               parameter.modifiers,
             ));
             break;
@@ -196,11 +196,14 @@ export function generateDocumentAspects(parameters: ParseParameter[], environmen
               throw new Error(`Invalid event value.`);
 
             if (!parameter.argument && !eventFallback) {
-              const fallbackGetter = environment.getter(parameter.value!.value);
+              if (!parameter.value)
+                throw new Error(`Invalid event value.`);
+
+              const fallbackGetter = environment.getter(parameter.value);
 
               eventFallback = () => {
                 const fallback = fallbackGetter();
-                const events: DocumentEvent[] = [];
+                const events: EventProperty[] = [];
 
                 if (typeof fallback != 'object' || !fallback)
                   throw new Error('Invalid event value.');
@@ -217,8 +220,10 @@ export function generateDocumentAspects(parameters: ParseParameter[], environmen
                 return events;
               };
             } else if (parameter.argument) {
-              const valueGetter = environment.getter(parameter.value ? (parameter.value!.isAccessor || parameter.value!.isFunction
-                ? parameter.value!.value : `function ($event) {\n${parameter.value!.value}\n}`) : `function() {}`);
+              const valueGetter = environment.getter(parameter.value
+                ? (parameter.value!.isAccessor || parameter.value!.isFunction ? parameter.value
+                  : extractCode(`function ($event) {\n${parameter.value!.value}\n}`))
+                : extractCode(`function() {}`));
               const callback = valueGetter();
 
               if (typeof callback != 'function')
@@ -250,7 +255,7 @@ export function generateDocumentAspects(parameters: ParseParameter[], environmen
               };
 
               properties.push(generateDocumentEvent(
-                typeof parameter.argument == 'string' ? parameter.argument : environment.getter(parameter.argument.value),
+                typeof parameter.argument == 'string' ? parameter.argument : environment.getter(parameter.argument),
                 listener,
                 parameter.modifiers,
               ));
@@ -306,8 +311,8 @@ export function generateDocumentAspects(parameters: ParseParameter[], environmen
     return [...names];
   };
 
-  const getValue = (key: string | null): DocumentPropertyEntry | null => {
-    const found: DocumentProperty[] = [];
+  const getValue = (key: string | null): PropertyEntry | null => {
+    const found: Property[] = [];
 
     for (const property of properties) {
       if (key != null && property.pattern?.test(key) || key == null && property.name == key) {
@@ -346,11 +351,11 @@ export function generateDocumentAspects(parameters: ParseParameter[], environmen
 
     switch (found[0].type) {
       case 'ATTRIBUTE':
-        return getAttributeConfiguration(found[0].name!).combinator?.(...found as DocumentAttribute[]) ?? null;
+        return getAttributeConfiguration(found[0].name!).combinator?.(...found as AttributeProperty[]) ?? null;
       case 'EVENT':
-        return getEventConfiguration(found[0].name!).combinator?.(...found as DocumentEvent[]) ?? null;
+        return getEventConfiguration(found[0].name!).combinator?.(...found as EventProperty[]) ?? null;
       case 'MODEL':
-        return getAttributeConfiguration(found[0].name!).combinator?.(...found as DocumentModel[]) ?? null;
+        return getAttributeConfiguration(found[0].name!).combinator?.(...found as ModelProperty[]) ?? null;
     }
   };
 
@@ -387,10 +392,10 @@ export function generateDocumentAspects(parameters: ParseParameter[], environmen
       configurable: true,
       enumerable: true,
     }),
-  }) as DocumentAspects;
+  }) as Aspects;
 }
 
-export function generateEnvironmentScopeArgs(...values: any[]): EnvironmentScopeArgs {
+export function generateEnvironmentScopeArgs(...values: any[]): EnvironmentScopeArguments {
   return new Proxy(values, ENVIRONMENT_SCOPE_ARGS_PROXY_HANDLER)
 }
 

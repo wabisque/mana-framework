@@ -1,13 +1,9 @@
 import type { Getter, Setter } from '#!';
-import type {
-  ComponentData,
-  ComponentDefinition,
-  DirectiveDefinition,
-  EnvironmentScope,
-  ParentEnvironmentOptions,
-} from '#engine';
+import type { EnvironmentScope, ParentEnvironmentOptions } from '#engine';
 import type ChildEnvironment from '#engine/ChildEnvironment';
 import type ParentEnvironment from '#engine/ParentEnvironment';
+import type { ComponentDefinition, DirectiveDefinition } from '#entity';
+import type { CodeExtract } from '#rendering';
 
 export default abstract class Environment {
   abstract component(name: string): ComponentDefinition<any> | null;
@@ -16,9 +12,9 @@ export default abstract class Environment {
 
   abstract extend(scope: EnvironmentScope): ChildEnvironment;
 
-  abstract getter(code: string, ...scopes: EnvironmentScope[]): Getter<any>;
+  abstract getter(code: CodeExtract, ...scopes: EnvironmentScope[]): Getter<any>;
 
   abstract propagate(options: ParentEnvironmentOptions): ParentEnvironment;
 
-  abstract setter(code: string, ...scopes: EnvironmentScope[]): Setter<any>;
+  abstract setter(code: CodeExtract, ...scopes: EnvironmentScope[]): Setter<any>;
 }

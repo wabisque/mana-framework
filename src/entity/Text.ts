@@ -1,5 +1,5 @@
-import { EntityOptions } from '#engine';
-import Entity from '#engine/Entity';
+import type { EntityOptions } from '#entity';
+import Entity from '#entity/Entity';
 
 export default class Text extends Entity {
   private readonly _content: string;

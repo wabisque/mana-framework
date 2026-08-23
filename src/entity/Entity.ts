@@ -1,4 +1,4 @@
-import type { EntityOptions } from '#engine';
+import type { EntityOptions } from '#entity';
 
 export default abstract class Entity {
   protected _isActive: boolean;

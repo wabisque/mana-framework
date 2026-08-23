@@ -1,6 +1,10 @@
-import type { ComponentData, ComponentDefinition, ComponentRegistry } from '#engine';
-import Component from '#engine/Component';
 import ParentEnvironment from '#engine/ParentEnvironment';
+import {
+  Component,
+  type ComponentData,
+  type ComponentDefinition,
+  type ComponentRegistry,
+} from '#entity';
 import { isValidTag } from '#internal/document';
 import { stringToKebabCase } from '#util';
 

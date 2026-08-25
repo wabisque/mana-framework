@@ -10,7 +10,7 @@ import type {
   LexToken,
   ParseNode,
   ParseParameter
-} from '#rendering';
+} from '#render';
 
 type DocumentParseMode = 'CONTENT' | 'END_TAG' | 'START_TAG' | 'PARAMETERS';
 
@@ -30,13 +30,13 @@ export default class Parser {
     if (!this._nodes) {
       this._nodes = [];
 
-      do {
+      while (this._index < this._tokens.length) {
         const node = this._extract();
 
         this._nodes.push(node);
 
         this._index = node.end;
-      } while (this._index < this._tokens.length);
+      }
 
       for (const node of this._nodes) {
         const index = this._nodes.indexOf(node);
@@ -70,6 +70,7 @@ export default class Parser {
 
   private static readonly _EXTRACTORS = [
     this._extractComment,
+    this._extractContent,
     this._extractExpression,
     this._extractText,
     this._extractDocument,
@@ -88,6 +89,22 @@ export default class Parser {
       start: index,
       end: index + 1,
     };
+  }
+
+  private static _extractContent(tokens: LexToken[], index: number): ParseNode | null {
+    const token = tokens[index];
+
+    if (token?.type != 'CONTENT')
+      return null;
+
+    return {
+      type: 'CONTENT',
+      code: token.code,
+      source: [token],
+      start: index,
+      end: index + 1,
+    };
+
   }
 
   private static _extractDocument(tokens: LexToken[], index: number): ParseNode | null {
@@ -125,8 +142,6 @@ export default class Parser {
 
           const token = tokens[index];
 
-          if (token?.type != 'TAG_TAB' || !token.slashed)
-            console.log(token);
           if (token?.type != 'TAG_TAB' || !token.slashed)
             throw new Error(`Parser error at ${index}: '${token?.source ?? ''}'.`);
 

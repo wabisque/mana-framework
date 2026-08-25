@@ -3,8 +3,8 @@ import type { EntityOptions, ListItemEntry } from '#entity';
 import type Document from '#entity/Document';
 import Entity from '#entity/Entity';
 import { generateEnvironmentScopeArgs } from '#internal/document';
-import { Ref } from '#reactivity';
-import { type CodeExtract, Renderer, type ParseDocumentNode } from '#rendering';
+import { Ref } from '#react';
+import { type CodeExtract, Renderer, type ParseDocumentNode } from '#render';
 
 export default class ListItem extends Entity {
   readonly identity: any;

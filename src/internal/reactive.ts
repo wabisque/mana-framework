@@ -1,4 +1,4 @@
-import { Reactive } from '#reactivity';
+import { Reactive } from '#react';
 
 const proxies: WeakMap<object, Reactive<object>> = new WeakMap;
 

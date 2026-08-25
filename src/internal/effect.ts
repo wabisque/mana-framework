@@ -1,4 +1,4 @@
-import type { Effect } from '#reactivity';
+import type { Effect } from '#react';
 
 export const RUN_EFFECT = Symbol('runEffect');
 

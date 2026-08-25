@@ -3,7 +3,7 @@ import type { EnvironmentScope, ParentEnvironmentOptions } from '#engine';
 import Environment from '#engine/Environment';
 import type ParentEnvironment from '#engine/ParentEnvironment';
 import type { ComponentDefinition, DirectiveDefinition } from '#entity';
-import type { CodeExtract } from '#rendering';
+import type { CodeExtract } from '#render';
 
 export default class ChildEnvironment extends Environment {
   private readonly _parent: Environment;
@@ -16,7 +16,7 @@ export default class ChildEnvironment extends Environment {
     this._scope = scope;
   }
 
-  component(name: string): ComponentDefinition<any> | null {
+  component(name: string): ComponentDefinition | null {
     return this._parent.component(name);
   }
 

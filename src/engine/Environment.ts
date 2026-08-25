@@ -3,10 +3,10 @@ import type { EnvironmentScope, ParentEnvironmentOptions } from '#engine';
 import type ChildEnvironment from '#engine/ChildEnvironment';
 import type ParentEnvironment from '#engine/ParentEnvironment';
 import type { ComponentDefinition, DirectiveDefinition } from '#entity';
-import type { CodeExtract } from '#rendering';
+import type { CodeExtract } from '#render';
 
 export default abstract class Environment {
-  abstract component(name: string): ComponentDefinition<any> | null;
+  abstract component(name: string): ComponentDefinition | null;
 
   abstract directive(name: string): DirectiveDefinition | null;
 

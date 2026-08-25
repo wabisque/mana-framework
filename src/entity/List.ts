@@ -5,8 +5,8 @@ import Entity from '#entity/Entity';
 import ListItem from '#entity/ListItem';
 import { extractCode, extractIteration } from '#internal/code';
 import { generateDocumentAspects, generateEnvironmentScopeArgs } from '#internal/document';
-import { Effect } from '#reactivity';
-import type { CodeExtract, ParseDirectiveParameter, ParseDocumentNode, ParseParameter } from '#rendering';
+import { Effect } from '#react';
+import type { CodeExtract, ParseDirectiveParameter, ParseDocumentNode, ParseParameter } from '#render';
 
 export default class List extends Entity {
   private readonly _effect: Effect;

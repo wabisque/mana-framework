@@ -1,7 +1,7 @@
 import type { Environment } from '#engine';
 import type { EntityOptions } from '#entity';
 import Entity from '#entity/Entity';
-import type { ParseParameter } from '#rendering';
+import type { ParseParameter } from '#render';
 
 export default abstract class Document extends Entity {
   protected readonly _environment: Environment;

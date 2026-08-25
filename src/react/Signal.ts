@@ -1,5 +1,5 @@
 import { pinnedEffect, RUN_EFFECT } from '#internal/effect';
-import type Effect from '#reactivity/Effect';
+import type Effect from '#react/Effect';
 
 export default abstract class Signal<TValue> {
   private readonly _effects: Set<Effect>;

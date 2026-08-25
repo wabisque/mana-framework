@@ -32,7 +32,7 @@ export function stringToKebabCase(value: string): string {
     .replace(/[A-Z]/g, $0 => `-${$0.toLowerCase()}`);
 }
 
-export function unescapeHTMLEntities(value: string): string {
+function unescapeHTMLEntities(value: string): string {
   const match = value.match(/^(\s*)(.+)(\s*)$/);
 
   if (!match)

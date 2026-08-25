@@ -11,9 +11,9 @@ import type {
 } from '#engine';
 import type { ComponentDefinition, DirectiveDefinition, DirectiveModifiers } from '#entity';
 
-export { default as Lexer } from '#rendering/Lexer';
-export { default as Parser } from '#rendering/Parser';
-export { default as Renderer } from '#rendering/Renderer';
+export { default as Lexer } from '#render/Lexer';
+export { default as Parser } from '#render/Parser';
+export { default as Renderer } from '#render/Renderer';
 
 export interface ArtefactConfiguration {
   type: ParseArtefactNode['type'];
@@ -81,6 +81,7 @@ export interface IterationExtract {
 
 export interface LexArtefactTagToken {
   type: 'ARTEFACT_TAG';
+  match: string;
   tag: string;
   configuration: ArtefactConfiguration;
   spaced: boolean;
@@ -99,8 +100,9 @@ export interface LexCommentToken {
 
 export interface LexComponentTagToken {
   type: 'COMPONENT_TAG';
+  match: string;
   tag: string;
-  definition: ComponentDefinition<any>;
+  definition: ComponentDefinition;
   spaced: boolean;
   source: string;
   start: number;
@@ -119,6 +121,7 @@ export type LexDocumentTagToken = LexArtefactTagToken | LexComponentTagToken | L
 
 export interface LexElementTagToken {
   type: 'ELEMENT_TAG';
+  match: string;
   tag: string;
   configuration: ElementConfiguration;
   spaced: boolean;
@@ -135,7 +138,7 @@ export interface LexExtract {
 }
 
 export interface LexExtractionOptions {
-  environment: Environment;
+  environment?: Environment;
   mode: LexMode;
   raw: RegExp | null;
 }
@@ -259,9 +262,18 @@ export interface ParseCommentNode {
 export interface ParseComponentNode {
   type: 'COMPONENT';
   tag: string;
-  definition: ComponentDefinition<any>;
+  definition: ComponentDefinition;
   parameters: ParseParameter[];
   children: ParseNode[];
+  source: LexToken[];
+  start: number;
+  end: number;
+}
+
+
+export interface ParseContentNode {
+  type: 'CONTENT';
+  code: CodeExtract;
   source: LexToken[];
   start: number;
   end: number;
@@ -358,6 +370,6 @@ export interface ParseTextNode {
   end: number;
 }
 
-export type ParseNode = ParseCommentNode | ParseDocumentNode | ParseExpressionNode | ParseTextNode;
+export type ParseNode = ParseCommentNode | ParseContentNode | ParseDocumentNode | ParseExpressionNode | ParseTextNode;
 
 export type ParseParameter = ParseCustomDirectiveParameter | ParseDirectiveParameter | ParsePlainParameter;

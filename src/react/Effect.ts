@@ -1,5 +1,5 @@
 import { pinEffect, RUN_EFFECT, unpinEffect } from '#internal/effect';
-import type { EffectCallback } from '#reactivity';
+import type { EffectCallback } from '#react';
 
 export default class Effect {
   private readonly _callback: EffectCallback;

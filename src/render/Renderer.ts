@@ -11,7 +11,7 @@ import {
   Text,
   type EntityOptions,
 } from '#entity';
-import type { ParseDirectiveParameter, ParseDocumentNode, ParseNode } from '#rendering';
+import type { ParseDirectiveParameter, ParseDocumentNode, ParseNode } from '#render';
 
 export default class Renderer {
   private _chain: Chain | null;

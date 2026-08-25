@@ -1,17 +1,17 @@
 import type { ParentEnvironment } from '#engine';
-import type { ComponentData, ComponentDefinition, EntityOptions } from '#entity';
+import type { ComponentDefinition, EntityOptions } from '#entity';
 import Chain from '#entity/Chain';
 import Document from '#entity/Document';
 import List from '#entity/List';
 import { normaliseComponentData } from '#internal/document';
-import { Lexer, Parser, Renderer } from '#rendering';
+import { Lexer, Parser, Renderer } from '#render';
 
-export default class Component<const TData extends ComponentData> extends Document {
+export default class Component extends Document {
   private readonly _biome: ParentEnvironment;
-  private readonly _definition: ComponentDefinition<TData>;
+  private readonly _definition: ComponentDefinition;
   private readonly _root: Document | Chain | List;
 
-  constructor(definition: ComponentDefinition<TData>, options: Pick<EntityOptions, 'environment' | 'parseParameters' | 'target'>) {
+  constructor(definition: ComponentDefinition, options: Pick<EntityOptions, 'environment' | 'parseParameters' | 'target'>) {
     super(options);
 
     this._definition = {

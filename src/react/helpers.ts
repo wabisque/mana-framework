@@ -1,10 +1,10 @@
 import { pinnedEffect, RUN_EFFECT } from '#internal/effect';
 import { getProxy, setProxy, REACTIVE_TARGET, isProxy } from '#internal/reactive';
-import type { ComputeGetter, ComputeOptions, EffectCallback, Reactive } from '#reactivity';
-import Computed from '#reactivity/Computed';
-import Effect from '#reactivity/Effect';
-import Ref from '#reactivity/Ref';
-import Signal from '#reactivity/Signal';
+import type { ComputeGetter, ComputeOptions, EffectCallback, Reactive } from '#react';
+import Computed from '#react/Computed';
+import Effect from '#react/Effect';
+import Ref from '#react/Ref';
+import Signal from '#react/Signal';
 
 export function computed<TValue>(compute: ComputeGetter<TValue>): Computed<TValue>;
 export function computed<TValue>(options: ComputeOptions<TValue>): Computed<TValue>;

@@ -3,8 +3,8 @@ import type { EntityOptions } from '#entity';
 import Entity from '#entity/Entity';
 import ChainLink from '#entity/ChainLink';
 import Comment from '#entity/Comment';
-import { Effect } from '#reactivity';
-import type { ParseDirectiveParameter, ParseDocumentNode } from '#rendering';
+import { Effect } from '#react';
+import type { ParseDirectiveParameter, ParseDocumentNode } from '#render';
 
 export default class Chain extends Entity {
   private readonly _effect: Effect;

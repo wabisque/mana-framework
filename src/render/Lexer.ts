@@ -1,3 +1,5 @@
+import { decodeEntity } from 'html-entities';
+
 import type { Environment } from '#engine';
 import type { DirectiveModifiers } from '#entity';
 import { extractCode } from '#internal/code';
@@ -10,11 +12,11 @@ import {
   getElementConfiguration,
   getEventConfiguration,
 } from '#internal/render';
-import type { LexDocumentTagToken, LexExtract, LexExtractionOptions, LexMode, LexToken } from '#rendering';
-import { stringIsCamelCase, stringToKebabCase, unescapeHTMLEntities } from '#util';
+import type { LexDocumentTagToken, LexExtract, LexExtractionOptions, LexMode, LexToken } from '#render';
+import { stringIsCamelCase, stringIsPascalCase, stringToKebabCase } from '#util';
 
 export default class Lexer {
-  private readonly _environment: Environment;
+  private readonly _environment?: Environment;
   private readonly _template: string;
 
   private _index: number;
@@ -22,7 +24,7 @@ export default class Lexer {
   private _raw: RegExp | null;
   private _tokens?: LexToken[];
 
-  constructor(template: string, environment: Environment) {
+  constructor(template: string, environment?: Environment) {
     this._template = template;
     this._environment = environment;
     this._index = 0;
@@ -200,9 +202,9 @@ export default class Lexer {
 
       mods.split('.')
         .filter(Boolean)
-        .forEach(mod => modifiers[unescapeHTMLEntities(mod)] = true);
+        .forEach(mod => modifiers[decodeEntity(mod)] = true);
 
-      const directive = options.environment.directive(name);
+      const directive = options.environment?.directive(name) ?? null;
       const config = getDirectiveConfiguration(name);
 
       if (!directive && !config)
@@ -242,7 +244,7 @@ export default class Lexer {
       if (dynamicMatch) {
         const name = dynamicMatch.groups!.name ?? getDirectiveNameFromSymbol(dynamicMatch.groups!.symbol)!;
 
-        const directive = options.environment.directive(name);
+        const directive = options.environment?.directive(name) ?? null;
         const config = getDirectiveConfiguration(name);
 
         if (!directive && !config)
@@ -256,7 +258,7 @@ export default class Lexer {
           (dynamicMatch.groups!.mods ?? '')
             .split('.')
             .filter(Boolean)
-            .map(mod => [unescapeHTMLEntities(mod), true])
+            .map(mod => [decodeEntity(mod), true])
         );
 
         tokens.push({
@@ -336,7 +338,7 @@ export default class Lexer {
 
         tokens.push({
           type: 'PARAMETER_VALUE',
-          value: unescapeHTMLEntities(value[1]),
+          value: decodeEntity(value[1]),
           source: match[0] + value[0],
           start,
           end: index + value[0].length,
@@ -353,7 +355,7 @@ export default class Lexer {
 
       tokens.push({
         type: 'PARAMETER_VALUE',
-        value: options.mode == 'PARAMETER_EXPRESSION' ? value : unescapeHTMLEntities(value.value),
+        value: options.mode == 'PARAMETER_EXPRESSION' ? value : decodeEntity(value.value),
         source: value.source + value.cap,
         start,
         end: value.end,
@@ -373,20 +375,23 @@ export default class Lexer {
 
     const tokens: LexToken[] = [];
     const slice = template.slice(index);
-    const match = slice.match(/^([a-z][a-z\d]*(?:-[a-z\d]+)*|[A-Z][A-Za-z\d]*)(\s*)/);
+    const match = slice.match(/^([a-z$][a-z\d$]*(?:-[a-z\d$]+)*|[A-Za-z$_][A-Za-z\d$_]*)(\s*)/);
 
     if (!match)
       return null;
 
-    const tag = stringToKebabCase(match[1]);
+    const tag = stringIsCamelCase(match[1]) || stringIsPascalCase(match[1])
+      ? stringToKebabCase(match[1])
+      : match[1].toLowerCase();
     const artefact = getArtefactConfiguration(tag);
-    const component = options.environment.component(tag);
+    const component = options.environment?.component(tag) ?? null;
     const type = artefact ? 'ARTEFACT_TAG'
       : (component ? 'COMPONENT_TAG' : 'ELEMENT_TAG');
     const spaced = match[2].length > 0;
 
     tokens.push({
       type,
+      match: match[1],
       tag,
       ...type == 'ARTEFACT_TAG' ? { configuration: artefact }
         : (type == 'COMPONENT_TAG' ? { definition: component }
@@ -400,7 +405,7 @@ export default class Lexer {
       tokens,
       index: tokens.at(-1)!.end,
       mode: options.mode == 'OPENING_TAG' && spaced ? 'PARAMETERS' : `${options.mode}GED`,
-      raw: options.mode == 'OPENING_TAG' && type == 'ARTEFACT_TAG'
+      raw: options.mode == 'OPENING_TAG' && type == 'ARTEFACT_TAG' && artefact?.raw
         ? new RegExp(`^<\\/${RegExp.escape(tag)}\\s*>`)
         : null,
     };

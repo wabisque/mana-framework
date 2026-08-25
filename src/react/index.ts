@@ -1,12 +1,12 @@
 import type { Setter } from '#!';
 import type { REACTIVE_TARGET } from '#internal/reactive';
-import type Signal from '#reactivity/Signal';
+import type Signal from '#react/Signal';
 
-export { default as Computed } from '#reactivity/Computed';
-export { default as Effect } from '#reactivity/Effect';
-export * from '#reactivity/helpers';
-export { default as Ref } from '#reactivity/Ref';
-export { default as Signal } from '#reactivity/Signal';
+export { default as Computed } from '#react/Computed';
+export { default as Effect } from '#react/Effect';
+export * from '#react/helpers';
+export { default as Ref } from '#react/Ref';
+export { default as Signal } from '#react/Signal';
 
 export type ComputeGetter<TValue> = (oldValue?: TValue) => TValue;
 

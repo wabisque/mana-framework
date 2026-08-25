@@ -8,7 +8,7 @@ import type {
   DirectiveConfiguration,
   ElementConfiguration,
   EventConfiguration,
-} from '#rendering';
+} from '#render';
 import { stringify } from '#util';
 
 const DEFAULT = Symbol('default');

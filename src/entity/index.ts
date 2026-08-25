@@ -1,5 +1,5 @@
 import type { Environment } from '#engine';
-import type { ParseNode, ParseParameter } from '#rendering';
+import type { ParseNode, ParseParameter } from '#render';
 
 export { default as Artefact } from '#entity/Artefact';
 export { default as Chain } from '#entity/Chain';
@@ -18,17 +18,23 @@ export interface ComponentData {
   [key: string]: any;
 }
 
-export type ComponentDataBuilder<TData extends ComponentData> = () => TData;
+export type ComponentDataBuilder = () => ComponentData;
 
-export interface ComponentDefinition<TData extends ComponentData> {
+export interface ComponentDefinition {
   components?: ComponentRegistry;
   directives?: DirectiveRegistry;
-  setup: ComponentDataBuilder<TData>;
+  setup: ComponentDataBuilder;
+  style?: ComponentDefinitionStyle;
   template?: string;
 }
 
+export interface ComponentDefinitionStyle {
+  isScoped?: boolean;
+  source: string;
+}
+
 export interface ComponentRegistry {
-  [key: string]: ComponentDefinition<any>;
+  [key: string]: ComponentDefinition;
 }
 
 export interface DirectiveDefinition {

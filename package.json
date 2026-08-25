@@ -13,12 +13,15 @@
     "#entity/index": null,
     "#entity/*": "./build/entity/*.js",
     "#internal/*": "./build/internal/*.js",
-    "#reactivity": "./build/reactivity/index.js",
-    "#reactivity/index": null,
-    "#reactivity/*": "./build/reactivity/*.js",
-    "#rendering": "./build/rendering/index.js",
-    "#rendering/index": null,
-    "#rendering/*": "./build/rendering/*.js",
+    "#parcel": "./build/parcel/index.js",
+    "#parcel/index": null,
+    "#parcel/*": "./build/parcel/*.js",
+    "#react": "./build/react/index.js",
+    "#react/index": null,
+    "#react/*": "./build/react/*.js",
+    "#render": "./build/render/index.js",
+    "#render/index": null,
+    "#render/*": "./build/render/*.js",
     "#util": "./build/util/index.js",
     "#util/index": null,
     "#util/*": "./build/util/*.js"
@@ -37,23 +40,23 @@
       "types": "./build/engine/*.d.ts",
       "default": "./build/engine/*.js"
     },
-    "./reactivity": {
-      "types": "./build/reactivity/index.d.ts",
-      "default": "./build/reactivity/index.js"
+    "./react": {
+      "types": "./build/react/index.d.ts",
+      "default": "./build/react/index.js"
     },
-    "./reactivity/index": null,
-    "./reactivity/*": {
-      "types": "./build/reactivity/*.d.ts",
-      "default": "./build/reactivity/*.js"
+    "./react/index": null,
+    "./react/*": {
+      "types": "./build/react/*.d.ts",
+      "default": "./build/react/*.js"
     },
-    "./rendering": {
-      "types": "./build/rendering/index.d.ts",
-      "default": "./build/rendering/index.js"
+    "./render": {
+      "types": "./build/render/index.d.ts",
+      "default": "./build/render/index.js"
     },
-    "./rendering/index": null,
-    "./rendering/*": {
-      "types": "./build/rendering/*.d.ts",
-      "default": "./build/rendering/*.js"
+    "./render/index": null,
+    "./render/*": {
+      "types": "./build/render/*.d.ts",
+      "default": "./build/render/*.js"
     },
     "./util": {
       "types": "./build/util/index.d.ts",
@@ -94,7 +97,9 @@
   "homepage": "https://github.com/innova-ghx/mana-framework#readme",
   "devDependencies": {
     "@types/node": "^25.7.0",
-    "tsx": "^4.22.3",
-    "typescript": "^6.0.3"
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "html-entities": "^2.6.0"
   }
 }

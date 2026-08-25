@@ -4,8 +4,8 @@ import Document from '#entity/Document';
 import type Entity from '#entity/Entity';
 import { generateDocumentAspects } from '#internal/document';
 import { getAttributeConfiguration, getElementConfiguration } from '#internal/render';
-import { Effect } from '#reactivity';
-import { Renderer, type ParseNode } from '#rendering';
+import { Effect } from '#react';
+import { Renderer, type ParseNode } from '#render';
 
 export default class Element extends Document {
   private _abortController: AbortController | null;

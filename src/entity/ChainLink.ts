@@ -3,7 +3,7 @@ import type { Environment } from '#engine';
 import type { EntityOptions } from '#entity';
 import Document from '#entity/Document';
 import Entity from '#entity/Entity';
-import { type ParseDirectiveParameter, type ParseDocumentNode, Renderer } from '#rendering';
+import { type ParseDirectiveParameter, type ParseDocumentNode, Renderer } from '#render';
 
 export default class ChainLink extends Entity {
   private readonly _anchor: Comment;

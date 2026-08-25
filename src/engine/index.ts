@@ -5,8 +5,8 @@ import type {
   DirectiveModifiers,
   DirectiveRegistry,
 } from '#entity';
-import type { Reactive } from '#reactivity';
-import type { CodeExtract } from '#rendering';
+import type { Reactive } from '#react';
+import type { CodeExtract } from '#render';
 
 export { default as Application } from '#engine/Application';
 export { default as ChildEnvironment } from '#engine/ChildEnvironment';
@@ -39,10 +39,10 @@ export interface EnvironmentContext {
   directives: DirectiveRegistry;
 }
 
-export type EnvironmentDataBuilder<TData extends ComponentData> = () => NormalisedComponentData<TData>;
+export type EnvironmentDataBuilder = () => NormalisedComponentData;
 
 export interface ParentEnvironmentOptions {
-  dataBuilder?: EnvironmentDataBuilder<any>;
+  dataBuilder?: EnvironmentDataBuilder;
   localContext?: Partial<EnvironmentContext>;
 }
 
@@ -91,7 +91,7 @@ export interface ModelProperty {
   dynamic?: boolean;
 }
 
-export type NormalisedComponentData<TData extends ComponentData> = Reactive<TData>;
+export type NormalisedComponentData = Reactive<ComponentData>;
 
 export type Property = AttributeProperty | EventProperty | ModelProperty;
 

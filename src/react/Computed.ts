@@ -1,7 +1,7 @@
 import type { Setter } from '#!';
-import type { ComputeGetter, ComputeOptions } from '#reactivity';
-import Effect from '#reactivity/Effect';
-import Signal from '#reactivity/Signal';
+import type { ComputeGetter, ComputeOptions } from '#react';
+import Effect from '#react/Effect';
+import Signal from '#react/Signal';
 
 export default class Computed<TValue> extends Signal<TValue> {
   private readonly _effect: Effect;

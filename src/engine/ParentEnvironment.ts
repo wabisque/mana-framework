@@ -12,12 +12,12 @@ import type { ComponentDefinition, DirectiveDefinition } from '#entity';
 import { generateRandomIdentifier } from '#internal/code';
 import { isValidDirective, isValidTag, normaliseComponentData } from '#internal/document';
 import { DIRECTIVES } from '#internal/render';
-import type { CodeExtract } from '#rendering';
-import { stringToKebabCase } from '#util';
+import type { CodeExtract } from '#render';
+import { stringIsCamelCase, stringIsPascalCase, stringToKebabCase } from '#util';
 
 export default class ParentEnvironment extends Environment {
-  private readonly _dataBuilder: EnvironmentDataBuilder<any> | null;
-  private _data!: NormalisedComponentData<any>;
+  private readonly _dataBuilder: EnvironmentDataBuilder | null;
+  private _data!: NormalisedComponentData;
   private readonly _localContext: EnvironmentContext;
   private readonly _globalContext: EnvironmentContext;
 
@@ -31,7 +31,7 @@ export default class ParentEnvironment extends Environment {
     this.reset();
   }
 
-  component(name: string): ComponentDefinition<any> | null {
+  component(name: string): ComponentDefinition | null {
     if (!isValidTag(name))
       throw new Error(`Invalid component name: '${name}'`);
 
@@ -81,15 +81,17 @@ export default class ParentEnvironment extends Environment {
     if (!code.isAccessor)
       throw new Error('Invalid setter code');
 
-    let argName = '';
+    let parameter = '';
     let regex;
 
-    while (!argName || !regex || regex.test(code.value)) {
-      argName = generateRandomIdentifier();
-      regex = new RegExp(`(?<![A-Za-z\\d_$])${RegExp.escape(argName)}(?![A-Za-z\\d_$])`);
+    while (!parameter || !regex || regex.test(code.value)) {
+      parameter = generateRandomIdentifier();
+      regex = new RegExp(`(?<![A-Za-z\\d_$])${RegExp.escape(parameter)}(?![A-Za-z\\d_$])`);
     }
 
-    const func = new Function(`with (this) return ${scopes.map(scope => `${scope.code.value} => `).join('')}(${argName}) => void (\n${code.value}\n = ${argName});`);
+    const func = new Function(`with (this) return ${scopes
+      .map(scope => `${scope.code.value} => `)
+      .join('')}(${parameter}) => void (\n${code.value}\n = ${parameter});`);
 
     return (value) => {
       let apply = func.call(this._data);
@@ -102,23 +104,27 @@ export default class ParentEnvironment extends Environment {
   }
 
   private _sanitizeContext(context: Partial<EnvironmentContext>): EnvironmentContext {
-    const result = {
+    const result: EnvironmentContext = {
       components: {},
       directives: {},
-    } as EnvironmentContext;
+    };
 
-    for (const name in context.components) {
-      if (!isValidTag(name))
-        throw new Error(`Invalid component name: '${name}'`);
+    for (const key in context.components) {
+      if (!isValidTag(key))
+        throw new Error(`Invalid component name: '${key}'`);
 
-      result.components[stringToKebabCase(name)] = context.components[name];
+      const name = stringIsCamelCase(key) || stringIsPascalCase(key)
+        ? stringToKebabCase(key)
+        : key.toLowerCase();
+
+      result.components[name] = context.components[key];
     }
 
-    for (const name in context.directives) {
-      if (!isValidDirective(name))
-        throw new Error(`Invalid directive name: '${name}'`);
+    for (const key in context.directives) {
+      if (!isValidDirective(key))
+        throw new Error(`Invalid directive name: '${key}'`);
 
-      result.directives[name] = context.directives[name];
+      result.directives[key] = context.directives[key];
     }
 
     return result;

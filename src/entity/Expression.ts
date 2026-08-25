@@ -2,8 +2,8 @@ import type { Getter } from '#!';
 import type { Environment } from '#engine';
 import type { EntityOptions } from '#entity';
 import Entity from '#entity/Entity';
-import { Effect } from '#reactivity';
-import type { CodeExtract } from '#rendering';
+import { Effect } from '#react';
+import type { CodeExtract } from '#render';
 import { stringify } from '#util';
 
 export default class Expression extends Entity {

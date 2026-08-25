@@ -14,8 +14,8 @@ import type { ComponentData, DirectiveModifiers } from '#entity';
 import { extractCode } from '#internal/code';
 import { REACTIVE_TARGET } from '#internal/reactive';
 import { getAttributeConfiguration, getEventConfiguration } from '#internal/render';
-import { Signal } from '#reactivity';
-import type { ParseParameter } from '#rendering';
+import { Signal } from '#react';
+import type { ParseParameter } from '#render';
 import { stringIsCamelCase, stringIsKebabCase, stringToCamelCase, stringToKebabCase } from '#util';
 
 const COMPONENT_DATA_PROXY_HANDLERS: ProxyHandler<ComponentData> = {
@@ -404,9 +404,9 @@ export function isValidDirective(directive: string): boolean {
 }
 
 export function isValidTag(tag: string): boolean {
-  return /^[a-z][a-z\d]*(-[a-z\d]+)*|[A-Z][A-Za-z\d]*$/.test(tag);
+  return /^[a-z$][a-z\d$]*(-[a-z\d$]+)*|[A-Za-z$_][A-Za-z\d$_]*$/.test(tag);
 }
 
-export function normaliseComponentData<const TData extends ComponentData>(data: TData): NormalisedComponentData<TData> {
-  return new Proxy(data, COMPONENT_DATA_PROXY_HANDLERS) as NormalisedComponentData<TData>;
+export function normaliseComponentData(data: ComponentData): NormalisedComponentData {
+  return new Proxy(data, COMPONENT_DATA_PROXY_HANDLERS) as NormalisedComponentData;
 }

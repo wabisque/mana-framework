@@ -1,7 +1,7 @@
 import type { EntityOptions } from '#entity';
 import Artefact from '#entity/Artefact';
 import type Entity from '#entity/Entity';
-import { Renderer, type ParseNode } from '#rendering';
+import { Renderer, type ParseNode } from '#render';
 
 export default class Fragment extends Artefact {
   private readonly _childParseNodes: ParseNode[];

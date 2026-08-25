@@ -12,7 +12,13 @@ import {
   getElementConfiguration,
   getEventConfiguration,
 } from '#internal/render';
-import type { LexDocumentTagToken, LexExtract, LexExtractionOptions, LexMode, LexToken } from '#render';
+import type {
+  LexDocumentTagToken,
+  LexExtract,
+  LexExtractionOptions,
+  LexMode,
+  LexToken,
+} from '#render';
 import { stringIsCamelCase, stringIsPascalCase, stringToKebabCase } from '#util';
 
 export default class Lexer {
@@ -380,9 +386,7 @@ export default class Lexer {
     if (!match)
       return null;
 
-    const tag = stringIsCamelCase(match[1]) || stringIsPascalCase(match[1])
-      ? stringToKebabCase(match[1])
-      : match[1].toLowerCase();
+    const tag = stringIsPascalCase(match[1]) ? stringToKebabCase(match[1]) : match[1].toLowerCase();
     const artefact = getArtefactConfiguration(tag);
     const component = options.environment?.component(tag) ?? null;
     const type = artefact ? 'ARTEFACT_TAG'

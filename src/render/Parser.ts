@@ -281,7 +281,9 @@ export default class Parser {
         ? { definition: openingTag.definition }
         : { configuration: openingTag.configuration },
       parameters,
-      children,
+      ...openingTag.type == 'ARTEFACT_TAG' && openingTag.configuration.raw
+        ? { content: children.find(child => child.type == 'CONTENT')!.code }
+        : { children },
       source: tokens.slice(start, index),
       start,
       end: index,

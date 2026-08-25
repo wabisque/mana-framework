@@ -5,7 +5,7 @@ import {
   type ComponentRegistry,
 } from '#entity';
 import { isValidTag } from '#internal/document';
-import { stringIsCamelCase, stringIsPascalCase, stringToKebabCase } from '#util';
+import { stringIsPascalCase, stringToKebabCase } from '#util';
 
 export default class Application {
   private readonly _componentRegistry: ComponentRegistry;
@@ -30,9 +30,7 @@ export default class Application {
     if (!isValidTag(name))
       throw new Error(`Invalid component name: '${name}'`);
 
-    name = stringIsCamelCase(name) || stringIsPascalCase(name)
-      ? stringToKebabCase(name)
-      : name.toLowerCase();
+    name = stringIsPascalCase(name) ? stringToKebabCase(name) : name.toLowerCase();
     this._componentRegistry[name] = definition;
 
     return this;

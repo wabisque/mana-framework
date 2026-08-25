@@ -13,7 +13,13 @@ import { generateRandomIdentifier } from '#internal/code';
 import { isValidDirective, isValidTag, normaliseComponentData } from '#internal/document';
 import { DIRECTIVES } from '#internal/render';
 import type { CodeExtract } from '#render';
-import { stringIsCamelCase, stringIsPascalCase, stringToKebabCase } from '#util';
+import {
+  stringIsKebabCase,
+  stringIsPascalCase,
+  stringToCamelCase,
+  stringToKebabCase,
+  stringToPascalCase
+} from '#util';
 
 export default class ParentEnvironment extends Environment {
   private readonly _dataBuilder: EnvironmentDataBuilder | null;
@@ -35,10 +41,17 @@ export default class ParentEnvironment extends Environment {
     if (!isValidTag(name))
       throw new Error(`Invalid component name: '${name}'`);
 
-    name = stringToKebabCase(name);
+    const kebabName = stringIsPascalCase(name) ? stringToKebabCase(name) : name;
 
-    return Object.hasOwn(this._localContext.components, name) ? this._localContext.components[name]
-      : (Object.hasOwn(this._globalContext.components, name) ? this._globalContext.components[name] : null);
+    if (Object.hasOwn(this._localContext.components, kebabName))
+      return this._localContext.components[kebabName];
+
+    const pascalName = stringIsKebabCase(name) ? stringToPascalCase(name) : name;
+
+    if (Object.hasOwn(this._data, pascalName))
+      return this._data[pascalName];
+
+    return this._globalContext.components[kebabName] ?? null;
   }
 
   directive(name: string): DirectiveDefinition | null {
@@ -48,8 +61,15 @@ export default class ParentEnvironment extends Environment {
     if (Object.hasOwn(DIRECTIVES, name))
       return null;
 
-    return Object.hasOwn(this._localContext.directives, name) ? this._localContext.directives[name]
-      : (Object.hasOwn(this._globalContext.directives, name) ? this._globalContext.directives[name] : null);
+    if (Object.hasOwn(this._localContext.directives, name))
+      return this._localContext.directives[name];
+
+    const camelName = stringIsKebabCase(name) ? stringToCamelCase(name) : name;
+
+    if (Object.hasOwn(this._data, camelName))
+      return this._data[camelName];
+
+    return this._globalContext.directives[name] ?? null;
   }
 
   extend(scope: EnvironmentScope): ChildEnvironment {
@@ -113,9 +133,7 @@ export default class ParentEnvironment extends Environment {
       if (!isValidTag(key))
         throw new Error(`Invalid component name: '${key}'`);
 
-      const name = stringIsCamelCase(key) || stringIsPascalCase(key)
-        ? stringToKebabCase(key)
-        : key.toLowerCase();
+      const name = stringIsPascalCase(key) ? stringToKebabCase(key) : key.toLowerCase();
 
       result.components[name] = context.components[key];
     }

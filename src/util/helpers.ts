@@ -32,6 +32,10 @@ export function stringToKebabCase(value: string): string {
     .replace(/[A-Z]/g, $0 => `-${$0.toLowerCase()}`);
 }
 
+export function stringToPascalCase(value: string): string {
+  return value.replace(/(?:^|-)(.)/g, (_, $1) => $1.toUpperCase());
+}
+
 function unescapeHTMLEntities(value: string): string {
   const match = value.match(/^(\s*)(.+)(\s*)$/);
 

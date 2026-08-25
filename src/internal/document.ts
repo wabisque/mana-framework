@@ -404,7 +404,7 @@ export function isValidDirective(directive: string): boolean {
 }
 
 export function isValidTag(tag: string): boolean {
-  return /^[a-z$][a-z\d$]*(-[a-z\d$]+)*|[A-Za-z$_][A-Za-z\d$_]*$/.test(tag);
+  return /^[a-z][a-z\d$]*(-[a-z\d$]+)*|[A-Z][A-Za-z\d$]*$/.test(tag);
 }
 
 export function normaliseComponentData(data: ComponentData): NormalisedComponentData {

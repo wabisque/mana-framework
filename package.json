@@ -6,9 +6,6 @@
   "main": "build/index.js",
   "imports": {
     "#!": "./build/index.js",
-    "#compile": "./build/compile/index.js",
-    "#compile/index": null,
-    "#compile/*": "./build/compile/*.js",
     "#engine": "./build/engine/index.js",
     "#engine/index": null,
     "#engine/*": "./build/engine/*.js",
@@ -39,6 +36,15 @@
     "./engine/*": {
       "types": "./build/engine/*.d.ts",
       "default": "./build/engine/*.js"
+    },
+    "./entity": {
+      "types": "./build/entity/index.d.ts",
+      "default": "./build/entity/index.js"
+    },
+    "./entity/index": null,
+    "./entity/*": {
+      "types": "./build/entity/*.d.ts",
+      "default": "./build/entity/*.js"
     },
     "./react": {
       "types": "./build/react/index.d.ts",
@@ -95,12 +101,11 @@
     "url": "https://github.com/innova-ghx/mana-framework/issues"
   },
   "homepage": "https://github.com/innova-ghx/mana-framework#readme",
+  "dependencies": {
+    "html-entities": "^2.6.0"
+  },
   "devDependencies": {
     "@types/node": "^25.7.0",
     "typescript": "^7.0.2"
-  },
-  "dependencies": {
-    "acorn": "^8.18.0",
-    "html-entities": "^2.6.0"
   }
 }

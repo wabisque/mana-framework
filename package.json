@@ -5,73 +5,12 @@
   "type": "module",
   "main": "build/index.js",
   "imports": {
-    "#!": "./build/index.js",
-    "#engine": "./build/engine/index.js",
-    "#engine/index": null,
-    "#engine/*": "./build/engine/*.js",
-    "#entity": "./build/entity/index.js",
-    "#entity/index": null,
-    "#entity/*": "./build/entity/*.js",
-    "#internal/*": "./build/internal/*.js",
-    "#react": "./build/react/index.js",
-    "#react/index": null,
-    "#react/*": "./build/react/*.js",
-    "#render": "./build/render/index.js",
-    "#render/index": null,
-    "#render/*": "./build/render/*.js",
-    "#util": "./build/util/index.js",
-    "#util/index": null,
-    "#util/*": "./build/util/*.js"
+    "#!": "./build/index.js"
   },
   "exports": {
     ".": {
       "types": "./build/index.d.ts",
       "default": "./build/index.js"
-    },
-    "./engine": {
-      "types": "./build/engine/index.d.ts",
-      "default": "./build/engine/index.js"
-    },
-    "./engine/index": null,
-    "./engine/*": {
-      "types": "./build/engine/*.d.ts",
-      "default": "./build/engine/*.js"
-    },
-    "./entity": {
-      "types": "./build/entity/index.d.ts",
-      "default": "./build/entity/index.js"
-    },
-    "./entity/index": null,
-    "./entity/*": {
-      "types": "./build/entity/*.d.ts",
-      "default": "./build/entity/*.js"
-    },
-    "./react": {
-      "types": "./build/react/index.d.ts",
-      "default": "./build/react/index.js"
-    },
-    "./react/index": null,
-    "./react/*": {
-      "types": "./build/react/*.d.ts",
-      "default": "./build/react/*.js"
-    },
-    "./render": {
-      "types": "./build/render/index.d.ts",
-      "default": "./build/render/index.js"
-    },
-    "./render/index": null,
-    "./render/*": {
-      "types": "./build/render/*.d.ts",
-      "default": "./build/render/*.js"
-    },
-    "./util": {
-      "types": "./build/util/index.d.ts",
-      "default": "./build/util/index.js"
-    },
-    "./util/index": null,
-    "./util/*": {
-      "types": "./build/util/*.d.ts",
-      "default": "./build/util/*.js"
     }
   },
   "scripts": {

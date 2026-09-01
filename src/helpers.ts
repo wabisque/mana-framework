@@ -1,19 +1,26 @@
-import type { ComputeGetter, ComputeOptions, EffectCallback } from '#!';
+import type { Component, ComponentData, ComponentOptions, ComputeGetter, ComputeOptions } from '#!';
+import Application from '#/Application';
 import Computed from '#/Computed';
-import Effect from '#/Effect';
 import Ref from '#/Ref';
 
 export function computed<TValue>(compute: ComputeGetter<TValue>): Computed<TValue>;
 export function computed<TValue>(options: ComputeOptions<TValue>): Computed<TValue>;
 export function computed<TValue>(computeOrOptions: ComputeGetter<TValue> | ComputeOptions<TValue>
 ) {
-  return new Computed(typeof computeOrOptions == 'function' ? { get: computeOrOptions } : computeOrOptions);
+  return new Computed(computeOrOptions as any);
 }
 
-export function effect(callback: EffectCallback) {
-  return new Effect(callback);
+export function createApp(rootComponent: Component<any>) {
+  return new Application(rootComponent);
 }
 
-export function ref<TValue>(value: TValue): Ref<TValue> {
+export function defineComponent<TData extends ComponentData>(options: ComponentOptions<TData>): Component<TData> {
+  return {
+    template: [],
+    setup: options.setup,
+  };
+}
+
+export function ref<TValue>(value: TValue) {
   return new Ref(value);
 }

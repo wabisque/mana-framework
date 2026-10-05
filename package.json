@@ -48,9 +48,6 @@
     "url": "https://github.com/innova-ghx/mana-framework/issues"
   },
   "homepage": "https://github.com/innova-ghx/mana-framework#readme",
-  "dependencies": {
-    "html-entities": "^2.6.0"
-  },
   "devDependencies": {
     "@types/node": "^25.7.0",
     "typescript": "^7.0.2"

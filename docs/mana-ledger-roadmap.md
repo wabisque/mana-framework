@@ -1,0 +1,286 @@
+# Mana & Ledger — Development Roadmap
+
+_Last updated: 2026-10-15_
+
+## Approach
+
+Ledger — a sellable, multi-tenant accounting app — is the baseline project driving Mana's required feature set. Every problem below is open. Nothing here is a conclusion, including anything that was previously discussed — the point of this document is to question each one from scratch and arrive at a solution deliberately, before any of it gets built.
+
+**Build sequencing:**
+1. Core framework usable with no build step (CDN-like, similar to Vue's global build)
+2. SFC compilation layer on top of that working core
+3. Additional dev-experience features (JSX support, etc.)
+
+**Document structure:** one section per app module. Each lists what the module needs to do, and the open problems it surfaces. Problems that cut across modules are tracked once, centrally, so a problem surfaced by one module stays visible to every later module that runs into it too.
+
+---
+
+## Framework Status
+
+### Current codebase
+Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
+- **`Application`** — `mount()` follows R1: resolves the target, warns on a missing target or a second mount, falls back to the target's HTML as the template, clears the target, mounts the root, and marks it (`data-m-app`, removes `m-cloak`). `unmount()` tears the root down and restores the target's original child elements.
+- **`createApp()`** — factory over `new Application()`
+- **`Component`** — `{ template?: string }` so far; `setup()` waits for R3
+- **Lexer** (`src/parser/Lexer.ts`) — an ordered list of reader functions over a `Cursor` with modes (`default`, `parameter`); text is the fallback. Reads comments, start tags (with a void flag for exact lowercase void names), attributes, `>` / `/>`, and end tags.
+- **Parser** (`src/parser/Parser.ts`, `Stage.ts`) — a stack of open elements (option B): one refiner per token type acting on a `Stage`; errors for mismatched, stray, unclosed and unfinished tags. Parsers are cached by template string.
+- **Renderer** (`src/renderer/`) — builds entities from nodes: `TextEntity`, `CommentEntity`, `ElementEntity` (sets parameters as attributes), and `ComponentEntity` for the root. Text, comments and elements render.
+- **Package layout** — `#`-prefixed internal imports and public subpath exports, compiled from `src/` to `build/` by `tsc`
+
+**Stated direction, not yet designed:** signals for reactivity.
+
+**In progress:** lexing the built-in directives, with values read by an expression parser Wesley is writing.
+
+### Earlier iteration (before the reset)
+Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
+
+### Built-in directives (planned)
+The directives the Auth screens need. Their exact behaviour is open; each row names the problem that settles it.
+
+| Directive | Shorthand | Auth uses it for | Settled by |
+|---|---|---|---|
+| `m-if` / `m-else-if` / `m-else` | — | field errors, the server alert, the verification banner, the organization field | R6 |
+| `m-for` | — | the error list in a toast | R7 |
+| `m-bind` | `:` | `disabled` while submitting, `type` for show/hide password, `aria-invalid`, `aria-pressed` | R4 |
+| `m-on` | `@` | form submit, the show/hide toggle, sign out, closing a toast | R5, C8 (modifiers) |
+| `m-model` | — | every input | R8 (native), C4 (components) |
+| `m-cloak` | — | hiding an inline root template until it's mounted | R1 |
+
+### Open problems
+No proposed answers — just the questions themselves, and which module first ran into each one. IDs stay fixed so a problem can be referred to in discussion and commits.
+
+#### Core runtime
+| ID | Problem | Surfaced by |
+|---|---|---|
+| R1 | What is a component definition, and what happens to it between `createApp()` and something on screen — what does `mount()` actually do? **Decided** — see log. | Auth |
+| R2 | How is a template written and turned into DOM with no build step? **Decided** — see log. | Auth |
+| R3 | How does a change in state reach the DOM — what re-runs, and how much of the page is touched? | Auth |
+| R4 | How are text and attributes bound to state (a button label that changes while submitting, `aria-invalid`, `disabled`)? | Auth |
+| R5 | How are DOM events wired to component code (form submit, show/hide password)? | Auth |
+| R6 | How does a template show or hide a branch (field errors, the server alert, the verification banner)? What may sit between an `m-if` and its `m-else` — whitespace, comments? | Auth |
+| R7 | How does a template repeat content for a list (the error list in a toast)? | Auth |
+| R8 | How do native inputs stay in sync with state? | Auth |
+| R9 | When a component or branch goes away, what cleans up its effects and listeners? | Auth |
+| R10 | How are template expressions (interpolations, directive values) understood and evaluated — handed to `new Function` as raw source, or parsed into a tree first? Which syntax is supported in the no-build-step stage: JavaScript only, or TypeScript too? `m-for`'s `item in list` isn't a JavaScript expression at all. **Partly decided** (parsed into a tree first) — see log. | Auth |
+
+#### Components and app structure
+| ID | Problem | Surfaced by |
+|---|---|---|
+| C1 | How does the runtime tell a component tag apart from a native element? **Partly decided** (lookup order, what counts as native) — see log. Still open: how a non-PascalCase tag such as `text-field` finds a component registered as `TextField`; whether registered web components count as native; and where components are registered (app-wide, per component, or both). | Auth |
+| C2 | How does a component declare and receive data from its parent? | Auth |
+| C3 | How does a component communicate upward to its parent? | Auth |
+| C4 | Should two-way binding work on custom components — and if so, by what mechanism? | Auth |
+| C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? | Auth |
+| C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? | Auth |
+| C7 | How does content render outside its component's position in the DOM (modals, toasts)? | Auth |
+| C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? | Auth |
+| C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? | Auth |
+| C10 | What happens to attributes passed to a component that it doesn't declare (`id`, `autocomplete`, `aria-*`) — do they land on its root element, an inner element, or nowhere? | Auth |
+
+### Explicitly out of framework scope
+Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
+- Form validation libraries
+- i18n
+- PDF/print output
+- Async data-loading orchestration
+
+---
+
+## App Modules
+
+### Auth — login & register
+**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). The directive forms are placeholders until R4–R8, and no `setup()` exists yet (R3).
+
+**Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
+
+**What it needs to do:**
+- **Login** — collect credentials, succeed into the app, fail with something the user can act on
+- **Register** — collect enough to create an account, succeed into the app
+- **Sign out** — leave the app from the landing screen
+
+**Open problems:**
+
+| ID | Problem |
+|---|---|
+| A1 | Does registering create a new organization, join an existing one, or something else — and does that even belong in this module's first version? |
+| A2 | Does an unverified email restrict anything, or is verification orthogonal to access? If a banner shows, where does it live and how is it dismissed? |
+| A3 | Where do form fields live — one-off markup, or a reusable component that owns its label, value and error? (If reusable: see C2–C4.) |
+| A4 | Where do errors go — inline, a toast, or both — and where does a server rejection (wrong credentials, email already taken) belong? Does the answer depend on whether C7 exists yet? |
+| A5 | Is "Forgot password?" part of the first version? If so, it brings at least one more screen. |
+| A6 | Is a password confirmation field needed, or is show/hide enough? Who enforces password rules: the page, the server, or both? |
+| A7 | Does a product that will be sold need terms and privacy consent before an account exists? |
+| A8 | After sign-in, who holds the current user, what reads it (navigation, guards, API calls), and what is allowed to change it? (See C6.) |
+
+A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
+
+### Dashboard
+*Not yet planned.*
+
+### Accounts (chart of accounts)
+*Not yet planned.*
+
+### Transactions / Journal Entries
+*Not yet planned.*
+
+### Reports
+*Not yet planned.*
+
+### Settings
+*Not yet planned.*
+
+---
+
+## Process
+
+Once this is populated with every problem we can surface — from Ledger's own requirements and from how other frameworks have handled the same ground — each one gets worked through individually: question it, weigh the options, decide, *then* build. Nothing in this document should be read as a default to fall back on.
+
+---
+
+## Decision log
+
+When a problem is settled, it is recorded here by ID — the decision, the options weighed, and why — and its row above is marked *Decided*.
+
+### R1 — Component definition and mounting
+*Decided 2026-10-08.*
+
+**Definition shape.** Composition-API style: a plain object whose `setup()` returns the bindings its `template` uses.
+- Weighed: an options object (`data`/`methods`, which needs plain data turned into signals behind the scenes); a plain function returning markup (needs JSX, which conflicts with the no-build-step stage); a class.
+- Why: mirrors Vue's current dev flow, suits signals that are created once, works without a build step, and is a simple target for the later SFC compiler.
+
+**Blueprint vs instance.** A definition is a reusable blueprint. Each use creates an instance, an internal class extending `Entity`, which owns that use's state, DOM and effects.
+- Still to settle: the instance class's name, and the design of `Entity` itself (not in the codebase yet).
+
+**Execution model.** `setup()` runs once per instance and is never re-run. Updates flow through the reactivity system (how is R3).
+- Rejected: re-running the component on change and diffing its output (virtual DOM).
+
+**`mount()` follows Vue's `app.mount()`:**
+1. A string target is resolved with `querySelector`. If nothing matches, warn and do nothing.
+2. An app mounts once. A second `mount()` warns and does nothing.
+3. If the root definition has no `template`, the target's `innerHTML` becomes its template.
+4. The target's existing content is cleared, the root instance is created, its `setup()` runs, and its DOM is inserted.
+5. The target is marked as hosting the app (Vue sets `data-v-app` and removes `v-cloak`; Mana's names to match its `m-` prefix).
+6. `mount()` returns the root instance's public surface, whose shape follows from later problems.
+
+**`unmount()`** exists. It tears down the root instance, which must release its effects and listeners (R9), and empties the target. It warns if the app isn't mounted.
+
+**Application vs component.** The `Application` owns what every component shares: the component registry (C1), app-wide provided state (C6) and error handling. Each of those arrives with its own problem; R1 only fixes where they live.
+
+### R2 — Templates to DOM
+*Decided 2026-10-08.*
+
+**Syntax.** Vue-style HTML: `{{ }}` for text, plus special attributes using the `m-` prefix (`m-if`, `@submit`, `:disabled`). The exact attribute forms belong to R4–R8.
+
+**Parser.** A custom parser, written in-house. No third-party packages for now; one gets introduced only when Wesley says so.
+- Weighed: the browser's own parser via a `<template>` element (lowercases tag and attribute names, doesn't honour self-closing custom tags, moves elements such as a stray `<tr>`); `htmlparser2`.
+- Why: Ledger leans on component tags (`<FormField />`), so case and self-closing tags must survive parsing.
+
+**After parsing: interpret, with a cache.** A template string is parsed once into a tree, cached and keyed by the string itself. For each instance, the runtime walks that tree and builds a matching tree of `Entity` objects, each creating its own DOM and the effects that keep it current.
+- Weighed: compiling the tree into a JavaScript function with `new Function` (hardest to learn and debug); cloning a static HTML skeleton per instance. Both remain possible later as faster ways of building the same `Entity` tree.
+- Why the cache is keyed by the string: the root's inline template goes through the same path as a `template` option, `mount()` never writes onto the developer's definition object, and identical templates share one parsed tree.
+
+**What this makes `Entity`.** One node in the runtime tree, mirroring the template's structure: element, text, component instance, conditional block, list block, fragment. Each owns its DOM nodes, its effects and its children, and knows how to insert itself and how to remove itself while cleaning up.
+
+**Known limitation: inline root templates.** HTML read from the mount target has already been through the browser's parser, so it arrives lowercased, with self-closing tags nested incorrectly. Vue shares this limitation. Possible ways around it, still to decide: kebab-case component lookup (C1), and a `template: '#id'` form pointing at a `<script type="text/x-template">`, whose contents the browser leaves untouched. Template expressions rely on `new Function`, so a strict Content-Security-Policy would block them.
+
+### R2 addendum — Parse-tree shape
+*Decided 2026-10-09.*
+
+The parser's output is plain data, not class instances, so it can be cached, inspected in tests, and later written straight into SFC compiler output as an object literal. Classes start at `Entity`.
+
+```ts
+type Template = TemplateNode[];
+type TemplateNode = ElementNode | TextNode | InterpolationNode | CommentNode;
+
+interface Location { start: number; end: number }   // offsets into the template string
+
+interface ElementNode {
+  type: 'element';
+  tag: string;                  // exactly as written: 'form', 'TextField'
+  parameters: Parameter[];      // in source order
+  children: TemplateNode[];
+  location: Location;
+}
+
+type Parameter = AttributeParameter | DirectiveParameter;
+
+interface AttributeParameter {
+  type: 'attribute';
+  name: string;                 // as written
+  value: string | null;         // plain text, entities decoded; null when there's no value
+  location: Location;
+}
+
+interface DirectiveParameter {
+  type: 'directive';
+  name: string;                 // 'if', 'for', 'model', 'bind', 'on', 'cloak'; ':' and '@' normalised to bind/on
+  argument: string | null;      // 'disabled' in :disabled
+  modifiers: string[];          // ['prevent'] in @submit.prevent
+  value: Expression | null;     // null for m-else, m-cloak
+  location: Location;
+}
+
+interface Expression {
+  source: string;               // the code exactly as written, trimmed; a parsed form arrives with R10
+}
+
+interface TextNode          { type: 'text'; content: string; location: Location }
+interface InterpolationNode { type: 'interpolation'; expression: Expression; location: Location }
+interface CommentNode       { type: 'comment'; content: string; location: Location }
+```
+
+- **Parameters, not attributes.** An element's parameter list holds both attributes and directives, told apart by type. A directive's value is always an `Expression` (source code), never plain text.
+- **Directive anatomy.** `m-name:argument.modifier="value"`. Any name starting with `m-`, `:` or `@` parses as a directive; the walker warns about unknown ones, leaving room for custom directives later.
+- **Comments are kept** as their own nodes.
+- **Whitespace is kept** exactly as written and left for the browser to handle.
+- **Interpolations are their own nodes**, split out of the surrounding text.
+- **Tag names are kept exactly as written** (revised 2026-10-09; the first version turned PascalCase into kebab-case and lowercased everything else). Case now carries meaning for C1's lookup order. Parameter names are kept as written too; prop casing is C2's call. A closing tag must match its opening tag's case exactly: `<TextField>…</textfield>` is a parse error, since case now decides whether a tag means a component or an element.
+- **`<script>` and `<style>` are rejected** in templates with a clear error until the SFC stage.
+- **Every node carries a location**, for error messages.
+- **Scope for Auth:** void tags, self-closing tags, quoted and valueless attributes, a small set of entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&nbsp;`, numeric), `{{ }}` boundaries found at the next `}}`, and errors with positions for unclosed or mismatched tags. Not yet: unquoted attribute values, expressions containing `}}`.
+
+### C1 (partial) — Lookup order
+*Decided 2026-10-09; revised the same day.*
+
+The tag's case decides the lookup order:
+- **PascalCase** (`TextField`, `Button`) looks for a registered component first, then falls back to a native element.
+- **Any other case** (`button`, `form`, `text-field`) looks for a native element first, then falls back to a component.
+
+So `<Button>` is the component and `<button>` is the native element, and a `Button` component's own template can use `<button>` without resolving to itself.
+- Weighed: components always first, with tag names normalised so `<Button>` and `<button>` became the same name (the first version, which made a component shadow every native tag of the same name, its own template included); native elements always first (Vue's order for lowercase HTML tags); requiring multi-word component names.
+
+**What counts as a native element:** a tag the browser actually supports. Checked at runtime with `document.createElement(name) instanceof HTMLUnknownElement`: `false` means native. Verified in Chromium (2026-10-09):
+- `button`, `section`, `header`, `b`, `template` → native; `foo`, `logo`, `textfield` → unknown.
+- `createElement` lowercases its argument, so `Button` checks (and creates) `button`.
+- Any hyphenated name (`text-field`) comes back as a plain `HTMLElement`, never unknown, because it's a valid custom-element name. So hyphenated names don't count as native by this check; they need their own rule.
+- `svg` and `circle` come back unknown, because SVG lives in another namespace. SVG needs its own handling when it arrives.
+- The check needs a DOM, so the SFC compiler can't use it at build time; it would need a list of tag names.
+
+### Directive rules (lexer)
+*Decided 2026-10-15.*
+
+Built-in directives only; custom directives come later. One `directive` reader splits the anatomy (`m-name:argument.modifier="value"`, plus the `:` and `@` shorthands for `m-bind` and `m-on`) and hands off to a definition per directive. Each definition states what the directive accepts and can refine the token (`m-for` splits `item in list`). The reader sits before `attribute` in the lexer's list.
+- Weighed: one reader and token type per directive (precise types, repeated splitting code); one generic token checked against a table of rules (compact, loose types, no home for `m-for`'s grammar).
+
+Constraints live at three levels: the parameter's own text (lexer), the whole element (stage, when the tag closes), and neighbouring elements such as `m-else` following `m-if` (stage; what may sit between them is still R6).
+
+| Directive | Argument | Value | Modifiers |
+|---|---|---|---|
+| `m-if`, `m-else-if` | none | required | none |
+| `m-else` | none | none | none |
+| `m-for` | none | required: `item in list` or `(item, index) in list` | none |
+| `m-model` | none for now (C4 may add one for components) | required | open: `.trim` / `.number`, or none yet |
+| `m-bind` / `:` | required (attribute name) | required | none |
+| `m-on` / `@` | required (event name) | open: required, or optional so `@submit.prevent` works alone | open (C8) |
+| `m-cloak` | none | none | none |
+
+Still open: whether an unknown `m-…` name is a lexer error or parses as a directive with a warning, as the parse-tree rules first said.
+
+### R10 (partial) — Template expressions
+*Decided 2026-10-15.*
+
+Directive values (and later interpolations) are read by an expression parser Wesley writes himself, producing a tree, rather than being handed to `new Function` as raw source. Still open: the supported syntax (a JavaScript subset in the no-build-step stage is the working assumption), and how the tree is evaluated (walking it, which avoids `new Function` and the CSP limit, or generating code).
+
+### Void elements
+*Decided 2026-10-15.*
+
+A tag is void only when it exactly matches a lowercase void name (`input`, `br`, …), from a fixed list rather than a browser check, so the lexer doesn't need a page. `Input` is never void: under C1's case rule it's a component first.

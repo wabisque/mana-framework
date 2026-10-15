@@ -8,7 +8,19 @@
     "#!": "./build/index.js",
     "#/index": null,
     "#/*": "./build/*.js",
-    "#internal/*": "./build/internal/*.js"
+    "#internal/*": "./build/internal/*.js",
+    "#parser": "./build/parser/index.js",
+    "#parser/index": null,
+    "#parser/*": "./build/parser/*.js",
+    "#renderer": "./build/renderer/index.js",
+    "#renderer/index": null,
+    "#renderer/*": "./build/renderer/*.js",
+    "#script": "./build/script/index.js",
+    "#script/index": null,
+    "#script/*": "./build/script/*.js",
+    "#utilities": "./build/utilities/index.js",
+    "#utilities/index": null,
+    "#utilities/*": "./build/utilities/*.js"
   },
   "exports": {
     ".": {
@@ -19,6 +31,42 @@
     "./*": {
       "types": "./build/*.d.ts",
       "default": "./build/*.js"
+    },
+    "./parser": {
+      "types": "./build/parser/index.d.ts",
+      "default": "./build/parser/index.js"
+    },
+    "./parser/index": null,
+    "./parser/*": {
+      "types": "./build/parser/*.d.ts",
+      "default": "./build/parser/*.js"
+    },
+    "./renderer": {
+      "types": "./build/renderer/index.d.ts",
+      "default": "./build/renderer/index.js"
+    },
+    "./renderer/index": null,
+    "./renderer/*": {
+      "types": "./build/renderer/*.d.ts",
+      "default": "./build/renderer/*.js"
+    },
+    "./script": {
+      "types": "./build/script/index.d.ts",
+      "default": "./build/script/index.js"
+    },
+    "./script/index": null,
+    "./script/*": {
+      "types": "./build/script/*.d.ts",
+      "default": "./build/script/*.js"
+    },
+    "./utilities": {
+      "types": "./build/utilities/index.d.ts",
+      "default": "./build/utilities/index.js"
+    },
+    "./utilities/index": null,
+    "./utilities/*": {
+      "types": "./build/utilities/*.d.ts",
+      "default": "./build/utilities/*.js"
     }
   },
   "scripts": {

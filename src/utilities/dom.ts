@@ -1,4 +1,4 @@
-const VOID_HTML_TAGS = [
+const VOID_HTML_TAGS = new Set([
   "area",
   "base",
   "br",
@@ -15,7 +15,7 @@ const VOID_HTML_TAGS = [
   "param",
   "keygen",
   "frame",
-];
+]);
 
 export function isHTMLTag(tag: string) {
   return /^[a-z][a-z\d]*$/.test(tag)
@@ -23,7 +23,7 @@ export function isHTMLTag(tag: string) {
 }
 
 export function isVoidHTMLTag(tag: string) {
-  return VOID_HTML_TAGS.includes(tag);
+  return VOID_HTML_TAGS.has(tag);
 }
 
 export function normaliseTag(tag: string) {

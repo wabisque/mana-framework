@@ -1,4 +1,4 @@
-import { Application, Component } from "#!";
+import { Application, type Component } from "#!";
 
 export function createApp(component: Component): Application {
   return new Application(component);

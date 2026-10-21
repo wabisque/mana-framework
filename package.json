@@ -15,9 +15,6 @@
     "#renderer": "./build/renderer/index.js",
     "#renderer/index": null,
     "#renderer/*": "./build/renderer/*.js",
-    "#script": "./build/script/index.js",
-    "#script/index": null,
-    "#script/*": "./build/script/*.js",
     "#utilities": "./build/utilities/index.js",
     "#utilities/index": null,
     "#utilities/*": "./build/utilities/*.js"
@@ -49,15 +46,6 @@
     "./renderer/*": {
       "types": "./build/renderer/*.d.ts",
       "default": "./build/renderer/*.js"
-    },
-    "./script": {
-      "types": "./build/script/index.d.ts",
-      "default": "./build/script/index.js"
-    },
-    "./script/index": null,
-    "./script/*": {
-      "types": "./build/script/*.d.ts",
-      "default": "./build/script/*.js"
     },
     "./utilities": {
       "types": "./build/utilities/index.d.ts",

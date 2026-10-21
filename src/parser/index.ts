@@ -1,116 +1,214 @@
-import type Cursor from "#parser/Cursor";
-import type Stage from "#parser/Stage";
+import type ScriptCursor from "#parser/ScriptCursor";
+import type ScriptStage from "#parser/ScriptStage";
+import type TemplateCursor from "#parser/TemplateCursor";
+import type TemplateStage from "#parser/TemplateStage";
 
-export { default as Cursor } from "#parser/Cursor";
-export { default as Lexer } from "#parser/Lexer";
-export { default as Parser } from "#parser/Parser";
-export { default as Stage } from "#parser/Stage";
+export { default as ScriptCursor } from "#parser/ScriptCursor";
+export { default as ScriptLexer } from "#parser/ScriptLexer";
+export { default as ScriptStage } from "#parser/ScriptStage";
+export { default as TemplateCursor } from "#parser/TemplateCursor";
+export { default as TemplateLexer } from "#parser/TemplateLexer";
+export { default as TemplateParser } from "#parser/TemplateParser";
+export { default as TemplateStage } from "#parser/TemplateStage";
 
-export interface AttributeParameter {
-  type: "attribute";
-  key: string;
-  value: string | null;
-  source: [AttributeToken];
-  start: number;
-  end: number;
-}
+export type ScriptCursorMode = "default";
 
-export interface AttributeToken {
-  type: "attribute";
-  key: string;
-  value: string | null;
+export interface ScriptExtract {
+  node: ScriptNode;
+  terminator: ScriptTerminator | null;
   source: string;
   start: number;
   end: number;
 }
 
-export interface CommentToken {
-  type: "comment";
-  content: string;
-  source: string;
-  start: number;
-  end: number;
-}
-
-export interface CommentNode {
-  type: "comment";
-  content: string;
-  source: [CommentToken];
-  start: number;
-  end: number;
-}
-
-export type CursorMode = "default" | "parameter";
-
-export interface DirectiveDefinition {
-  argument: DirectiveDefinitionCriterion;
-  value: DirectiveDefinitionCriterion;
-  modifiers: readonly string[];
-}
-
-export type DirectiveDefinitionCriterion = "forbidden" | "optional" | "required";
-
-export interface ElementNode {
-  type: "element";
-  tag: string;
+export interface ScriptIdentifier {
+  type: "identifier";
   name: string;
-  parameters: Parameter[];
-  children: Node[];
-  void: boolean;
-  source: [StartTagToken, ...Token[]];
-  start: number;
-  end: number;
-}
-
-export interface EndTagToken {
-  type: "endTag";
-  tag: string;
   source: string;
   start: number;
   end: number;
 }
 
-export type Node = CommentNode | ElementNode | TextNode;
+export interface ScriptKeyword {
+  type: "keyword";
+  name: string;
+  source: string;
+  start: number;
+  end: number;
+}
 
-export type Parameter = AttributeParameter;
+export type ScriptNode = ScriptIdentifier;
 
-export type ParameterToken = AttributeToken;
-
-export type Reader<TToken extends Token = Token> = (cursor: Cursor
+export type ScriptReader<TToken extends ScriptToken = ScriptToken> = (cursor: ScriptCursor
 ) => TToken | null;
 
+export type ScriptRefiner<TToken extends ScriptToken = ScriptToken> = (stage: ScriptStage, token: TToken) => void;
 
-export type Refiner<TToken extends Token = Token> = (stage: Stage, token: TToken, index: number) => void;
+export type ScriptRefinerMap = { [TKey in keyof ScriptTokenMap]: ScriptRefiner<ScriptTokenMap[TKey]> };
 
-export interface StartTagToken {
-  type: "startTag";
-  kind: TagTokenKind;
-  tag: string;
-  name: string;
+export type ScriptStageMode = "operand" | "operator";
+
+export interface ScriptTerminator {
+  type: "terminator";
+  value: string;
   source: string;
   start: number;
   end: number;
 }
 
-export interface TagCapToken {
-  type: "tagCap";
+export type ScriptToken = ScriptIdentifier | ScriptKeyword | ScriptTerminator;
+
+export type ScriptTokenMap = { [TToken in ScriptToken as TToken["type"]]: TToken };
+
+export interface TemplateAttribute {
+  type: "attribute";
+  key: string;
+  value: string | null;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export type TemplateBindDirective = TemplateBindPointDirective | TemplateBindSpeadDirective;
+
+export interface TemplateBindPointDirective {
+  type: "directive";
+  name: "bind";
+  argument: string | ScriptExtract;
+  value: ScriptExtract | null;
+  modifiers: {};
+  tag: null;
+  isCustom: false;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface TemplateBindSpeadDirective {
+  type: "directive";
+  name: "bind";
+  argument: null;
+  value: ScriptExtract;
+  modifiers: {};
+  tag: null;
+  isCustom: false;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface TemplateComment {
+  type: "comment";
+  content: string;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export type TemplateCursorMode = "default" | "parameter";
+
+export interface TemplateCustomDirective {
+  type: "directive";
+  name: string;
+  argument: null;
+  value: ScriptExtract | null;
+  modifiers: TemplateDirectiveModifiers;
+  tag: null;
+  isCustom: true;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export type TemplateDirective = TemplateBindDirective | TemplateCustomDirective | TemplateIfDirective;
+
+export interface TemplateDirectiveModifiers {
+  [key: string]: true;
+}
+
+export type TemplateDocument = TemplateElement;
+
+export interface TemplateDocumentBuffer {
+  startTag: TemplateStartTag;
+  parameters: TemplateParameter[];
+}
+
+export interface TemplateElement {
+  type: "element";
+  startTag: TemplateStartTag;
+  tagCap: TemplateTagCap;
+  endTag: TemplateEndTag | null;
+  parameters: TemplateParameter[];
+  children: TemplateNode[];
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface TemplateEndTag {
+  type: "end_tag";
+  tag: string;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface TemplateIfDirective {
+  type: "directive";
+  name: "if";
+  argument: null;
+  value: ScriptExtract;
+  modifiers: {};
+  tag: "control";
+  isCustom: false;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface TemplateInterpolation {
+  type: "interpolation";
+  value: ScriptExtract;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export type TemplateNode = TemplateComment | TemplateDocument | TemplateInterpolation | TemplateText;
+
+export type TemplateNodeMap = { [TNode in TemplateNode as TNode["type"]]: TNode };
+
+export type TemplateParameter = TemplateAttribute | TemplateDirective;
+
+export type TemplateReader<TToken extends TemplateToken = TemplateToken> = (cursor: TemplateCursor
+) => TToken | null;
+
+export type TemplateRefiner<TToken extends TemplateToken = TemplateToken> = (stage: TemplateStage, token: TToken) => void;
+
+export type TemplateRefinerMap = { [TKey in keyof TemplateTokenMap]: TemplateRefiner<TemplateTokenMap[TKey]> };
+
+export interface TemplateStartTag {
+  type: "start_tag";
+  kind: TemplateTagKind;
+  tag: string;
+  name: string;
+  isVoid: boolean;
+  source: string;
+  start: number;
+  end: number;
+}
+
+export interface TemplateTagCap {
+  type: "tag_cap";
   sealed: boolean;
   source: string;
   start: number;
   end: number;
 }
 
-export type TagTokenKind = "artefact" | "component" | "element" | "void-element";
+export type TemplateTagKind = "artefact" | "component" | "element";
 
-export interface TextNode {
-  type: "text";
-  content: string;
-  source: [TextToken];
-  start: number;
-  end: number;
-}
-
-export interface TextToken {
+export interface TemplateText {
   type: "text";
   content: string;
   source: string;
@@ -118,4 +216,6 @@ export interface TextToken {
   end: number;
 }
 
-export type Token = CommentToken | EndTagToken | ParameterToken | StartTagToken | TagCapToken | TextToken;
+export type TemplateToken = TemplateComment | TemplateEndTag | TemplateInterpolation | TemplateParameter | TemplateStartTag | TemplateTagCap | TemplateText;
+
+export type TemplateTokenMap = { [TToken in TemplateToken as TToken["type"]]: TToken };

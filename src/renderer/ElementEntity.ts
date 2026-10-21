@@ -1,4 +1,4 @@
-import { Node, Parameter } from "#parser";
+import type { TemplateNode, TemplateParameter } from "#parser";
 import Entity from "#renderer/Entity";
 import Renderer from "#renderer/Renderer";
 
@@ -7,7 +7,7 @@ export default class ElementEntity extends Entity {
   private readonly parameters;
   private readonly root;
   
-  constructor(tag: string, parameters: Parameter[], children: Node[]) {
+  constructor(tag: string, parameters: TemplateParameter[], children: TemplateNode[]) {
     super();
 
     this.root = document.createElement(tag);
@@ -15,12 +15,17 @@ export default class ElementEntity extends Entity {
     this.children = Renderer.render(children);
   }
 
-  mount(parent: ParentNode, anchor: globalThis.Node | null = null) {
+  mount(parent: ParentNode, anchor: Node | null = null) {
     for(const child of this.children)
       child.mount(this.root);
 
-    for(const parameter of this.parameters)
-      this.root.setAttribute(parameter.key, parameter.value ?? '');
+    for(const parameter of this.parameters) {
+      switch(parameter.type) {
+        case "attribute":
+          this.root.setAttribute(parameter.key, parameter.value ?? "");
+          break;
+      }
+    }
 
     parent.insertBefore(this.root, anchor);
   }
@@ -29,8 +34,13 @@ export default class ElementEntity extends Entity {
     for(const child of this.children)
       child.unmount();
 
-    for(const parameter of this.parameters)
-      this.root.removeAttribute(parameter.key);
+    for(const parameter of this.parameters) {
+      switch(parameter.type) {
+        case "attribute":
+          this.root.removeAttribute(parameter.key);
+          break;
+      }
+    }
 
     this.root.remove();
   }

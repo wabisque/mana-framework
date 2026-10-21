@@ -1,9 +1,10 @@
-import { CursorMode } from "#parser";
+import type { TemplateCursorMode } from "#parser";
 
-export default class Cursor {
+export default class TemplateCursor {
+  readonly source;
+
   private indexState;
-  private modeState: CursorMode;
-  private readonly source;
+  private modeState: TemplateCursorMode;
 
   get done() {
     return this.indexState >= this.source.length;
@@ -17,10 +18,10 @@ export default class Cursor {
     return this.modeState;
   }
 
-  constructor(source: string) {
+  constructor(source: string, start: number) {
     this.source = source;
-    this.indexState = 0;
     this.modeState = "default";
+    this.indexState = start;
   }
 
   advance(steps = 1) {
@@ -30,11 +31,13 @@ export default class Cursor {
   check(target: string): string | null;
   check(pattern: RegExp): RegExpMatchArray | null;
   check(targetOrPattern: string | RegExp) {
+    const slice = this.source.slice(this.indexState);
+
     if(typeof targetOrPattern === "string") {
-      if(this.source.startsWith(targetOrPattern, this.indexState))
+      if(slice.startsWith(targetOrPattern))
         return targetOrPattern;
     } else {
-      const match = this.source.slice(this.indexState).match(targetOrPattern);
+      const match = slice.match(targetOrPattern);
   
       if(match && match[0] && match.index == 0)
         return match;
@@ -43,11 +46,7 @@ export default class Cursor {
     return null;
   }
 
-  slice(start: number, end = this.indexState) {
-    return this.source.slice(start, end);
-  }
-
-  switch(mode: CursorMode) {
+  switch(mode: TemplateCursorMode) {
     if(mode == this.modeState)
       return false;
 

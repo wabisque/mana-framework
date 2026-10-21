@@ -1,4 +1,4 @@
-import { Component, ComponentEntity, type Entity } from "#!";
+import { type Component, ComponentEntity, type Entity } from "#!";
 
 export default class Application {
   private readonly component;

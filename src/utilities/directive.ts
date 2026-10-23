@@ -1,6 +1,8 @@
 import type {
+  ScriptBody,
   ScriptExtract,
   ScriptNode,
+  ScriptSyntax,
   SourceSpan,
   TemplateDirectiveDraft,
   TemplateDirectiveModifiers,
@@ -48,6 +50,7 @@ const DEFINITIONS = {
       "self",
       "stop",
     ],
+    syntax: "body",
   },
 } as const satisfies Record<string, DirectiveDefinition>;
 
@@ -87,6 +90,9 @@ export interface DirectiveDefinition {
   value: DirectiveCriterion;
   // The script node types the value may be. Left out, any expression is accepted.
   accepts?: readonly ScriptNode["type"][];
+  // How the value is parsed. Left out, it's one expression; "body" also allows function-body
+  // statements when the value isn't a single expression.
+  syntax?: ScriptSyntax;
   modifiers: readonly string[];
   // Where the directive may be used, per tag kind; a kind left out isn't allowed.
   // Left out entirely, the directive works on any tag.
@@ -105,9 +111,11 @@ export type DirectiveCriterion = "forbidden" | "optional" | "required";
 
 // What a criterion lets a slot hold: required → always there, forbidden → always null, optional → either.
 // The extract a value slot holds: narrowed to the accepted node types when the definition lists them.
-type DirectiveValue<TDefinition> = TDefinition extends { accepts: readonly (infer TType)[] }
-  ? ScriptExtract<Extract<ScriptNode, { type: TType }>>
-  : ScriptExtract;
+type DirectiveValue<TDefinition> = TDefinition extends { syntax: "body" }
+  ? ScriptExtract<ScriptBody | ScriptNode>
+  : TDefinition extends { accepts: readonly (infer TType)[] }
+    ? ScriptExtract<Extract<ScriptNode, { type: TType }>>
+    : ScriptExtract;
 
 type DirectiveSlot<TCriterion extends DirectiveCriterion, TContent> =
   TCriterion extends "required" ? TContent
@@ -123,7 +131,7 @@ export function conformsToDirective<TName extends DirectiveName>(name: TName, dr
   return draft.name == name
     && fits(definition.argument, draft.argument)
     && fits(definition.value, draft.value)
-    && (!definition.accepts || !draft.value || definition.accepts.includes(draft.value.node.type))
+    && fitsValue(definition, draft.value)
     && !(definition.argument == "optional" && definition.value == "optional" && empty)
     && (!definition.modifiers
       || Object
@@ -160,6 +168,16 @@ export function assertDirectiveHost(directive: BuiltinDirective, startTag: Templ
     throw new Error(`m-${directive.name} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tagName}> (at ${directive.start}).`);
 }
 
+// How a directive's value is parsed. Custom directives take an expression.
+export function directiveSyntax(name: string): ScriptSyntax {
+  if(!isDirectiveName(name))
+    return "expression";
+
+  const definition: DirectiveDefinition = DEFINITIONS[name];
+
+  return definition.syntax ?? "expression";
+}
+
 export function isDirectiveAlias(alias: string): alias is DirectiveAlias {
   return Object.hasOwn(ALIASES, alias);
 }
@@ -173,6 +191,17 @@ export function resolveDirectiveAlias(alias: string): DirectiveName {
     throw new Error(`Unknown directive alias: ${alias}`);
 
   return ALIASES[alias];
+}
+
+// Only a "body" directive may hold a body; an expression must be one of the accepted types.
+function fitsValue(definition: DirectiveDefinition, value: ScriptExtract<ScriptBody | ScriptNode> | null) {
+  if(!value)
+    return true;
+
+  if(value.node.type == "body")
+    return definition.syntax == "body";
+
+  return !definition.accepts || definition.accepts.includes(value.node.type);
 }
 
 function fits(criterion: DirectiveCriterion, slot: unknown) {

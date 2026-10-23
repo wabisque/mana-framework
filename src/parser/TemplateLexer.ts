@@ -12,6 +12,7 @@ import ScriptParser from "#parser/ScriptParser";
 import {
   conformsToDirective,
   directiveStandardRegex,
+  directiveSyntax,
   isDirectiveName,
   resolveDirectiveAlias,
 } from "#utilities/directive";
@@ -147,7 +148,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       );
       const quote = match.groups?.quote;
       const value = quote != null
-        ? ScriptParser.exec(cursor.source, start + match[0].length, quote)
+        ? ScriptParser.exec(cursor.source, start + match[0].length, quote, directiveSyntax(name))
         : null;
       const end = value?.end ?? start + match[0].length;
       const source = cursor.source.slice(start, end);

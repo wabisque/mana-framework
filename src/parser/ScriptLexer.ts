@@ -1,7 +1,13 @@
 import type { ScriptCursorMode, ScriptReader, ScriptToken } from "#parser";
 import Cursor from "#parser/Cursor";
 import Lexer from "#parser/Lexer";
-import { isScriptKeyword, isScriptPunctuator, matchScriptOperator, resolveScriptPunctuator } from "#utilities/script";
+import {
+  isScriptKeyword,
+  isScriptPunctuator,
+  matchScriptOperator,
+  opensArrowParameters,
+  resolveScriptPunctuator,
+} from "#utilities/script";
 import { regexGroup } from "#utilities/regex";
 
 export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
@@ -46,6 +52,40 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
         source,
         start,
         end: start + source.length,
+      };
+    },
+    function arrow(cursor) {
+      const match = cursor.check(/^=>(?<block>\s*\{)?/);
+
+      if(!match)
+        return null;
+
+      const start = cursor.index;
+
+      cursor.advance(2);
+
+      return {
+        type: "arrow",
+        block: match.groups?.block != null,
+        source: "=>",
+        start,
+        end: start + 2,
+      };
+    },
+    function parenthesis(cursor) {
+      if(cursor.check("(") == null)
+        return null;
+
+      const start = cursor.index;
+
+      cursor.advance(1);
+
+      return {
+        type: "open_parenthesis",
+        arrow: opensArrowParameters(cursor.source, start),
+        source: "(",
+        start,
+        end: start + 1,
       };
     },
     function operator(cursor) {

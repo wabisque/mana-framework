@@ -30,7 +30,7 @@ export interface SourceSpan {
 /* ---------- shared ---------- */
 
 // What a parser hands back: its result, plus where in the source it came from.
-export type ParseExtract = ScriptExtract | TemplateExtract;
+export type ParseExtract = ScriptExtract<ScriptBody | ScriptNode> | TemplateExtract;
 
 // Turns the text at the cursor into a token, or returns null to let the next reader try.
 export type Reader<TToken extends Token, TMode extends string> = (cursor: Cursor<TMode>) => TToken | null;
@@ -52,8 +52,9 @@ export type TokenMap<TToken extends Token> = { [TMember in TToken as TMember["ty
 
 export type ScriptCursorMode = "default";
 
-// `TNode` narrows what the value may be: m-model's extract holds a ScriptIdentifier or ScriptMember.
-export interface ScriptExtract<TNode extends ScriptNode = ScriptNode> extends SourceSpan {
+// `TNode` narrows what the value may be: m-model's extract holds a ScriptIdentifier or ScriptMember,
+// and m-on's holds any node or a ScriptBody.
+export interface ScriptExtract<TNode extends ScriptBody | ScriptNode = ScriptNode> extends SourceSpan {
   node: TNode;
   terminator: ScriptTerminator | null;
 }
@@ -78,6 +79,27 @@ export interface ScriptAssignment extends SourceSpan {
 
 export type ScriptAssignmentTarget = ScriptIdentifier | ScriptMember;
 
+// Function-body code: statements separated by `;`. Empty statements (`;;`, a trailing `;`, or no
+// code at all) are allowed and leave nothing behind. Its span is the whole value, up to the terminator.
+export interface ScriptBody extends SourceSpan {
+  type: "body";
+  statements: ScriptNode[];
+}
+
+// `=>`. `block` records whether a `{` follows, which makes the body a block rather than an expression
+// (an object literal needs brackets there: `() => ({ a })`).
+export interface ScriptArrow extends SourceSpan {
+  type: "arrow";
+  block: boolean;
+}
+
+// `(a, b) => body` or `a => body`. The body is an expression, or a block of statements after `{`.
+export interface ScriptArrowFunction extends SourceSpan {
+  type: "arrow_function";
+  parameters: ScriptIdentifier[];
+  body: ScriptBody | ScriptNode;
+}
+
 // `left operator right`. Chains nest by precedence: `a < b === c` is binary(binary(a, <, b), ===, c).
 export interface ScriptBinary extends SourceSpan {
   type: "binary";
@@ -86,7 +108,27 @@ export interface ScriptBinary extends SourceSpan {
   right: ScriptNode;
 }
 
+// `callee(arguments)`. Binds as tightly as `.`, so `a.b(c).d` is member(call(member(a, b), [c]), d).
+export interface ScriptCall extends SourceSpan {
+  type: "call";
+  callee: ScriptNode;
+  arguments: ScriptNode[];
+}
+
+// A call's argument list in progress. `value` is the argument being read.
+export interface ScriptCallFrame {
+  kind: "call";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  callee: ScriptNode;
+  arguments: ScriptNode[];
+  start: number;
+}
+
 export type ScriptCloseBrace = ScriptPunctuator<"close_brace">;
+
+export type ScriptCloseParenthesis = ScriptPunctuator<"close_parenthesis">;
 
 export type ScriptColon = ScriptPunctuator<"colon">;
 
@@ -112,12 +154,61 @@ export interface ScriptConditionalFrame {
   start: number;
 }
 
+// `true`, `false` and `null`: reserved words that are values. Numbers will join them later.
+export interface ScriptLiteral extends SourceSpan {
+  type: "literal";
+  value: boolean | null;
+}
+
 // The stage's bookkeeping. The root frame is the value itself. Each `{` opens an object frame on
 // top of it and its `}` closes it, like open elements in TemplateStage; each `?` opens a
 // conditional frame, which closes once its alternate is finished.
 export type ScriptFrame = ScriptNestedFrame | ScriptRootFrame;
 
-export type ScriptNestedFrame = ScriptConditionalFrame | ScriptObjectFrame;
+// `(expression)`. Kept as its own node so its span includes the brackets.
+export interface ScriptGroup extends SourceSpan {
+  type: "group";
+  expression: ScriptNode;
+}
+
+// A group in progress.
+export interface ScriptGroupFrame {
+  kind: "group";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  start: number;
+}
+
+// `function name(a, b) { statements }`, with the name optional.
+export interface ScriptFunction extends SourceSpan {
+  type: "function";
+  name: ScriptIdentifier | null;
+  parameters: ScriptIdentifier[];
+  body: ScriptBody;
+}
+
+// A function in progress. Its header (name, parameters) is read with its own modes; once its `{`
+// arrives (`bodyStart`), it holds statements like the root of body code.
+export interface ScriptFunctionFrame {
+  kind: "function";
+  arrow: boolean;      // an arrow function: its header ends with `=>`, and it has no name
+  concise: boolean;    // an arrow function whose body is an expression; it closes like a conditional
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  name: ScriptIdentifier | null;
+  parameters: ScriptIdentifier[];
+  statements: ScriptNode[];
+  bodyStart: number | null;
+  start: number;
+}
+
+export type ScriptNestedFrame = ScriptCallFrame
+  | ScriptConditionalFrame
+  | ScriptFunctionFrame
+  | ScriptGroupFrame
+  | ScriptObjectFrame;
 
 export type ScriptDot = ScriptPunctuator<"dot">;
 
@@ -128,10 +219,15 @@ export interface ScriptMember extends SourceSpan {
   property: ScriptIdentifier;
 }
 
-export type ScriptNode = ScriptAssignment
+export type ScriptNode = ScriptArrowFunction
+  | ScriptAssignment
   | ScriptBinary
+  | ScriptCall
   | ScriptConditional
+  | ScriptFunction
+  | ScriptGroup
   | ScriptIdentifier
+  | ScriptLiteral
   | ScriptMember
   | ScriptObject
   | ScriptString
@@ -153,6 +249,13 @@ export interface ScriptObjectFrame {
 }
 
 export type ScriptOpenBrace = ScriptPunctuator<"open_brace">;
+
+// `(`. Whether it opens an arrow function's parameters can only be seen after its `)`, so the lexer
+// looks ahead and records it here.
+export interface ScriptOpenParenthesis extends SourceSpan {
+  type: "open_parenthesis";
+  arrow: boolean;
+}
 
 // Any operator symbol. Which kind it is (binary, prefix, assignment) depends on where it appears,
 // so the stage decides that, not the lexer.
@@ -202,13 +305,21 @@ export interface ScriptPunctuator<TType extends ScriptPunctuatorType> extends So
 }
 
 export type ScriptPunctuatorType = "close_brace"
+  | "close_parenthesis"
   | "colon"
   | "comma"
   | "dot"
   | "open_brace"
-  | "question";
+  | "question"
+  | "semicolon";
 
 export type ScriptQuestion = ScriptPunctuator<"question">;
+
+export type ScriptSemicolon = ScriptPunctuator<"semicolon">;
+
+// What a script value is parsed as: one expression (the default), or "body": an expression if the
+// code is one, and function-body statements otherwise.
+export type ScriptSyntax = "body" | "expression";
 
 export type ScriptReader<TToken extends ScriptToken = ScriptToken> = Reader<TToken, ScriptCursorMode>;
 
@@ -221,11 +332,24 @@ export interface ScriptRootFrame {
   mode: ScriptStageMode;
   value: ScriptNode | null;
   pending: ScriptPending[];
+  statements: ScriptNode[];   // only used by body code
 }
 
-// What the innermost frame expects next. "key" and "colon" only occur inside an object;
-// "property" is the name after a `.`.
-export type ScriptStageMode = "colon" | "key" | "operand" | "operator" | "property";
+// What the innermost frame expects next. "key" and "colon" only occur inside an object; "property" is
+// the name after a `.`. The rest walk through a function's header: "name" (a name or `(`), "parenthesis"
+// (`(`), "parameter" (a name or `)`), "separator" (`,` or `)`), "arrow" (an arrow function's `=>`) and
+// "brace" (the body's `{`).
+export type ScriptStageMode = "arrow"
+  | "brace"
+  | "colon"
+  | "key"
+  | "name"
+  | "operand"
+  | "operator"
+  | "parameter"
+  | "parenthesis"
+  | "property"
+  | "separator";
 
 export interface ScriptString extends SourceSpan {
   type: "string";
@@ -244,15 +368,19 @@ export interface ScriptUnary extends SourceSpan {
   argument: ScriptNode;
 }
 
-export type ScriptToken = ScriptCloseBrace
+export type ScriptToken = ScriptArrow
+  | ScriptCloseBrace
+  | ScriptCloseParenthesis
   | ScriptColon
   | ScriptComma
   | ScriptDot
   | ScriptIdentifier
   | ScriptKeyword
   | ScriptOpenBrace
+  | ScriptOpenParenthesis
   | ScriptOperator
   | ScriptQuestion
+  | ScriptSemicolon
   | ScriptString
   | ScriptTerminator;
 
@@ -290,7 +418,7 @@ export interface TemplateDirectiveDraft extends SourceSpan {
   type: "directive";
   name: string;
   argument: string | null;
-  value: ScriptExtract | null;
+  value: ScriptExtract<ScriptBody | ScriptNode> | null;
   modifiers: TemplateDirectiveModifiers;
   isCustom: boolean;
 }

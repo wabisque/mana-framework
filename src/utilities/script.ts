@@ -1,4 +1,4 @@
-import type { ScriptPunctuatorType } from "#parser";
+import type { ScriptLiteral, ScriptPunctuatorType } from "#parser";
 
 const KEYWORDS: ReadonlySet<string> = new Set([
   "await",
@@ -49,6 +49,13 @@ const KEYWORDS: ReadonlySet<string> = new Set([
   "yield",
 ]);
 
+// Reserved words that are values in their own right.
+const VALUE_KEYWORDS = {
+  true: true,
+  false: false,
+  null: null,
+} as const satisfies Record<string, ScriptLiteral["value"]>;
+
 // Every operator by kind, with how tightly it binds: higher binds tighter. The numbers are
 // JavaScript's own, so later operators slot in between (`&&` is 4, `||` is 3, `*` is 12).
 // - binary: groups left to right, `a === b === c` is `(a === b) === c`.
@@ -74,9 +81,6 @@ const OPERATORS = {
   },
 } as const satisfies Record<string, Record<string, number>>;
 
-// The conditional operator shares assignment's level, so `a = b ? c : d` assigns the whole conditional.
-export const CONDITIONAL_PRECEDENCE = 2;
-
 const PUNCTUATORS = {
   "{": "open_brace",
   "}": "close_brace",
@@ -84,7 +88,14 @@ const PUNCTUATORS = {
   ",": "comma",
   ".": "dot",
   "?": "question",
+  ";": "semicolon",
+  ")": "close_parenthesis",
 } as const satisfies Record<string, ScriptPunctuatorType>;
+
+// Every symbol once, longest first, so `===` is found before `==` and `=`, and `!==` before `!`.
+const OPERATOR_SYMBOLS = [...new Set(Object.values(OPERATORS).flatMap(table => Object.keys(table)))]
+  .filter(isScriptOperatorSymbol)
+  .sort((a, b) => b.length - a.length);
 
 export type ScriptOperatorKind = keyof typeof OPERATORS;
 
@@ -106,10 +117,8 @@ export type ScriptOperatorSymbol = ScriptOperatorOf<ScriptOperatorKind>;
 
 export type ScriptPunctuatorSymbol = keyof typeof PUNCTUATORS;
 
-// Every symbol once, longest first, so `===` is found before `==` and `=`, and `!==` before `!`.
-const OPERATOR_SYMBOLS = [...new Set(Object.values(OPERATORS).flatMap(table => Object.keys(table)))]
-  .filter(isScriptOperatorSymbol)
-  .sort((a, b) => b.length - a.length);
+// The conditional operator shares assignment's level, so `a = b ? c : d` assigns the whole conditional.
+export const CONDITIONAL_PRECEDENCE = 2;
 
 export function isScriptOperator<TKind extends ScriptOperatorKind>(kind: TKind, symbol: string): symbol is ScriptOperatorOf<TKind> {
   return Object.hasOwn(OPERATORS[kind], symbol);
@@ -121,6 +130,14 @@ export function isScriptOperatorSymbol(symbol: string): symbol is ScriptOperator
 
 export function isScriptPunctuator(symbol: string): symbol is ScriptPunctuatorSymbol {
   return Object.hasOwn(PUNCTUATORS, symbol);
+}
+
+export function isScriptValueKeyword(word: string): word is keyof typeof VALUE_KEYWORDS {
+  return Object.hasOwn(VALUE_KEYWORDS, word);
+}
+
+export function resolveScriptValueKeyword(word: keyof typeof VALUE_KEYWORDS) {
+  return VALUE_KEYWORDS[word];
 }
 
 export function isScriptKeyword(word: string) {
@@ -144,4 +161,33 @@ export function scriptOperatorPrecedence<TKind extends ScriptOperatorKind>(kind:
     throw new Error(`"${symbol}" isn't a ${kind} operator.`);
 
   return precedence;
+}
+
+// Whether the `(` at `index` opens an arrow function's parameters rather than a group. The two read
+// the same until after the `)`, so this scans ahead to the matching `)`, skipping strings and nested
+// brackets, and checks for a `=>` right after it.
+export function opensArrowParameters(source: string, index: number) {
+  let depth = 0;
+
+  for(let position = index; position < source.length; position++) {
+    const char = source.charAt(position);
+
+    if(char == "'" || char == '"') {
+      const string = source.slice(position).match(/^(['"])(?:(?!\1)[^\\\n]|\\.)*\1/);
+
+      if(!string)
+        return false;
+
+      position += string[0].length - 1;
+    } else if("([{".includes(char)) {
+      depth++;
+    } else if(")]}".includes(char)) {
+      depth--;
+
+      if(depth == 0)
+        return /^\s*=>/.test(source.slice(position + 1));
+    }
+  }
+
+  return false;
 }

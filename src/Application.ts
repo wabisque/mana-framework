@@ -1,4 +1,4 @@
-import type { ApplicationMount, Component } from "#!";
+import { TemplateParser, type ApplicationMount, type Component } from "#!";
 import { ComponentEntity } from "#renderer";
 import { normaliseTag } from "#utilities";
 
@@ -57,6 +57,8 @@ export default class Application {
     targetElement.setAttribute("data-m-app", "");
 
     this.mounted = { entity, entrails, target: targetElement };
+
+    console.log(TemplateParser.exec(template));
   }
 
   unmount() {

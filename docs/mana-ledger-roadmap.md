@@ -22,14 +22,24 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 - **`Application`** — `mount()` follows R1: resolves the target, warns on a missing target or a second mount, falls back to the target's HTML as the template, clears the target, mounts the root, and marks it (`data-m-app`, removes `m-cloak`). `unmount()` tears the root down and restores the target's original child elements.
 - **`createApp()`** — factory over `new Application()`
 - **`Component`** — `{ template?: string }` so far; `setup()` waits for R3
-- **Lexer** (`src/parser/Lexer.ts`) — an ordered list of reader functions over a `Cursor` with modes (`default`, `parameter`); text is the fallback. Reads comments, start tags (with a void flag for exact lowercase void names), attributes, `>` / `/>`, and end tags.
-- **Parser** (`src/parser/Parser.ts`, `Stage.ts`) — a stack of open elements (option B): one refiner per token type acting on a `Stage`; errors for mismatched, stray, unclosed and unfinished tags. Parsers are cached by template string.
-- **Renderer** (`src/renderer/`) — builds entities from nodes: `TextEntity`, `CommentEntity`, `ElementEntity` (sets parameters as attributes), and `ComponentEntity` for the root. Text, comments and elements render.
-- **Package layout** — `#`-prefixed internal imports and public subpath exports, compiled from `src/` to `build/` by `tsc`
+- **Template parsing** (`src/parser/`) — `TemplateParser.exec(source, start?)` is the entry point. It returns a `TemplateExtract` (the nodes plus the source span they came from), and caches successful parses by source and start; a failed template isn't cached, so it can be fixed and parsed again.
+  - `TemplateLexer` runs an ordered list of reader functions over a cursor with two modes (`default`, `parameter`). Text is the fallback. It reads comments, interpolations, start tags (with a void flag for exact lowercase void names), directives, attributes, `>` / `/>`, and end tags.
+  - `TemplateStage` holds a stack of open elements (option B). There's one refiner per token type, and it reports mismatched, stray, unclosed and unfinished tags. Every open element's source range grows as tokens arrive, so a parent's range covers its children.
+- **Shared bases** (`Cursor<TMode>`, `Lexer`, `Parser`, `Stage`) — the template and script classes extend these.
+  - `Lexer` owns the reader loop. Subclasses fill in what happens to an unclaimed character, before a token is added, at the end, and when to stop early.
+  - `Parser` owns the token-to-refiner loop and ends the stage.
+  - `Stage` owns the ended state: `end()` runs the subclass's `conclude()` once, and each change to a stage calls `guard()` first.
+  - Every stage must produce a `ParseExtract`, currently `TemplateExtract | ScriptExtract`.
+  - Each lexer and parser is used through its static `exec()`.
+- **Directives** — a single generic reader splits `m-name:argument.modifier="value"` and the `:` alias for `m-bind`. Built-ins are defined once in `DEFINITIONS` (`src/utilities/directive.ts`). Their token types are derived from that table, and a draft is checked against its definition by the `conformsToDirective` type guard. `m-bind` and `m-if` are built in so far. Any other `m-…` name parses as a custom directive (`isCustom: true`).
+- **Script parsing** — `ScriptParser.exec(source, start, terminator?)` takes over at a directive value or `{{` and reads up to the closing quote or `}}`. It returns a `ScriptExtract`, and the template lexer resumes right after it. So far it reads identifiers, strings (escapes kept as written) and object literals, including nesting, shorthand properties and trailing commas. Reserved words are rejected, even as object keys for now. `ScriptStage` keeps a stack of frames: the root value plus one per open `{`, each with its own mode, mirroring `TemplateStage`'s open elements.
+- **Renderer** (`src/renderer/`) — `Renderer.exec()` accepts a template string or parsed nodes and builds entities: `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets attributes; directives are skipped until R3), and `ComponentEntity` for the root.
+- **Utilities** (`src/utilities/`, all public) — `createApp`, `unreachable`, DOM tag helpers, directive helpers, `regexGroup`, and `isScriptKeyword`.
+- **Package layout** — `#`-prefixed internal imports and public subpath exports, compiled from `src/` to `build/` by `tsc` under `strict` and `noUncheckedIndexedAccess`.
 
 **Stated direction, not yet designed:** signals for reactivity.
 
-**In progress:** lexing the built-in directives, with values read by an expression parser Wesley is writing.
+**In progress:** making `mana-project/src/App.ts` parse fully. It now stops at member access (`errors.email`). Still unparsed after that: `!!`, ternaries, and `@submit`, which currently passes as a plain attribute until `@` becomes the `m-on` alias.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -274,6 +284,12 @@ Constraints live at three levels: the parameter's own text (lexer), the whole el
 | `m-cloak` | none | none | none |
 
 Still open: whether an unknown `m-…` name is a lexer error or parses as a directive with a warning, as the parse-tree rules first said.
+
+*Update 2026-10-21 (as built).*
+- **Definitions table.** Directives are now defined by a table rather than per-directive code. Each entry states `forbidden`, `optional` or `required` for the argument and the value, plus the modifiers it allows; token types are derived from the table.
+- **`m-bind` slots.** Both the argument and the value are optional, so `m-bind="attrs"` spreads; at least one of the two must be present.
+- **Unknown names.** An unknown `m-…` name parses as a custom directive, which settles the question above for the lexer.
+- **Error locations.** Malformed built-ins throw with their source position.
 
 ### R10 (partial) — Template expressions
 *Decided 2026-10-15.*

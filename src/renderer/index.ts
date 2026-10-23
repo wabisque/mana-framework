@@ -1,5 +1,5 @@
 import type { TemplateNode, TemplateNodeMap } from "#parser";
-import Entity from "#renderer/Entity";
+import type Entity from "#renderer/Entity";
 
 export { default as CommentEntity } from "#renderer/CommentEntity";
 export { default as ComponentEntity } from "#renderer/ComponentEntity";

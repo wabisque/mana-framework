@@ -1,35 +1,40 @@
 import type {
-  TemplateDocumentBuffer,
+  TemplateDocumentHead,
   TemplateElement,
   TemplateEndTag,
+  TemplateExtract,
   TemplateNode,
   TemplateParameter,
   TemplateStartTag,
   TemplateTagCap,
 } from "#parser";
+import Stage from "#parser/Stage";
 
-export default class TemplateStage {
-  private buffer: TemplateDocumentBuffer | null;
-  private done;
+export default class TemplateStage extends Stage<TemplateExtract> {
+  private buffer: TemplateDocumentHead | null;
   private readonly roots: TemplateNode[];
+  private readonly source;
   private readonly stack: TemplateElement[];
+  private readonly start;
 
   private get children() {
     return this.stack.at(-1)?.children ?? this.roots;
   }
 
-  constructor() {
+  constructor(source: string, start: number) {
+    super();
+
     this.roots = [];
-    this.done = false;
+    this.source = source;
+    this.start = start;
     this.buffer = null;
     this.stack = [];
   }
 
   append(node: TemplateNode) {
-    if(this.done)
-      throw new Error("Cannot append to an ended stage.");
+    this.guard("append to");
 
-    if (this.buffer)
+    if(this.buffer)
       throw new Error(`Unexpected content inside the <${this.buffer.startTag.tag}> tag.`);
 
     this.track(node.source);
@@ -38,10 +43,9 @@ export default class TemplateStage {
   }
 
   cap(tagCap: TemplateTagCap) {
-    if(this.done)
-      throw new Error("Cannot cap an ended stage.");
+    this.guard("cap");
 
-    if (!this.buffer)
+    if(!this.buffer)
       throw new Error(`Stray ">" at ${tagCap.start}.`);
 
     this.track(tagCap.source);
@@ -49,7 +53,7 @@ export default class TemplateStage {
     const { startTag, parameters } = this.buffer;
     const element: TemplateElement = {
       type: "element",
-      startTag: startTag,
+      startTag,
       tagCap,
       endTag: null,
       parameters,
@@ -58,89 +62,85 @@ export default class TemplateStage {
         + parameters
           .map(parameter => parameter.source)
           .join("")
-        +tagCap.source,
+        + tagCap.source,
       start: startTag.start,
       end: tagCap.end,
     };
 
     this.children.push(element);
 
-    if (!tagCap.sealed && !startTag.isVoid)
-      this.stack.push(element)
+    if(!tagCap.sealed && !startTag.isVoid)
+      this.stack.push(element);
 
     this.buffer = null;
   }
 
   close(endTag: TemplateEndTag) {
-    if(this.done)
-      throw new Error("Cannot close an ended stage.");
+    this.guard("close");
 
     const element = this.stack.at(-1);
 
-    if (!element)
+    if(!element)
       throw new Error(`Unexpected </${endTag.tag}> at ${endTag.start}.`);
 
-    if (element.startTag.tag != endTag.tag)
+    if(element.startTag.tag != endTag.tag)
       throw new Error(`Expected </${element.startTag.tag}> but found </${endTag.tag}> at ${endTag.start}.`);
 
     this.track(endTag.source);
-    
+
     element.endTag = endTag;
-    
+
     this.stack.pop();
   }
 
-  end() {
-    if(!this.done) {
-      if (this.buffer)
-        throw new Error(`<${this.buffer.startTag.tag}> at ${this.buffer.startTag.start} is missing its ">".`);
-
-      const element = this.stack.at(-1);
-      
-      if (element)
-        throw new Error(`<${element.startTag.tag}> at ${element.startTag.start} is never closed.`);
-
-      this.done = true;
-    }
-
-    return this.roots;
-  }
-
   open(startTag: TemplateStartTag) {
-    if(this.done)
-      throw new Error("Cannot open an ended stage.");
+    this.guard("open");
 
-    if (this.buffer)
+    if(this.buffer)
       throw new Error(`<${startTag.tag}> at ${startTag.start} starts inside another tag.`);
 
     this.track(startTag.source);
 
     this.buffer = {
-      startTag: startTag,
+      startTag,
       parameters: [],
     };
   }
 
   parameter(parameter: TemplateParameter) {
-    if(this.done)
-      throw new Error("Cannot add parameter to an ended stage.");
+    this.guard("add a parameter to");
 
-    switch(parameter.type) {
-      case "attribute":
-        if(!this.buffer)
-          throw new Error(`Attribute "${parameter.key}" at ${parameter.start} is outside a tag.`);
+    if(!this.buffer) {
+      const label = parameter.type == "attribute"
+        ? `Attribute "${parameter.key}"`
+        : `Directive "m-${parameter.name}"`;
 
-        break;
-      case "directive":
-        if(!this.buffer)
-          throw new Error(`Directive "m-${parameter.name}" at ${parameter.start} is outside a tag.`);
-
-        break;
+      throw new Error(`${label} at ${parameter.start} is outside a tag.`);
     }
 
     this.track(parameter.source);
 
     this.buffer.parameters.push(parameter);
+  }
+
+  protected conclude() {
+    if(this.buffer)
+      throw new Error(`<${this.buffer.startTag.tag}> at ${this.buffer.startTag.start} is missing its ">".`);
+
+    const element = this.stack.at(-1);
+
+    if(element)
+      throw new Error(`<${element.startTag.tag}> at ${element.startTag.start} is never closed.`);
+
+    // A template runs to the end of its source.
+    const end = this.source.length;
+
+    return {
+      nodes: this.roots,
+      source: this.source.slice(this.start, end),
+      start: this.start,
+      end,
+    };
   }
 
   private track(source: string) {

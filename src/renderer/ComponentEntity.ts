@@ -7,7 +7,7 @@ export default class ComponentEntity extends Entity {
   constructor(template: string) {
     super();
 
-    this.children = Renderer.render(template);
+    this.children = Renderer.exec(template);
   }
 
   mount(parent: ParentNode, anchor: Node | null = null) {

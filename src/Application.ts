@@ -1,51 +1,60 @@
-import { type Component, ComponentEntity, type Entity } from "#!";
+import type { Component } from "#!";
+import ComponentEntity from "#renderer/ComponentEntity";
+import type Entity from "#renderer/Entity";
+
+// Everything that only exists while the app is mounted, kept together so one check covers all of it.
+interface ApplicationMount {
+  entity: Entity;
+  entrails: Element[];
+  target: HTMLElement;
+}
 
 export default class Application {
-  private readonly component;
-  private entity?: Entity;
-  private entrails?: Element[];
-  private target?: HTMLElement;
+  private readonly component: Component;
+  private mounted: ApplicationMount | null;
 
   constructor(rootComponent: Component) {
     this.component = rootComponent;
+    this.mounted = null;
   }
 
   mount(targetSelector: string): void;
   mount(targetElement: HTMLElement): void;
   mount(target: string | HTMLElement): void {
-    if (this.entity)
+    if(this.mounted)
       return void console.warn("[mana] This app has already been mounted.");
 
     const targetElement = typeof target == "string"
       ? document.querySelector<HTMLElement>(target)
       : target;
 
-    if (!targetElement)
+    if(!targetElement)
       return void console.warn(`[mana] Mount target "${target}" was not found.`);
 
     const template = this.component.template ?? targetElement.innerHTML;
-
-    this.entity = new ComponentEntity(template);
-    this.entrails = [...targetElement.children];
+    const entity = new ComponentEntity(template);
+    const entrails = [...targetElement.children];
 
     targetElement.textContent = "";
 
-    this.entity.mount(targetElement);
+    entity.mount(targetElement);
 
     targetElement.removeAttribute("m-cloak");
     targetElement.setAttribute("data-m-app", "");
 
-    this.target = targetElement;
+    this.mounted = { entity, entrails, target: targetElement };
   }
 
   unmount() {
-    if (!this.entity || !this.entrails || !this.target)
+    if(!this.mounted)
       return void console.warn("[mana] This app isn't mounted.");
 
-    this.entity.unmount();
-    this.target.removeAttribute("data-m-app");
-    this.target.append(...this.entrails);
+    const { entity, entrails, target } = this.mounted;
 
-    this.entity = this.entrails = this.target = undefined;
+    entity.unmount();
+    target.removeAttribute("data-m-app");
+    target.append(...entrails);
+
+    this.mounted = null;
   }
 }

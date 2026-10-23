@@ -1,4 +1,6 @@
-const KEYWORDS = new Set([
+import type { ScriptPunctuatorType } from "#parser";
+
+const KEYWORDS: ReadonlySet<string> = new Set([
   "await",
   "break",
   "case",
@@ -47,6 +49,23 @@ const KEYWORDS = new Set([
   "yield",
 ]);
 
+const PUNCTUATORS = {
+  "{": "open_brace",
+  "}": "close_brace",
+  ":": "colon",
+  ",": "comma",
+} as const satisfies Record<string, ScriptPunctuatorType>;
+
+export type ScriptPunctuatorSymbol = keyof typeof PUNCTUATORS;
+
+export function isScriptPunctuator(symbol: string): symbol is ScriptPunctuatorSymbol {
+  return Object.hasOwn(PUNCTUATORS, symbol);
+}
+
 export function isScriptKeyword(word: string) {
   return KEYWORDS.has(word);
+}
+
+export function resolveScriptPunctuator(symbol: ScriptPunctuatorSymbol) {
+  return PUNCTUATORS[symbol];
 }

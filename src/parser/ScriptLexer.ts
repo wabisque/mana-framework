@@ -1,8 +1,10 @@
-import { isScriptKeyword } from "#internal/script";
-import type { ScriptReader, ScriptToken } from "#parser";
-import ScriptCursor from "#parser/ScriptCursor";
+import type { ScriptCursorMode, ScriptReader, ScriptToken } from "#parser";
+import Cursor from "#parser/Cursor";
+import Lexer from "#parser/Lexer";
+import { isScriptKeyword, isScriptPunctuator, resolveScriptPunctuator } from "#utilities/script";
+import { regexGroup } from "#utilities/regex";
 
-export default class ScriptLexer {
+export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
   private static readonly readers: readonly ScriptReader[] = [
     function word(cursor) {
       const match = cursor.check(/^[A-Za-z_$][\w$]*/);
@@ -11,88 +13,123 @@ export default class ScriptLexer {
         return null;
 
       const start = cursor.index;
+      const name = match[0];
 
-      cursor.advance(match[0].length);
+      cursor.advance(name.length);
 
       return {
-        type: isScriptKeyword(match[0])
-          ? "keyword"
-          : "identifier",
-        name: match[0],
-        source: match[0],
+        type: isScriptKeyword(name) ? "keyword" : "identifier",
+        name,
+        source: name,
         start,
-        end: start + match[0].length,
+        end: start + name.length,
+      };
+    },
+    function string(cursor) {
+      if(!cursor.check(/^['"]/))
+        return null;
+
+      // A quote, then anything but that quote, a backslash or a line break, or any escaped character.
+      const match = cursor.check(/^(?<quote>['"])(?<value>(?:(?!\k<quote>)[^\\\n]|\\.)*)\k<quote>/);
+
+      if(!match)
+        throw new Error(`Unclosed string at ${cursor.index}.`);
+
+      const start = cursor.index;
+      const source = match[0];
+
+      cursor.advance(source.length);
+
+      return {
+        type: "string",
+        value: regexGroup(match, "value"),   // escapes are kept as written for now
+        source,
+        start,
+        end: start + source.length,
+      };
+    },
+    function punctuator(cursor) {
+      const symbol = cursor.source[cursor.index] ?? "";
+
+      if(!isScriptPunctuator(symbol))
+        return null;
+
+      const start = cursor.index;
+
+      cursor.advance(symbol.length);
+
+      return {
+        type: resolveScriptPunctuator(symbol),
+        source: symbol,
+        start,
+        end: start + symbol.length,
       };
     },
   ];
 
-  private readonly cursor;
+  // Builds the reader for a value's closing terminator ("}}" or the quote it opened with).
+  // It goes first in the list, so the terminator wins over every other reader.
+  private static closing(value: string): ScriptReader {
+    return function terminator(cursor) {
+      const match = cursor.check(value);
+
+      if(match == null)
+        return null;
+
+      const start = cursor.index;
+
+      cursor.advance(match.length);
+
+      return {
+        type: "terminator",
+        value: match,
+        source: match,
+        start,
+        end: start + match.length,
+      };
+    };
+  }
+
+  // Splits one script value into tokens, stopping at `terminator` if one is given.
+  static exec(source: string, start = 0, terminator: string | null = null) {
+    return new ScriptLexer(source, start, terminator).execute();
+  }
+
+  protected readonly readers;
   private readonly start;
   private readonly terminator;
-  private tokens?: ScriptToken[];
 
-  constructor(source: string, start = 0, terminator: string | null = null) {
-    this.cursor = new ScriptCursor(source, start);
+  private constructor(source: string, start: number, terminator: string | null) {
+    super(new Cursor<ScriptCursorMode>(source, start, "default"));
+
+    this.readers = terminator == null
+      ? ScriptLexer.readers
+      : [ScriptLexer.closing(terminator), ...ScriptLexer.readers];
     this.start = start;
     this.terminator = terminator;
   }
 
-  execute() {
-    if(!this.tokens) {
-      this.tokens = [];
+  // Whitespace is skipped; anything else no reader claimed is an error.
+  protected unclaimed() {
+    const space = this.cursor.check(/^\s+/);
 
-      while(!this.cursor.done) {
-        if(this.terminator != null) {
-          const match = this.cursor.check(this.terminator);
+    if(!space)
+      throw new Error(`Unexpected "${this.cursor.source.slice(this.cursor.index, this.cursor.index + 1)}" at ${this.cursor.index}.`);
 
-          if(match != null) {
-            this.tokens.push({
-              type: "terminator",
-              value: match,
-              source: match,
-              start: this.cursor.index,
-              end: this.cursor.index + match.length,
-            });
-  
-            break;
-          }
-        }
-
-        const space = this.cursor.check(/^\s+/);
-
-        if(space) {
-          this.cursor.advance(space[0].length);
-
-          continue;
-        }
-
-        const position = this.cursor.index;
-        const token = this.read();
-
-        if(!token)
-          throw new Error(`Unexpected "${this.cursor.source.slice(position, position + 1)}" at ${position}.`);
-
-        if(this.cursor.index <= position)
-          throw new Error("Lexer reader did not advance the cursor.");
-
-        this.tokens.push(token);
-      }
-
-      if(this.terminator && !this.cursor.check(this.terminator))
-        throw new Error(`The value starting at ${this.start} is missing its closing ${this.terminator}.`);
-    }
-
-    return this.tokens;
+    this.cursor.advance(space[0].length);
   }
 
-  private read() {
-    for(const reader of ScriptLexer.readers) {
-      const token = reader(this.cursor);
+  // The value ends at its terminator; the template lexer takes over from there.
+  protected halted() {
+    return this.terminated();
+  }
 
-      if(token)
-        return token;
-    }
+  protected finish() {
+    if(this.terminator != null && !this.terminated())
+      throw new Error(`The value starting at ${this.start} is missing its closing ${this.terminator}.`);
+  }
 
-    return null;
+  private terminated() {
+    return this.tokens.at(-1)?.type == "terminator";
   }
 }

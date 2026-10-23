@@ -8,7 +8,6 @@
     "#!": "./build/index.js",
     "#/index": null,
     "#/*": "./build/*.js",
-    "#internal/*": "./build/internal/*.js",
     "#parser": "./build/parser/index.js",
     "#parser/index": null,
     "#parser/*": "./build/parser/*.js",

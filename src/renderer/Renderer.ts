@@ -1,4 +1,5 @@
-import { TemplateParser, type TemplateNode, type TemplateNodeMap } from "#parser";
+import type { TemplateNode, TemplateNodeMap } from "#parser";
+import TemplateParser from "#parser/TemplateParser";
 import type { EntityBuilderMap } from "#renderer";
 import CommentEntity from "#renderer/CommentEntity";
 import ElementEntity from "#renderer/ElementEntity";
@@ -7,8 +8,6 @@ import InterpolationEntity from "#renderer/InterpolationEntity";
 import TextEntity from "#renderer/TextEntity";
 
 export default class Renderer {
-  private static instance?: Renderer;
-
   private static readonly builders: EntityBuilderMap = {
     comment(node) {
       return new CommentEntity(node.content);
@@ -21,39 +20,21 @@ export default class Renderer {
     },
     text(node) {
       return new TextEntity(node.content);
-    }
+    },
   };
 
-  constructor() {
-    if(Renderer.instance)
-      return Renderer.instance;
-
-    Renderer.instance = this;
-  }
-
-  private static build<TNodeType extends keyof TemplateNodeMap>(type: TNodeType, node: TemplateNodeMap[TNodeType]) {
-    return Renderer.builders[type](node);
-  }
-
-  static render(template: string, start?: number): Entity[];
-  static render(nodes: TemplateNode[]): Entity[];
-  static render(templateOrNodes: string | TemplateNode[], start = 0) {
-    return typeof templateOrNodes == "string"
-      ? new Renderer().render(templateOrNodes, start)
-      : new Renderer().render(templateOrNodes);
-  }
-
-  render(template: string, start?: number): Entity[];
-  render(nodes: TemplateNode[]): Entity[];
-  render(templateOrNodes: string | TemplateNode[], start = 0) {
-    const entities = Array<Entity>();
+  static exec(template: string, start?: number): Entity[];
+  static exec(nodes: readonly TemplateNode[]): Entity[];
+  static exec(templateOrNodes: string | readonly TemplateNode[], start = 0): Entity[] {
     const nodes = typeof templateOrNodes == "string"
-      ? new TemplateParser(templateOrNodes, start).execute()
+      ? TemplateParser.exec(templateOrNodes, start).nodes
       : templateOrNodes;
 
-    for(const node of nodes)
-      entities.push(Renderer.build(node.type, node));
-    
-    return entities;
+    return nodes.map(node => Renderer.build(node.type, node));
+  }
+
+  // Same pattern as the parsers' refine(): one shared TNodeType proves builder and node match.
+  private static build<TNodeType extends keyof TemplateNodeMap>(type: TNodeType, node: TemplateNodeMap[TNodeType]): Entity {
+    return Renderer.builders[type](node);
   }
 }

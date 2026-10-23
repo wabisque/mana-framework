@@ -1,18 +1,24 @@
-import { isCustomDirective, validateDirective } from "#internal/directive";
-import { regexGroup } from "#internal/regex";
-import {
-  type ScriptExtract,
-  type TemplateCustomDirective,
-  type TemplateDirectiveModifiers,
-  type TemplateIfDirective,
-  type TemplateReader,
-  type TemplateToken,
+import type {
+  TemplateCustomDirective,
+  TemplateDirectiveDraft,
+  TemplateDirectiveModifiers,
+  TemplateCursorMode,
+  TemplateReader,
+  TemplateToken,
 } from "#parser";
+import Cursor from "#parser/Cursor";
+import Lexer from "#parser/Lexer";
 import ScriptParser from "#parser/ScriptParser";
-import TemplateCursor from "#parser/TemplateCursor";
-import { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#utilities";
+import {
+  conformsToDirective,
+  directiveStandardRegex,
+  isDirectiveName,
+  resolveDirectiveAlias,
+} from "#utilities/directive";
+import { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#utilities/dom";
+import { regexGroup } from "#utilities/regex";
 
-export default class TemplateLexer {
+export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMode> {
   private static readonly readers: readonly TemplateReader[] = [
     function interpolation(cursor) {
       if(cursor.mode != "default")
@@ -24,8 +30,7 @@ export default class TemplateLexer {
         return null;
 
       const start = cursor.index;
-      const value = new ScriptParser(cursor.source, start + match.length, "}}")
-        .execute();
+      const value = ScriptParser.exec(cursor.source, start + match.length, "}}");
       const end = value.end;
       const source = cursor.source.slice(start, end);
 
@@ -43,18 +48,18 @@ export default class TemplateLexer {
       if(cursor.mode != "default")
         return null;
 
-      const match = cursor.check(/^<!--([\s\S]*?)(?:-->|$)/);
+      const match = cursor.check(/^<!--(?<content>[\s\S]*?)(?:(?<tail>-->)|$)/);
 
       if(!match)
         return null;
 
-      if(!match[0].endsWith("-->"))
+      if(match.groups?.tail == null)
         throw new Error("Unclosed comment.");
 
       const start = cursor.index;
       const source = match[0];
       const end = start + source.length;
-      const content = match[1] ?? "";
+      const content = match.groups?.content ?? "";
 
       cursor.advance(source.length);
 
@@ -70,7 +75,7 @@ export default class TemplateLexer {
       if(cursor.mode != "default")
         return null;
 
-      const match = cursor.check(/^<([A-Za-z][A-Za-z\d]*(?:-[A-Za-z\d]*)*)/);
+      const match = cursor.check(/^<(?<tag>[A-Za-z][A-Za-z\d]*(?:-[A-Za-z\d]*)*)/);
 
       if(!match)
         return null;
@@ -78,7 +83,7 @@ export default class TemplateLexer {
       const start = cursor.index;
       const source = match[0];
       const end = start + source.length;
-      const tag = regexGroup(match, 1);
+      const tag = regexGroup(match, "tag");
       const name = normaliseTag(tag);
       const kind = isHTMLTag(tag) ? "element" : "component";
       const isVoid = isVoidHTMLTag(tag);
@@ -101,7 +106,7 @@ export default class TemplateLexer {
       if(cursor.mode != "parameter")
         return null;
 
-      const match = cursor.check(/^\s*(\/?)>/);
+      const match = cursor.check(/^\s*(?<seal>\/?)>/);
 
       if(!match)
         return null;
@@ -109,7 +114,7 @@ export default class TemplateLexer {
       const start = cursor.index;
       const source = match[0];
       const end = start + source.length;
-      const sealed = !!match[1];
+      const sealed = !!match.groups?.seal;
 
       cursor.advance(source.length);
       cursor.switch("default");
@@ -126,72 +131,62 @@ export default class TemplateLexer {
       if(cursor.mode != "parameter")
         return null;
 
-      const match = cursor.check(/^\s+m-([a-z]+)(?:\s*(=)\s*(["'`])?)?/);
+      const match = cursor.check(directiveStandardRegex());
 
       if(!match)
         return null;
 
       const start = cursor.index;
-      const offset = start + match[0].length;
-      const assigned = !!match[3];
-      const quote = match[4];
-      let value: ScriptExtract | null = null;
-
-      if(assigned)
-        value = new ScriptParser(cursor.source, offset, quote).execute();
-
-      const name = regexGroup(match, 1);
-      const argument = null;
-
-      if(!validateDirective(name, argument, value))
-        return null;
-
-      const end = value?.end ?? (start + match[0].length);
+      const name = match.groups?.name ?? resolveDirectiveAlias(regexGroup(match, "alias"));
+      const argument = match.groups?.argument ?? null;
+      const modifiers: TemplateDirectiveModifiers = Object.fromEntries(
+        (match.groups?.modifiers ?? "")
+          .split(".")
+          .filter(Boolean)
+          .map(modifier => [modifier, true] as const),
+      );
+      const quote = match.groups?.quote;
+      const value = quote != null
+        ? ScriptParser.exec(cursor.source, start + match[0].length, quote)
+        : null;
+      const end = value?.end ?? start + match[0].length;
       const source = cursor.source.slice(start, end);
-      const modifiers: TemplateDirectiveModifiers = {};
+      const draft = {
+        type: "directive",
+        name,
+        argument,
+        value,
+        modifiers,
+        isCustom: false,
+        source,
+        start,
+        end,
+      } satisfies TemplateDirectiveDraft;
+
+      if(isDirectiveName(name)) {
+        // The guard narrows `draft` to the built-in directive's exact shape.
+        if(!conformsToDirective(name, draft))
+          throw new Error(`m-${name} doesn't match its definition (at ${start}).`);
+
+        cursor.advance(source.length);
+
+        return draft;
+      }
 
       cursor.advance(source.length);
 
-      switch(name) {
-        case "if":
-          if(!value)
-            throw new Error(`m-if needs a value (at ${start}).`);
-
-          return {
-            type: "directive",
-            name,
-            argument,
-            value,
-            modifiers: {},
-            tag: "control",
-            isCustom: false,
-            source,
-            start,
-            end,
-          } satisfies TemplateIfDirective;
-        default:
-          if(!isCustomDirective(name))
-            throw new Error(`m-${name} isn't supported yet (at ${start}).`);
-
-          return {
-            type: "directive",
-            name,
-            argument,
-            value,
-            modifiers,
-            tag: null,
-            isCustom: true,
-            source,
-            start,
-            end,
-          } satisfies TemplateCustomDirective;
-      }
+      return {
+        ...draft,
+        isCustom: true,
+      } satisfies TemplateCustomDirective;
     },
     function attribute(cursor) {
       if(cursor.mode != "parameter")
         return null;
 
-      const match = cursor.check(/^\s+([^"'`=/>\s]+)(?:\s*=\s*(?:([^"'`=/>\s]+)|"([^"]*)"|'([^']*)'|`([^`]*)`))?/);
+      const match = cursor.check(
+        /^\s+(?<key>[^"'`=/>\s]+)(?:\s*=\s*(?:(?<value>[^"'`=/>\s]+)|"(?<value>[^"]*)"|'(?<value>[^']*)'|`(?<value>[^`]*)`))?/
+      );
 
       if(!match)
         return null;
@@ -199,8 +194,8 @@ export default class TemplateLexer {
       const start = cursor.index;
       const source = match[0];
       const end = start + source.length;
-      const key = regexGroup(match, 1);
-      const value = match[2] || match[3] || match[4] || match[5] || null;
+      const key = regexGroup(match, "key");
+      const value = match.groups?.value ?? null;
 
       cursor.advance(source.length);
 
@@ -217,7 +212,7 @@ export default class TemplateLexer {
       if(cursor.mode != "default")
         return null;
 
-      const match = cursor.check(/^<\/([A-Za-z][A-Za-z\d]*(?:-[A-Za-z\d]*)*)\s*>/);
+      const match = cursor.check(/^<\/(?<tag>[A-Za-z][A-Za-z\d]*(?:-[A-Za-z\d]*)*)\s*>/);
 
       if(!match)
         return null;
@@ -225,7 +220,7 @@ export default class TemplateLexer {
       const start = cursor.index;
       const source = match[0];
       const end = start + source.length;
-      const tag = regexGroup(match, 1);
+      const tag = regexGroup(match, "tag");
 
       cursor.advance(source.length);
 
@@ -236,73 +231,56 @@ export default class TemplateLexer {
         start,
         end,
       };
-    }
+    },
   ];
 
-  private readonly cursor;
+  // Splits a template into tokens. Anything no reader claims becomes text.
+  static exec(source: string, start = 0): TemplateToken[] {
+    return new TemplateLexer(source, start).execute();
+  }
+
+  protected readonly readers;
   private notch;
-  private tokens?: TemplateToken[];
 
-  constructor(source: string, start = 0) {
-  this.cursor = new TemplateCursor(source, start);
+  private constructor(source: string, start: number) {
+    super(new Cursor<TemplateCursorMode>(source, start, "default"));
+
     this.notch = start;
+    this.readers = TemplateLexer.readers;
   }
 
-  execute() {
-    if(!this.tokens) {
-      this.tokens = [];
+  // Unclaimed characters are text: step over them and let flush() collect the run.
+  protected unclaimed() {
+    if(this.cursor.mode != "default")
+      throw new Error(`Invalid character at ${this.cursor.index}.`);
 
-      while(!this.cursor.done) {
-        const position = this.cursor.index;
-        const token = this.read();
-
-        if(token) {
-          this.flush(token.start);
-
-          if(this.cursor.index <= position)
-            throw new Error("Lexer reader did not advance the cursor.");
-
-          this.tokens.push(token);
-          this.notch = this.cursor.index;
-        } else {
-          if(this.cursor.mode != "default")
-            throw new Error("Invalid character.")
-  
-          this.cursor.advance();
-        }
-      }
-
-      this.flush();
-    }
-
-    return this.tokens;
+    this.cursor.advance();
   }
 
-  private flush(end = this.cursor.index) {
-    if(!this.tokens)
-      throw new Error("Lexer has not been executed yet.");
+  // Before a token goes in, the text run in front of it goes in first.
+  protected claimed(token: TemplateToken) {
+    this.flush(token.start);
 
-    if(end > this.notch) {
-      const source = this.cursor.source.slice(this.notch, end);
-
-      this.tokens.push({
-        type: "text",
-        content: source,
-        source,
-        start: this.notch,
-        end,
-      });
-    }
+    this.notch = token.end;
   }
 
-  private read() {
-    for(const reader of TemplateLexer.readers) {
-      const token = reader(this.cursor);
+  protected finish() {
+    this.flush(this.cursor.index);
+  }
 
-      if(token)
-        return token;
-    }
+  // Emits whatever sits between the last token and `end` as a text token.
+  private flush(end: number) {
+    if(end <= this.notch)
+      return;
 
-    return null;
+    const source = this.cursor.source.slice(this.notch, end);
+
+    this.tokens.push({
+      type: "text",
+      content: source,
+      source,
+      start: this.notch,
+      end,
+    });
   }
 }

@@ -1,221 +1,256 @@
-import type ScriptCursor from "#parser/ScriptCursor";
+import type Cursor from "#parser/Cursor";
 import type ScriptStage from "#parser/ScriptStage";
-import type TemplateCursor from "#parser/TemplateCursor";
 import type TemplateStage from "#parser/TemplateStage";
+import type { BuiltinDirective } from "#utilities/directive";
 
-export { default as ScriptCursor } from "#parser/ScriptCursor";
+export { default as Cursor } from "#parser/Cursor";
+export { default as Lexer } from "#parser/Lexer";
+export { default as Parser } from "#parser/Parser";
 export { default as ScriptLexer } from "#parser/ScriptLexer";
+export { default as ScriptParser } from "#parser/ScriptParser";
 export { default as ScriptStage } from "#parser/ScriptStage";
-export { default as TemplateCursor } from "#parser/TemplateCursor";
+export { default as Stage } from "#parser/Stage";
 export { default as TemplateLexer } from "#parser/TemplateLexer";
 export { default as TemplateParser } from "#parser/TemplateParser";
 export { default as TemplateStage } from "#parser/TemplateStage";
 
+// Where a token or node sits in the source it came from.
+export interface SourceSpan {
+  source: string;
+  start: number;
+  end: number;
+}
+
+/* ---------- shared ---------- */
+
+// What a parser hands back: its result, plus where in the source it came from.
+export type ParseExtract = ScriptExtract | TemplateExtract;
+
+// Turns the text at the cursor into a token, or returns null to let the next reader try.
+export type Reader<TToken extends Token, TMode extends string> = (cursor: Cursor<TMode>) => TToken | null;
+
+// Applies one token to a stage.
+export type Refiner<TStage, TToken> = (stage: TStage, token: TToken) => void;
+
+// One refiner per token type, each receiving exactly its own token.
+export type RefinerMap<TToken extends Token, TStage> = { [TType in keyof TokenMap<TToken>]: Refiner<TStage, TokenMap<TToken>[TType]> };
+
+export interface Token extends SourceSpan {
+  type: string;
+}
+
+// Every token type keyed by its `type`: { attribute: TemplateAttribute, comment: TemplateComment, ... }
+export type TokenMap<TToken extends Token> = { [TMember in TToken as TMember["type"]]: TMember };
+
+/* ---------- script ---------- */
+
 export type ScriptCursorMode = "default";
 
-export interface ScriptExtract {
+export interface ScriptExtract extends SourceSpan {
   node: ScriptNode;
   terminator: ScriptTerminator | null;
-  source: string;
-  start: number;
-  end: number;
 }
 
-export interface ScriptIdentifier {
+export interface ScriptIdentifier extends SourceSpan {
   type: "identifier";
   name: string;
-  source: string;
-  start: number;
-  end: number;
 }
 
-export interface ScriptKeyword {
+export interface ScriptKeyword extends SourceSpan {
   type: "keyword";
   name: string;
-  source: string;
-  start: number;
-  end: number;
 }
 
-export type ScriptNode = ScriptIdentifier;
+export type ScriptCloseBrace = ScriptPunctuator<"close_brace">;
 
-export type ScriptReader<TToken extends ScriptToken = ScriptToken> = (cursor: ScriptCursor
-) => TToken | null;
+export type ScriptColon = ScriptPunctuator<"colon">;
 
-export type ScriptRefiner<TToken extends ScriptToken = ScriptToken> = (stage: ScriptStage, token: TToken) => void;
+export type ScriptComma = ScriptPunctuator<"comma">;
 
-export type ScriptRefinerMap = { [TKey in keyof ScriptTokenMap]: ScriptRefiner<ScriptTokenMap[TKey]> };
+// The stage's bookkeeping. The root frame is the value itself; each `{` opens an object frame on
+// top of it, and its `}` closes it again, like open elements in TemplateStage.
+export type ScriptFrame = ScriptObjectFrame | ScriptRootFrame;
 
-export type ScriptStageMode = "operand" | "operator";
+export type ScriptNode = ScriptIdentifier
+  | ScriptObject
+  | ScriptString;
 
-export interface ScriptTerminator {
+export interface ScriptObject extends SourceSpan {
+  type: "object";
+  properties: ScriptProperty[];
+}
+
+export interface ScriptObjectFrame {
+  kind: "object";
+  mode: ScriptStageMode;
+  key: ScriptPropertyKey | null;
+  value: ScriptNode | null;
+  properties: ScriptProperty[];
+  start: number;
+}
+
+export type ScriptOpenBrace = ScriptPunctuator<"open_brace">;
+
+export interface ScriptProperty extends SourceSpan {
+  type: "property";
+  key: ScriptPropertyKey;
+  value: ScriptNode;
+  shorthand: boolean;
+}
+
+export type ScriptPropertyKey = ScriptIdentifier | ScriptString;
+
+// Punctuation carries no data beyond its type and position.
+export interface ScriptPunctuator<TType extends ScriptPunctuatorType> extends SourceSpan {
+  type: TType;
+}
+
+export type ScriptPunctuatorType = "close_brace" | "colon" | "comma" | "open_brace";
+
+export type ScriptReader<TToken extends ScriptToken = ScriptToken> = Reader<TToken, ScriptCursorMode>;
+
+export type ScriptRefiner<TToken extends ScriptToken = ScriptToken> = Refiner<ScriptStage, TToken>;
+
+export type ScriptRefinerMap = RefinerMap<ScriptToken, ScriptStage>;
+
+export interface ScriptRootFrame {
+  kind: "root";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+}
+
+// What the innermost frame expects next. "key" and "colon" only occur inside an object.
+export type ScriptStageMode = "colon" | "key" | "operand" | "operator";
+
+export interface ScriptString extends SourceSpan {
+  type: "string";
+  value: string;
+}
+
+export interface ScriptTerminator extends SourceSpan {
   type: "terminator";
   value: string;
-  source: string;
-  start: number;
-  end: number;
 }
 
-export type ScriptToken = ScriptIdentifier | ScriptKeyword | ScriptTerminator;
+export type ScriptToken = ScriptCloseBrace
+  | ScriptColon
+  | ScriptComma
+  | ScriptIdentifier
+  | ScriptKeyword
+  | ScriptOpenBrace
+  | ScriptString
+  | ScriptTerminator;
 
-export type ScriptTokenMap = { [TToken in ScriptToken as TToken["type"]]: TToken };
+export type ScriptTokenMap = TokenMap<ScriptToken>;
 
-export interface TemplateAttribute {
+/* ---------- template ---------- */
+
+export interface TemplateAttribute extends SourceSpan {
   type: "attribute";
   key: string;
   value: string | null;
-  source: string;
-  start: number;
-  end: number;
 }
 
-export type TemplateBindDirective = TemplateBindPointDirective | TemplateBindSpeadDirective;
+export type TemplateBindDirective = BuiltinDirective<"bind">;
 
-export interface TemplateBindPointDirective {
-  type: "directive";
-  name: "bind";
-  argument: string | ScriptExtract;
-  value: ScriptExtract | null;
-  modifiers: {};
-  tag: null;
-  isCustom: false;
-  source: string;
-  start: number;
-  end: number;
-}
-
-export interface TemplateBindSpeadDirective {
-  type: "directive";
-  name: "bind";
-  argument: null;
-  value: ScriptExtract;
-  modifiers: {};
-  tag: null;
-  isCustom: false;
-  source: string;
-  start: number;
-  end: number;
-}
-
-export interface TemplateComment {
+export interface TemplateComment extends SourceSpan {
   type: "comment";
   content: string;
-  source: string;
-  start: number;
-  end: number;
 }
 
 export type TemplateCursorMode = "default" | "parameter";
 
-export interface TemplateCustomDirective {
+export interface TemplateCustomDirective extends TemplateDirectiveDraft {
+  isCustom: true;
+}
+
+export type TemplateDirective = BuiltinDirective | TemplateCustomDirective;
+
+// The anatomy every directive shares, before its definition is checked.
+export interface TemplateDirectiveDraft extends SourceSpan {
   type: "directive";
   name: string;
-  argument: null;
+  argument: string | null;
   value: ScriptExtract | null;
   modifiers: TemplateDirectiveModifiers;
-  tag: null;
-  isCustom: true;
-  source: string;
-  start: number;
-  end: number;
+  isCustom: boolean;
 }
 
-export type TemplateDirective = TemplateBindDirective | TemplateCustomDirective | TemplateIfDirective;
-
-export interface TemplateDirectiveModifiers {
-  [key: string]: true;
-}
+export type TemplateDirectiveModifiers = Readonly<Record<string, true>>;
 
 export type TemplateDocument = TemplateElement;
 
-export interface TemplateDocumentBuffer {
+export interface TemplateDocumentHead {
   startTag: TemplateStartTag;
   parameters: TemplateParameter[];
 }
 
-export interface TemplateElement {
+export interface TemplateElement extends SourceSpan, TemplateDocumentHead {
   type: "element";
-  startTag: TemplateStartTag;
   tagCap: TemplateTagCap;
   endTag: TemplateEndTag | null;
-  parameters: TemplateParameter[];
   children: TemplateNode[];
-  source: string;
-  start: number;
-  end: number;
 }
 
-export interface TemplateEndTag {
+export interface TemplateEndTag extends SourceSpan {
   type: "end_tag";
   tag: string;
-  source: string;
-  start: number;
-  end: number;
 }
 
-export interface TemplateIfDirective {
-  type: "directive";
-  name: "if";
-  argument: null;
-  value: ScriptExtract;
-  modifiers: {};
-  tag: "control";
-  isCustom: false;
-  source: string;
-  start: number;
-  end: number;
+export type TemplateIfDirective = BuiltinDirective<"if">;
+
+// The nodes of a template, plus the span of source they were parsed from.
+export interface TemplateExtract extends SourceSpan {
+  nodes: TemplateNode[];
 }
 
-export interface TemplateInterpolation {
+export interface TemplateInterpolation extends SourceSpan {
   type: "interpolation";
   value: ScriptExtract;
-  source: string;
-  start: number;
-  end: number;
 }
 
-export type TemplateNode = TemplateComment | TemplateDocument | TemplateInterpolation | TemplateText;
+export type TemplateNode = TemplateComment
+  | TemplateDocument
+  | TemplateInterpolation
+  | TemplateText;
 
+// Every node type keyed by its `type`.
 export type TemplateNodeMap = { [TNode in TemplateNode as TNode["type"]]: TNode };
 
 export type TemplateParameter = TemplateAttribute | TemplateDirective;
 
-export type TemplateReader<TToken extends TemplateToken = TemplateToken> = (cursor: TemplateCursor
-) => TToken | null;
+export type TemplateReader<TToken extends TemplateToken = TemplateToken> = Reader<TToken, TemplateCursorMode>;
 
-export type TemplateRefiner<TToken extends TemplateToken = TemplateToken> = (stage: TemplateStage, token: TToken) => void;
+export type TemplateRefiner<TToken extends TemplateToken = TemplateToken> = Refiner<TemplateStage, TToken>;
 
-export type TemplateRefinerMap = { [TKey in keyof TemplateTokenMap]: TemplateRefiner<TemplateTokenMap[TKey]> };
+export type TemplateRefinerMap = RefinerMap<TemplateToken, TemplateStage>;
 
-export interface TemplateStartTag {
+export interface TemplateStartTag extends SourceSpan {
   type: "start_tag";
   kind: TemplateTagKind;
   tag: string;
   name: string;
   isVoid: boolean;
-  source: string;
-  start: number;
-  end: number;
 }
 
-export interface TemplateTagCap {
+export interface TemplateTagCap extends SourceSpan {
   type: "tag_cap";
   sealed: boolean;
-  source: string;
-  start: number;
-  end: number;
 }
 
 export type TemplateTagKind = "artefact" | "component" | "element";
 
-export interface TemplateText {
+export interface TemplateText extends SourceSpan {
   type: "text";
   content: string;
-  source: string;
-  start: number;
-  end: number;
 }
 
-export type TemplateToken = TemplateComment | TemplateEndTag | TemplateInterpolation | TemplateParameter | TemplateStartTag | TemplateTagCap | TemplateText;
+export type TemplateToken = TemplateComment
+  | TemplateEndTag
+  | TemplateInterpolation
+  | TemplateParameter
+  | TemplateStartTag
+  | TemplateTagCap
+  | TemplateText;
 
-export type TemplateTokenMap = { [TToken in TemplateToken as TToken["type"]]: TToken };
+export type TemplateTokenMap = TokenMap<TemplateToken>;

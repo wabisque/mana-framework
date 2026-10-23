@@ -1,15 +1,15 @@
 import type {
-  TemplateNode,
+  TemplateExtract,
   TemplateRefinerMap,
   TemplateToken,
-  TemplateTokenMap,
 } from "#parser";
+import Parser from "#parser/Parser";
 import TemplateLexer from "#parser/TemplateLexer";
 import TemplateStage from "#parser/TemplateStage";
 
-export default class TemplateParser {
-  private static readonly cache = new Map<string, TemplateNode[]>();
-  
+export default class TemplateParser extends Parser<TemplateToken, TemplateStage, TemplateExtract> {
+  private static readonly cache = new Map<string, TemplateExtract>();
+
   private static readonly refiners: TemplateRefinerMap = {
     attribute(stage, token) {
       stage.parameter(token);
@@ -37,37 +37,30 @@ export default class TemplateParser {
     },
   };
 
-  private nodes?: TemplateNode[];
-  private readonly pointer: string;
-  private readonly stage: TemplateStage;
-  private readonly tokens: TemplateToken[];
+  // Parses a template once; later calls with the same source and start get the cached extract.
+  // Only successful parses are cached, so a failed template can be fixed and parsed again.
+  static exec(source: string, start = 0) {
+    const pointer = JSON.stringify([source, start]);
+    let extract = TemplateParser.cache.get(pointer);
 
-  constructor(source: string, start = 0) {
-    this.pointer = JSON.stringify([source, start]);
-    this.stage = new TemplateStage;
-    this.tokens = new TemplateLexer(source, start).execute();
-  }
+    if(!extract) {
+      extract = new TemplateParser(source, start).execute();
 
-  private static refine<TTokenType extends keyof TemplateTokenMap>(type: TTokenType, stage: TemplateStage, token: TemplateTokenMap[TTokenType]) {
-    TemplateParser.refiners[type](stage, token);
-  }
-
-  execute() {
-    if(!this.nodes) {
-      const existingNodes = TemplateParser.cache.get(this.pointer);
-
-      if(existingNodes)
-        this.nodes = existingNodes;
-      else {
-        for(const token of this.tokens)
-          TemplateParser.refine(token.type, this.stage, token);
-      
-        this.nodes = this.stage.end();
-
-        TemplateParser.cache.set(this.pointer, this.nodes);
-      }
+      TemplateParser.cache.set(pointer, extract);
     }
 
-    return this.nodes;
+    return extract;
+  }
+
+  protected readonly refiners;
+
+  private constructor(source: string, start: number) {
+    super(TemplateLexer.exec(source, start), new TemplateStage(source, start));
+
+    this.refiners = TemplateParser.refiners;
+  }
+
+  protected refine(token: TemplateToken) {
+    this.dispatch(token.type, token);
   }
 }

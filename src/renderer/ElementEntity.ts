@@ -1,4 +1,4 @@
-import type { TemplateNode, TemplateParameter } from "#parser";
+import type { RenderScope, TagUsage } from "#renderer";
 import Entity from "#renderer/Entity";
 import Renderer from "#renderer/Renderer";
 import { unreachable } from "#utilities/core";
@@ -8,12 +8,12 @@ export default class ElementEntity extends Entity {
   private readonly parameters;
   private readonly root;
 
-  constructor(tag: string, parameters: readonly TemplateParameter[], children: readonly TemplateNode[]) {
+  constructor(name: string, scope: RenderScope, usage: TagUsage) {
     super();
 
-    this.root = document.createElement(tag);
-    this.parameters = parameters;
-    this.children = Renderer.exec(children);
+    this.root = document.createElement(name);
+    this.parameters = usage.parameters;
+    this.children = Renderer.exec(usage.children, scope);
   }
 
   mount(parent: ParentNode, anchor: Node | null = null) {

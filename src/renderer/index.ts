@@ -1,5 +1,6 @@
-import type { TemplateNode, TemplateNodeMap } from "#parser";
+import type { TemplateNode, TemplateNodeMap, TemplateParameter } from "#parser";
 import type Entity from "#renderer/Entity";
+import type { ComponentRegistry } from "#utilities/component";
 
 export { default as CommentEntity } from "#renderer/CommentEntity";
 export { default as ComponentEntity } from "#renderer/ComponentEntity";
@@ -9,6 +10,27 @@ export { default as InterpolationEntity } from "#renderer/InterpolationEntity";
 export { default as Renderer } from "#renderer/Renderer";
 export { default as TextEntity } from "#renderer/TextEntity";
 
-export type EntityBuilder<TNode extends TemplateNode = TemplateNode> = (node: TNode) => Entity;
+export type EntityBuilder<TNode extends TemplateNode = TemplateNode> = (node: TNode, scope: RenderScope) => Entity;
 
 export type EntityBuilderMap = { [TKey in keyof TemplateNodeMap]: EntityBuilder<TemplateNodeMap[TKey]> };
+
+// What a template is built against. Each component instance makes one for its own template;
+// an element's children share the scope of the template they're written in.
+// Later it also carries the setup() bindings that expressions are evaluated against (R3/R4).
+export interface RenderScope {
+  components: ComponentRegistry;   // the owning component's local components
+  globals: ComponentRegistry;      // the app-wide ones
+}
+
+// What a component instance is handed: the tag it was used at, or, for the root, which has no tag,
+// just the template read from its mount target. So the tag's fields are optional here.
+export interface ComponentUsage extends Partial<TagUsage> {
+  template?: string;
+}
+
+// What a component tag carried where it was used. Kept for props (C2), slots (C9) and
+// attribute fallthrough (C10); nothing reads it yet.
+export interface TagUsage {
+  parameters: readonly TemplateParameter[];
+  children: readonly TemplateNode[];
+}

@@ -195,12 +195,16 @@ export interface TemplateAttribute extends SourceSpan {
   value: string | null;
 }
 
+export type TemplateArtefact = TemplateTag<"artefact">;
+
 export type TemplateBindDirective = BuiltinDirective<"bind">;
 
 export interface TemplateComment extends SourceSpan {
   type: "comment";
   content: string;
 }
+
+export type TemplateComponent = TemplateTag<"component">;
 
 export type TemplateCursorMode = "default" | "parameter";
 
@@ -222,23 +226,11 @@ export interface TemplateDirectiveDraft extends SourceSpan {
 
 export type TemplateDirectiveModifiers = Readonly<Record<string, true>>;
 
-export type TemplateDocument = TemplateElement;
-
-export interface TemplateDocumentHead {
-  startTag: TemplateStartTag;
-  parameters: TemplateParameter[];
-}
-
-export interface TemplateElement extends SourceSpan, TemplateDocumentHead {
-  type: "element";
-  tagCap: TemplateTagCap;
-  endTag: TemplateEndTag | null;
-  children: TemplateNode[];
-}
+export type TemplateElement = TemplateTag<"element">;
 
 export interface TemplateEndTag extends SourceSpan {
   type: "end_tag";
-  tag: string;
+  tagName: string;
 }
 
 export type TemplateIfDirective = BuiltinDirective<"if">;
@@ -254,7 +246,7 @@ export interface TemplateInterpolation extends SourceSpan {
 }
 
 export type TemplateNode = TemplateComment
-  | TemplateDocument
+  | TemplateTag
   | TemplateInterpolation
   | TemplateText;
 
@@ -276,14 +268,35 @@ export type TemplateRefinerMap = RefinerMap<TemplateToken, TemplateStage>;
 export interface TemplateStartTag extends SourceSpan {
   type: "start_tag";
   kind: TemplateTagKind;
-  tag: string;
+  tagName: string;
   name: string;
   isVoid: boolean;
+}
+
+// Anything written as a tag: a native element, a component, or an artefact (a built-in component).
+// One node type per kind, worked out from TemplateTagKind, so a new kind needs no new interface:
+// TemplateTag<"component"> is the component node, and TemplateTag on its own is the union of all three.
+export type TemplateTag<TKind extends TemplateTagKind = TemplateTagKind> = { [TKey in TKind]: TemplateTagShape<TKey> }[TKind];
+
+// The fields every tag node has, for one kind. It's an interface rather than an inline object type
+// because `children` refers back to TemplateNode, which includes TemplateTag: TypeScript resolves an
+// interface's members lazily, so the cycle is fine here but not inside a type alias.
+export interface TemplateTagShape<TKind extends TemplateTagKind> extends TemplateTagHead, SourceSpan {
+  type: TKind;
+  tagCap: TemplateTagCap;
+  endTag: TemplateEndTag | null;
+  children: TemplateNode[];
 }
 
 export interface TemplateTagCap extends SourceSpan {
   type: "tag_cap";
   sealed: boolean;
+}
+
+// A tag up to its `>`: what the stage holds while the tag's parameters are still arriving.
+export interface TemplateTagHead {
+  startTag: TemplateStartTag;
+  parameters: TemplateParameter[];
 }
 
 export type TemplateTagKind = "artefact" | "component" | "element";

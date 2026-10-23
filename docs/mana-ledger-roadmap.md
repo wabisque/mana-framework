@@ -33,13 +33,22 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - Each lexer and parser is used through its static `exec()`.
 - **Directives** — a single generic reader splits `m-name:argument.modifier="value"` and the `:` alias for `m-bind`. Built-ins are defined once in `DEFINITIONS` (`src/utilities/directive.ts`). Their token types are derived from that table, and a draft is checked against its definition by the `conformsToDirective` type guard. `m-bind`, `m-if`, `m-on` and `m-model` are built in so far, with `@` as the alias for `m-on`. A definition can also list `accepts`, the script node types its value may be (this narrows the token's value type too), and `hosts`, the tag kinds and tags it may sit on, with an argument rule per host. `TemplateStage.cap()` checks hosts once the whole tag is known. Any other `m-…` name parses as a custom directive (`isCustom: true`).
 - **Script parsing** — `ScriptParser.exec(source, start, terminator?)` takes over at a directive value or `{{` and reads up to the closing quote or `}}`. It returns a `ScriptExtract`, and the template lexer resumes right after it. So far it reads identifiers, strings (escapes kept as written), object literals (nesting, shorthand properties, trailing commas) dot member access (`a.b.c`, left-nested) and the conditional operator (`a ? b : c`, right-associative). Reserved words are rejected as values but allowed as names: object keys and properties after a `.`. `ScriptStage` keeps a stack of frames, each with its own mode: the root value, one frame per open `{` (closed by its `}`, mirroring `TemplateStage`'s open elements), and one per `?`. A conditional frame has no closing token, so it's closed implicitly: once its alternate is finished, the next `,`, `}`, `:` or the end of the value closes it.
-- **Renderer** (`src/renderer/`) — `Renderer.exec()` accepts a template string or parsed nodes and builds entities: `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets attributes; directives are skipped until R3), and `ComponentEntity` for the root.
+- **Parse tree** — anything written as a tag is a `TemplateTag`. It's one of three node types, chosen by the start tag's `kind`: `element` (native), `component`, or `artefact` (a built-in component such as `<template>` or `<slot>`).
+  - The three are derived from `TemplateTagKind` by one mapped type: `TemplateTag<"component">` is the component node, and bare `TemplateTag` is the union of all three.
+  - `TemplateTagHead` (the start tag and parameters) is what the stage holds until the tag's `>`.
+  - The lexer doesn't produce `artefact` yet.
+- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets attributes; directives are skipped until R3) and `ComponentEntity`.
+  - A component node is looked up (local first, then app-wide). If it isn't registered, it falls back to an element.
+  - Each `ComponentEntity` renders its definition's template in a new scope, and keeps the tag's parameters and children (`usage`) unused until C2, C9 and C10.
+  - Artefacts throw "unimplemented".
 - **Utilities** (`src/utilities/`, all public) — `createApp`, `unreachable`, DOM tag helpers, directive helpers, `regexGroup`, and `isScriptKeyword`.
 - **Package layout** — `#`-prefixed internal imports and public subpath exports, compiled from `src/` to `build/` by `tsc` under `strict` and `noUncheckedIndexedAccess`.
 
 **Stated direction, not yet designed:** signals for reactivity.
 
-**Milestone:** `mana-project/src/App.ts` parses completely (2026-10-23): every directive value and interpolation becomes a script tree. Next: evaluating those trees and binding them to state (R3, R4, R10).
+**Milestone:** `mana-project/src/App.ts` parses completely (2026-10-23): every directive value and interpolation becomes a script tree.
+
+**In progress:** `App.ts` now registers its components, so rendering it also parses `TextField`'s template. That template doesn't parse yet: it needs `===`, `+`, `!`/`!!` and assignment (`revealed = !revealed`), so mounting the app throws until binary and unary operators exist. After that: evaluating the trees and binding them to state (R3, R4, R10).
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -76,7 +85,7 @@ No proposed answers — just the questions themselves, and which module first ra
 #### Components and app structure
 | ID | Problem | Surfaced by |
 |---|---|---|
-| C1 | How does the runtime tell a component tag apart from a native element? **Partly decided** (lookup order, what counts as native) — see log. Still open: how a non-PascalCase tag such as `text-field` finds a component registered as `TextField`; whether registered web components count as native; and where components are registered (app-wide, per component, or both). | Auth |
+| C1 | How does the runtime tell a component tag apart from a native element? **Decided** — see log. | Auth |
 | C2 | How does a component declare and receive data from its parent? | Auth |
 | C3 | How does a component communicate upward to its parent? | Auth |
 | C4 | Should two-way binding work on custom components — and if so, by what mechanism? | Auth |
@@ -205,7 +214,7 @@ interface Location { start: number; end: number }   // offsets into the template
 
 interface ElementNode {
   type: 'element';
-  tag: string;                  // exactly as written: 'form', 'TextField'
+  name: string;                  // exactly as written: 'form', 'TextField'
   parameters: Parameter[];      // in source order
   children: TemplateNode[];
   location: Location;
@@ -264,6 +273,15 @@ So `<Button>` is the component and `<button>` is the native element, and a `Butt
 - Any hyphenated name (`text-field`) comes back as a plain `HTMLElement`, never unknown, because it's a valid custom-element name. So hyphenated names don't count as native by this check; they need their own rule.
 - `svg` and `circle` come back unknown, because SVG lives in another namespace. SVG needs its own handling when it arrives.
 - The check needs a DOM, so the SFC compiler can't use it at build time; it would need a list of tag names.
+
+### C1 (rest) — Registration and resolution
+*Decided 2026-10-23.*
+
+- **Where components are registered.** Both places, as in Vue. A definition lists the components its template uses (`components: { TextField }`), and the app can register components for every template (`app.component("TextField", TextField)`). Local registrations are checked first, then app-wide ones.
+- **How `text-field` finds `TextField`.** Registrations are stored under their normalised name (`normaliseTag`), which is the same key a tag's `name` already carries. So `<TextField>` and `<text-field>` both find it.
+- **Unregistered component tags.** The tag is built as an element. A PascalCase tag with a native counterpart (`<Button>` → `<button>`) does this silently; anything else warns first. This keeps web components and custom elements working, so they need no rule of their own.
+- **Where resolution happens.** In the renderer, not the parser: the parsed tree is cached and shared, but the registry belongs to whoever uses the template. Each component instance builds its template in a `RenderScope` of its own. An element's children use the scope of the template they're written in.
+- **Parameters and children on a component tag.** Kept on the instance, unused, until props (C2), slots (C9) and attribute fallthrough (C10).
 
 ### Directive rules (lexer)
 *Decided 2026-10-15.*

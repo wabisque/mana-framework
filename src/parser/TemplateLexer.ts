@@ -94,7 +94,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       return {
         type: "start_tag",
         kind,
-        tag,
+        tagName: tag,
         name,
         isVoid,
         source,
@@ -226,7 +226,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
 
       return {
         type: "end_tag",
-        tag,
+        tagName: tag,
         source,
         start,
         end,

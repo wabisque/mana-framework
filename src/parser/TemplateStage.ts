@@ -1,21 +1,21 @@
 import type {
-  TemplateDocumentHead,
-  TemplateElement,
   TemplateEndTag,
   TemplateExtract,
   TemplateNode,
   TemplateParameter,
   TemplateStartTag,
+  TemplateTag,
   TemplateTagCap,
+  TemplateTagHead,
 } from "#parser";
 import Stage from "#parser/Stage";
 import { assertDirectiveHost } from "#utilities/directive";
 
 export default class TemplateStage extends Stage<TemplateExtract> {
-  private buffer: TemplateDocumentHead | null;
+  private buffer: TemplateTagHead | null;
   private readonly roots: TemplateNode[];
   private readonly source;
-  private readonly stack: TemplateElement[];
+  private readonly stack: TemplateTag[];
   private readonly start;
 
   private get children() {
@@ -36,7 +36,7 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     this.guard("append to");
 
     if(this.buffer)
-      throw new Error(`Unexpected content inside the <${this.buffer.startTag.tag}> tag.`);
+      throw new Error(`Unexpected content inside the <${this.buffer.startTag.tagName}> tag.`);
 
     this.track(node.source);
 
@@ -59,8 +59,9 @@ export default class TemplateStage extends Stage<TemplateExtract> {
         assertDirectiveHost(parameter, startTag);
     }
     
-    const element: TemplateElement = {
-      type: "element",
+    // The lexer's kind decides which node this becomes.
+    const tag: TemplateTag = {
+      type: startTag.kind,
       startTag,
       tagCap,
       endTag: null,
@@ -75,10 +76,10 @@ export default class TemplateStage extends Stage<TemplateExtract> {
       end: tagCap.end,
     };
 
-    this.children.push(element);
+    this.children.push(tag);
 
     if(!tagCap.sealed && !startTag.isVoid)
-      this.stack.push(element);
+      this.stack.push(tag);
 
     this.buffer = null;
   }
@@ -86,17 +87,17 @@ export default class TemplateStage extends Stage<TemplateExtract> {
   close(endTag: TemplateEndTag) {
     this.guard("close");
 
-    const element = this.stack.at(-1);
+    const tag = this.stack.at(-1);
 
-    if(!element)
-      throw new Error(`Unexpected </${endTag.tag}> at ${endTag.start}.`);
+    if(!tag)
+      throw new Error(`Unexpected </${endTag.tagName}> at ${endTag.start}.`);
 
-    if(element.startTag.tag != endTag.tag)
-      throw new Error(`Expected </${element.startTag.tag}> but found </${endTag.tag}> at ${endTag.start}.`);
+    if(tag.startTag.tagName != endTag.tagName)
+      throw new Error(`Expected </${tag.startTag.tagName}> but found </${endTag.tagName}> at ${endTag.start}.`);
 
     this.track(endTag.source);
 
-    element.endTag = endTag;
+    tag.endTag = endTag;
 
     this.stack.pop();
   }
@@ -105,7 +106,7 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     this.guard("open");
 
     if(this.buffer)
-      throw new Error(`<${startTag.tag}> at ${startTag.start} starts inside another tag.`);
+      throw new Error(`<${startTag.tagName}> at ${startTag.start} starts inside another tag.`);
 
     this.track(startTag.source);
 
@@ -133,12 +134,12 @@ export default class TemplateStage extends Stage<TemplateExtract> {
 
   protected conclude() {
     if(this.buffer)
-      throw new Error(`<${this.buffer.startTag.tag}> at ${this.buffer.startTag.start} is missing its ">".`);
+      throw new Error(`<${this.buffer.startTag.tagName}> at ${this.buffer.startTag.start} is missing its ">".`);
 
-    const element = this.stack.at(-1);
+    const open = this.stack.at(-1);
 
-    if(element)
-      throw new Error(`<${element.startTag.tag}> at ${element.startTag.start} is never closed.`);
+    if(open)
+      throw new Error(`<${open.startTag.tagName}> at ${open.startTag.start} is never closed.`);
 
     // A template runs to the end of its source.
     const end = this.source.length;
@@ -152,9 +153,9 @@ export default class TemplateStage extends Stage<TemplateExtract> {
   }
 
   private track(source: string) {
-    for(const element of this.stack) {
-      element.source += source;
-      element.end += source.length;
+    for(const tag of this.stack) {
+      tag.source += source;
+      tag.end += source.length;
     }
   }
 }

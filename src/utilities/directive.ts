@@ -153,11 +153,11 @@ export function assertDirectiveHost(directive: BuiltinDirective, startTag: Templ
 
   const host = definition.hosts[startTag.kind];
 
-  if(!host || (host.tags && !host.tags.includes(startTag.tag)))
-    throw new Error(`m-${directive.name} isn't supported on <${startTag.tag}> (at ${directive.start}).`);
+  if(!host || (host.tags && !host.tags.includes(startTag.tagName)))
+    throw new Error(`m-${directive.name} isn't supported on <${startTag.tagName}> (at ${directive.start}).`);
 
   if(host.argument && !fits(host.argument, directive.argument))
-    throw new Error(`m-${directive.name} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tag}> (at ${directive.start}).`);
+    throw new Error(`m-${directive.name} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tagName}> (at ${directive.start}).`);
 }
 
 export function isDirectiveAlias(alias: string): alias is DirectiveAlias {

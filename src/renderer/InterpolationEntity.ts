@@ -7,7 +7,7 @@ export default class InterpolationEntity extends Entity {
   constructor(value: ScriptExtract) {
     super();
 
-    this.root = document.createTextNode(value.source);
+    this.root = document.createTextNode(`{{ ${value.node.source} }}`);
   }
 
   mount(parent: ParentNode, anchor: Node | null = null) {

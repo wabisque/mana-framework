@@ -11,6 +11,7 @@ import type {
   ScriptNode,
   ScriptObjectFrame,
   ScriptOpenBrace,
+  ScriptOperator,
   ScriptQuestion,
   ScriptRootFrame,
   ScriptString,
@@ -18,8 +19,13 @@ import type {
   SourceSpan,
 } from "#parser";
 import Stage from "#parser/Stage";
+import { scriptOperatorPrecedence } from "#utilities/script";
 
 export default class ScriptStage extends Stage<ScriptExtract> {
+  private static unexpected(span: SourceSpan) {
+    return new Error(`Unexpected "${span.source}" at ${span.start}.`)
+  }
+
   private readonly root: ScriptRootFrame;
   private readonly source;
   private readonly stack: ScriptNestedFrame[];
@@ -38,6 +44,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
       kind: "root",
       mode: "operand",
       value: null,
+      pending: [],
     };
     this.source = source;
     this.stack = [];
@@ -53,7 +60,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     const frame = this.frame;
 
     if(frame.kind != "object")
-      throw unexpected(token);
+      throw ScriptStage.unexpected(token);
 
     if(frame.mode != "key")
       this.commit(frame, token);
@@ -82,7 +89,14 @@ export default class ScriptStage extends Stage<ScriptExtract> {
       return;
     }
 
-    if(frame.kind == "conditional" && !frame.consequent && frame.mode == "operator" && frame.value) {
+    const valid = frame.kind == "conditional"
+      && !frame.consequent
+      && frame.mode == "operator"
+      && !!frame.value;
+
+    if(valid) {
+      this.reduce(frame);
+
       frame.consequent = frame.value;
       frame.value = null;
       frame.mode = "operand";
@@ -90,7 +104,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
       return;
     }
 
-    throw unexpected(token);
+    throw ScriptStage.unexpected(token);
   }
 
   // `,` finishes the property in progress and waits for the next key.
@@ -101,7 +115,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     const frame = this.frame;
 
     if(frame.kind != "object")
-      throw unexpected(token);
+      throw ScriptStage.unexpected(token);
 
     this.commit(frame, token);
 
@@ -113,13 +127,14 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     this.guard("add to");
 
     if(this.frame.mode != "operand")
-      throw unexpected(token);
+      throw ScriptStage.unexpected(token);
 
     this.stack.push({
       kind: "object",
       mode: "key",
       key: null,
       value: null,
+      pending: [],
       properties: [],
       start: token.start,
     });
@@ -148,9 +163,31 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     const frame = this.frame;
 
     if(frame.mode != "operator")
-      throw unexpected(token);
+      throw ScriptStage.unexpected(token);
 
     frame.mode = "property";
+  }
+
+  // A binary operator after a finished value. Pending operations that bind at least as tightly are
+  // folded first (left to right, so `a === b === c` is `(a === b) === c`); then the value waits as
+  // the operator's left operand.
+  operator(token: ScriptOperator) {
+    this.guard("add to");
+
+    const frame = this.frame;
+
+    if(frame.mode != "operator" || !frame.value)
+      throw ScriptStage.unexpected(token);
+
+    this.reduce(frame, scriptOperatorPrecedence(token.symbol));
+
+    frame.pending.push({
+      left: frame.value,
+      operator: token,
+    });
+
+    frame.value = null;
+    frame.mode = "operand";
   }
 
   // `?` turns the finished value before it into a conditional's test. The conditional gets its own
@@ -161,12 +198,16 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     const frame = this.frame;
 
     if(frame.mode != "operator" || !frame.value)
-      throw unexpected(token);
+      throw ScriptStage.unexpected(token);
+
+    // `?` binds looser than every binary operator, so the whole expression so far is the test.
+    this.reduce(frame);
 
     this.stack.push({
       kind: "conditional",
       mode: "operand",
       value: null,
+      pending: [],
       test: frame.value,
       consequent: null,
       start: token.start,
@@ -185,7 +226,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
 
     if(frame.mode == "property") {
       if(node.type != "identifier" || !frame.value)
-        throw unexpected(node);
+        throw ScriptStage.unexpected(node);
 
       // Wrap the value the `.` followed; the frame stays in "operator" for further chaining.
       frame.value = {
@@ -215,7 +256,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     this.guard("add to");
 
     if(this.terminator)
-      throw unexpected(token);
+      throw ScriptStage.unexpected(token);
 
     this.finish(token.start);
 
@@ -260,6 +301,8 @@ export default class ScriptStage extends Stage<ScriptExtract> {
 
     if(frame.kind == "conditional")
       throw new Error(`The "?" at ${frame.start} is missing its ":".`);
+
+    this.reduce(frame);
   }
 
   // A conditional's alternate has no closing token: it ends when something arrives that it can't
@@ -269,6 +312,8 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     let frame = this.frame;
 
     while(frame.kind == "conditional" && frame.consequent && frame.mode == "operator" && frame.value) {
+      this.reduce(frame);
+
       const { test, consequent, value: alternate } = frame;
 
       this.stack.pop();
@@ -289,6 +334,9 @@ export default class ScriptStage extends Stage<ScriptExtract> {
 
   // Adds the property in progress to its object: `key: value`, or a shorthand `key` on its own.
   private commit(frame: ScriptObjectFrame, token: SourceSpan) {
+    if(frame.mode == "operator")
+      this.reduce(frame);
+
     const { key, value } = frame;
 
     if(key && frame.mode == "colon" && key.type == "identifier") {
@@ -312,11 +360,36 @@ export default class ScriptStage extends Stage<ScriptExtract> {
         end: value.end,
       });
     } else {
-      throw unexpected(token);
+      throw ScriptStage.unexpected(token);
     }
 
     frame.key = null;
     frame.value = null;
+  }
+
+  // Folds the frame's pending operations into its value, from the top of the stack down, while
+  // their operators bind at least as tightly as `precedence`. Left out, it folds them all.
+  private reduce(frame: ScriptFrame, precedence = 0) {
+    let pending = frame.pending.at(-1);
+
+    while(pending && frame.value && scriptOperatorPrecedence(pending.operator.symbol) >= precedence) {
+      const { left, operator } = pending;
+      const right = frame.value;
+
+      frame.pending.pop();
+
+      frame.value = {
+        type: "binary",
+        operator: operator.symbol,
+        left,
+        right,
+        source: this.source.slice(left.start, right.end),
+        start: left.start,
+        end: right.end,
+      };
+
+      pending = frame.pending.at(-1);
+    }
   }
 
   // Puts a finished value into the innermost frame.
@@ -324,13 +397,9 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     const frame = this.frame;
 
     if(frame.mode != "operand")
-      throw unexpected(node);
+      throw ScriptStage.unexpected(node);
 
     frame.value = node;
     frame.mode = "operator";
   }
-}
-
-function unexpected(span: SourceSpan) {
-  return new Error(`Unexpected "${span.source}" at ${span.start}.`);
 }

@@ -2,6 +2,7 @@ import type Cursor from "#parser/Cursor";
 import type ScriptStage from "#parser/ScriptStage";
 import type TemplateStage from "#parser/TemplateStage";
 import type { BuiltinDirective } from "#utilities/directive";
+import type { ScriptBinaryOperator } from "#utilities/script";
 
 export { default as Cursor } from "#parser/Cursor";
 export { default as Lexer } from "#parser/Lexer";
@@ -62,6 +63,14 @@ export interface ScriptKeyword extends SourceSpan {
   name: string;
 }
 
+// `left operator right`. Chains nest by precedence: `a < b === c` is binary(binary(a, <, b), ===, c).
+export interface ScriptBinary extends SourceSpan {
+  type: "binary";
+  operator: ScriptBinaryOperator;
+  left: ScriptNode;
+  right: ScriptNode;
+}
+
 export type ScriptCloseBrace = ScriptPunctuator<"close_brace">;
 
 export type ScriptColon = ScriptPunctuator<"colon">;
@@ -82,6 +91,7 @@ export interface ScriptConditionalFrame {
   kind: "conditional";
   mode: ScriptStageMode;
   value: ScriptNode | null;
+  pending: ScriptPending[];
   test: ScriptNode;
   consequent: ScriptNode | null;
   start: number;
@@ -103,7 +113,8 @@ export interface ScriptMember extends SourceSpan {
   property: ScriptIdentifier;
 }
 
-export type ScriptNode = ScriptConditional
+export type ScriptNode = ScriptBinary
+  | ScriptConditional
   | ScriptIdentifier
   | ScriptMember
   | ScriptObject
@@ -119,11 +130,24 @@ export interface ScriptObjectFrame {
   mode: ScriptStageMode;
   key: ScriptPropertyKey | null;
   value: ScriptNode | null;
+  pending: ScriptPending[];
   properties: ScriptProperty[];
   start: number;
 }
 
 export type ScriptOpenBrace = ScriptPunctuator<"open_brace">;
+
+export interface ScriptOperator extends SourceSpan {
+  type: "operator";
+  symbol: ScriptBinaryOperator;
+}
+
+// A left operand and the operator after it, waiting for the right operand. Each frame keeps a stack of
+// these: an operator that binds tighter waits on top of one that binds looser.
+export interface ScriptPending {
+  left: ScriptNode;
+  operator: ScriptOperator;
+}
 
 export interface ScriptProperty extends SourceSpan {
   type: "property";
@@ -158,6 +182,7 @@ export interface ScriptRootFrame {
   kind: "root";
   mode: ScriptStageMode;
   value: ScriptNode | null;
+  pending: ScriptPending[];
 }
 
 // What the innermost frame expects next. "key" and "colon" only occur inside an object;
@@ -181,6 +206,7 @@ export type ScriptToken = ScriptCloseBrace
   | ScriptIdentifier
   | ScriptKeyword
   | ScriptOpenBrace
+  | ScriptOperator
   | ScriptQuestion
   | ScriptString
   | ScriptTerminator;

@@ -12,6 +12,7 @@ import type {
   ScriptObjectFrame,
   ScriptOpenBrace,
   ScriptOperator,
+  ScriptPending,
   ScriptQuestion,
   ScriptRootFrame,
   ScriptString,
@@ -19,7 +20,7 @@ import type {
   SourceSpan,
 } from "#parser";
 import Stage from "#parser/Stage";
-import { scriptOperatorPrecedence } from "#utilities/script";
+import { CONDITIONAL_PRECEDENCE, isScriptOperator, scriptOperatorPrecedence } from "#utilities/script";
 
 export default class ScriptStage extends Stage<ScriptExtract> {
   private static unexpected(span: SourceSpan) {
@@ -168,23 +169,64 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     frame.mode = "property";
   }
 
-  // A binary operator after a finished value. Pending operations that bind at least as tightly are
-  // folded first (left to right, so `a === b === c` is `(a === b) === c`); then the value waits as
-  // the operator's left operand.
+  // An operator's kind depends on where it appears. Where a value should start, only a prefix
+  // operator fits. After a finished value, it's binary or an assignment: pending operations that bind
+  // at least as tightly are folded first, then the value waits as the left operand (or target).
   operator(token: ScriptOperator) {
     this.guard("add to");
 
     const frame = this.frame;
+    const { symbol } = token;
+
+    if(frame.mode == "operand") {
+      if(!isScriptOperator("prefix", symbol))
+        throw ScriptStage.unexpected(token);
+
+      // The frame keeps expecting an operand; the prefix is applied once that operand is finished.
+      frame.pending.push({
+        kind: "prefix",
+        operator: symbol,
+        precedence: scriptOperatorPrecedence("prefix", symbol),
+        start: token.start,
+      });
+
+      return;
+    }
 
     if(frame.mode != "operator" || !frame.value)
       throw ScriptStage.unexpected(token);
 
-    this.reduce(frame, scriptOperatorPrecedence(token.symbol));
+    if(isScriptOperator("assignment", symbol)) {
+      const precedence = scriptOperatorPrecedence("assignment", symbol);
 
-    frame.pending.push({
-      left: frame.value,
-      operator: token,
-    });
+      // Right to left: an earlier assignment at the same level keeps waiting, so `a = b = c` is `a = (b = c)`.
+      this.reduce(frame, precedence + 1);
+
+      const target = frame.value;
+
+      if(target.type != "identifier" && target.type != "member")
+        throw new Error(`Can't assign to "${target.source}" (at ${target.start}).`);
+
+      frame.pending.push({
+        kind: "assignment",
+        operator: symbol,
+        precedence,
+        target,
+      });
+    } else if(isScriptOperator("binary", symbol)) {
+      const precedence = scriptOperatorPrecedence("binary", symbol);
+
+      // Left to right: an earlier operator at the same level is folded first, so `a === b === c` is `(a === b) === c`.
+      this.reduce(frame, precedence);
+
+      frame.pending.push({
+        kind: "binary",
+        operator: symbol,
+        precedence,
+        left: frame.value,
+      });
+    } else
+      throw ScriptStage.unexpected(token);
 
     frame.value = null;
     frame.mode = "operand";
@@ -200,8 +242,9 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     if(frame.mode != "operator" || !frame.value)
       throw ScriptStage.unexpected(token);
 
-    // `?` binds looser than every binary operator, so the whole expression so far is the test.
-    this.reduce(frame);
+    // `?` binds looser than every binary and prefix operator, so all of those become the test. An
+    // assignment before it keeps waiting: in `a = b ? c : d`, the whole conditional is assigned.
+    this.reduce(frame, CONDITIONAL_PRECEDENCE + 1);
 
     this.stack.push({
       kind: "conditional",
@@ -368,27 +411,51 @@ export default class ScriptStage extends Stage<ScriptExtract> {
   }
 
   // Folds the frame's pending operations into its value, from the top of the stack down, while
-  // their operators bind at least as tightly as `precedence`. Left out, it folds them all.
+  // they bind at least as tightly as `precedence`. Left out, it folds them all.
   private reduce(frame: ScriptFrame, precedence = 0) {
     let pending = frame.pending.at(-1);
 
-    while(pending && frame.value && scriptOperatorPrecedence(pending.operator.symbol) >= precedence) {
-      const { left, operator } = pending;
-      const right = frame.value;
-
+    while(pending && frame.value && pending.precedence >= precedence) {
       frame.pending.pop();
 
-      frame.value = {
-        type: "binary",
-        operator: operator.symbol,
-        left,
-        right,
-        source: this.source.slice(left.start, right.end),
-        start: left.start,
-        end: right.end,
-      };
+      frame.value = this.combine(pending, frame.value);
 
       pending = frame.pending.at(-1);
+    }
+  }
+
+  // Builds the node for a pending operation now that its right operand is finished.
+  private combine(pending: ScriptPending, operand: ScriptNode): ScriptNode {
+    switch(pending.kind) {
+      case "assignment":
+        return {
+          type: "assignment",
+          operator: pending.operator,
+          target: pending.target,
+          value: operand,
+          source: this.source.slice(pending.target.start, operand.end),
+          start: pending.target.start,
+          end: operand.end,
+        };
+      case "binary":
+        return {
+          type: "binary",
+          operator: pending.operator,
+          left: pending.left,
+          right: operand,
+          source: this.source.slice(pending.left.start, operand.end),
+          start: pending.left.start,
+          end: operand.end,
+        };
+      case "prefix":
+        return {
+          type: "unary",
+          operator: pending.operator,
+          argument: operand,
+          source: this.source.slice(pending.start, operand.end),
+          start: pending.start,
+          end: operand.end,
+        };
     }
   }
 

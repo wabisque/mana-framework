@@ -2,7 +2,12 @@ import type Cursor from "#parser/Cursor";
 import type ScriptStage from "#parser/ScriptStage";
 import type TemplateStage from "#parser/TemplateStage";
 import type { BuiltinDirective } from "#utilities/directive";
-import type { ScriptBinaryOperator } from "#utilities/script";
+import type {
+  ScriptAssignmentOperator,
+  ScriptBinaryOperator,
+  ScriptOperatorSymbol,
+  ScriptPrefixOperator,
+} from "#utilities/script";
 
 export { default as Cursor } from "#parser/Cursor";
 export { default as Lexer } from "#parser/Lexer";
@@ -63,6 +68,16 @@ export interface ScriptKeyword extends SourceSpan {
   name: string;
 }
 
+// `target = value`. The target must be something that can be written to.
+export interface ScriptAssignment extends SourceSpan {
+  type: "assignment";
+  operator: ScriptAssignmentOperator;
+  target: ScriptAssignmentTarget;
+  value: ScriptNode;
+}
+
+export type ScriptAssignmentTarget = ScriptIdentifier | ScriptMember;
+
 // `left operator right`. Chains nest by precedence: `a < b === c` is binary(binary(a, <, b), ===, c).
 export interface ScriptBinary extends SourceSpan {
   type: "binary";
@@ -113,12 +128,14 @@ export interface ScriptMember extends SourceSpan {
   property: ScriptIdentifier;
 }
 
-export type ScriptNode = ScriptBinary
+export type ScriptNode = ScriptAssignment
+  | ScriptBinary
   | ScriptConditional
   | ScriptIdentifier
   | ScriptMember
   | ScriptObject
-  | ScriptString;
+  | ScriptString
+  | ScriptUnary;
 
 export interface ScriptObject extends SourceSpan {
   type: "object";
@@ -137,16 +154,37 @@ export interface ScriptObjectFrame {
 
 export type ScriptOpenBrace = ScriptPunctuator<"open_brace">;
 
+// Any operator symbol. Which kind it is (binary, prefix, assignment) depends on where it appears,
+// so the stage decides that, not the lexer.
 export interface ScriptOperator extends SourceSpan {
   type: "operator";
-  symbol: ScriptBinaryOperator;
+  symbol: ScriptOperatorSymbol;
 }
 
-// A left operand and the operator after it, waiting for the right operand. Each frame keeps a stack of
-// these: an operator that binds tighter waits on top of one that binds looser.
-export interface ScriptPending {
+// An operator waiting for its right operand. Each frame keeps a stack of these: an operator that binds
+// tighter waits on top of one that binds looser. Each records its precedence when it's pushed.
+export type ScriptPending = ScriptPendingAssignment | ScriptPendingBinary | ScriptPendingPrefix;
+
+export interface ScriptPendingAssignment {
+  kind: "assignment";
+  operator: ScriptAssignmentOperator;
+  precedence: number;
+  target: ScriptAssignmentTarget;
+}
+
+export interface ScriptPendingBinary {
+  kind: "binary";
+  operator: ScriptBinaryOperator;
+  precedence: number;
   left: ScriptNode;
-  operator: ScriptOperator;
+}
+
+// A prefix operator has no left operand; it keeps its own start so the finished node's source includes it.
+export interface ScriptPendingPrefix {
+  kind: "prefix";
+  operator: ScriptPrefixOperator;
+  precedence: number;
+  start: number;
 }
 
 export interface ScriptProperty extends SourceSpan {
@@ -197,6 +235,13 @@ export interface ScriptString extends SourceSpan {
 export interface ScriptTerminator extends SourceSpan {
   type: "terminator";
   value: string;
+}
+
+// `operator argument`, such as `!error`. `!!error` nests: unary(!, unary(!, error)).
+export interface ScriptUnary extends SourceSpan {
+  type: "unary";
+  operator: ScriptPrefixOperator;
+  argument: ScriptNode;
 }
 
 export type ScriptToken = ScriptCloseBrace

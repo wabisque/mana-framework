@@ -1,7 +1,7 @@
 import type { ScriptCursorMode, ScriptReader, ScriptToken } from "#parser";
 import Cursor from "#parser/Cursor";
 import Lexer from "#parser/Lexer";
-import { isScriptKeyword, isScriptPunctuator, matchScriptBinaryOperator, resolveScriptPunctuator } from "#utilities/script";
+import { isScriptKeyword, isScriptPunctuator, matchScriptOperator, resolveScriptPunctuator } from "#utilities/script";
 import { regexGroup } from "#utilities/regex";
 
 export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
@@ -49,7 +49,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
       };
     },
     function operator(cursor) {
-      const symbol = matchScriptBinaryOperator(cursor.source, cursor.index);
+      const symbol = matchScriptOperator(cursor.source, cursor.index);
 
       if(!symbol)
         return null;

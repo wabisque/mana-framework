@@ -147,10 +147,16 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
           .map(modifier => [modifier, true] as const),
       );
       const quote = match.groups?.quote;
+      const offset = start + match[0].length;
+
+      // An `=` without a quote: values must be quoted (inline templates always are, once the browser has read them).
+      if(quote === "")
+        throw new Error(`Values must be quoted (at ${offset}).`);
+
       const value = quote != null
-        ? ScriptParser.exec(cursor.source, start + match[0].length, quote, directiveSyntax(name))
+        ? ScriptParser.exec(cursor.source, offset, quote, directiveSyntax(name))
         : null;
-      const end = value?.end ?? start + match[0].length;
+      const end = value?.end ?? offset;
       const source = cursor.source.slice(start, end);
       const draft = {
         type: "directive",
@@ -186,7 +192,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         return null;
 
       const match = cursor.check(
-        /^\s+(?<key>[^"'`=/>\s]+)(?:\s*=\s*(?:(?<value>[^"'`=/>\s]+)|"(?<value>[^"]*)"|'(?<value>[^']*)'|`(?<value>[^`]*)`))?/
+        /^\s+(?<key>[^"'`=/>\s]+)(?:\s*=\s*(?:(?<unquoted>[^"'`=/>\s]+)|"(?<value>[^"]*)"|'(?<value>[^']*)'|`(?<value>[^`]*)`))?/
       );
 
       if(!match)
@@ -196,6 +202,12 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       const source = match[0];
       const end = start + source.length;
       const key = regexGroup(match, "key");
+      const unquoted = match.groups?.unquoted;
+
+      // Values must be quoted, as they are in inline templates once the browser has read them.
+      if(unquoted != null)
+        throw new Error(`Values must be quoted (at ${end - unquoted.length}).`);
+
       const value = match.groups?.value ?? null;
 
       cursor.advance(source.length);

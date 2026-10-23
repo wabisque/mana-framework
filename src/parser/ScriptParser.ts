@@ -30,6 +30,9 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
     open_brace(stage, token) {
       stage.open(token);
     },
+    question(stage, token) {
+      stage.question(token);
+    },
     string(stage, token) {
       stage.operand(token);
     },

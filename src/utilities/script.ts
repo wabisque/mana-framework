@@ -55,6 +55,7 @@ const PUNCTUATORS = {
   ":": "colon",
   ",": "comma",
   ".": "dot",
+  "?": "question",
 } as const satisfies Record<string, ScriptPunctuatorType>;
 
 export type ScriptPunctuatorSymbol = keyof typeof PUNCTUATORS;

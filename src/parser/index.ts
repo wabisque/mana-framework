@@ -67,9 +67,31 @@ export type ScriptColon = ScriptPunctuator<"colon">;
 
 export type ScriptComma = ScriptPunctuator<"comma">;
 
-// The stage's bookkeeping. The root frame is the value itself; each `{` opens an object frame on
-// top of it, and its `}` closes it again, like open elements in TemplateStage.
-export type ScriptFrame = ScriptObjectFrame | ScriptRootFrame;
+// `test ? consequent : alternate`
+export interface ScriptConditional extends SourceSpan {
+  type: "conditional";
+  test: ScriptNode;
+  consequent: ScriptNode;
+  alternate: ScriptNode;
+}
+
+// A conditional in progress. `value` is the branch being read: the consequent until the `:`,
+// then the alternate.
+export interface ScriptConditionalFrame {
+  kind: "conditional";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  test: ScriptNode;
+  consequent: ScriptNode | null;
+  start: number;
+}
+
+// The stage's bookkeeping. The root frame is the value itself. Each `{` opens an object frame on
+// top of it and its `}` closes it, like open elements in TemplateStage; each `?` opens a
+// conditional frame, which closes once its alternate is finished.
+export type ScriptFrame = ScriptNestedFrame | ScriptRootFrame;
+
+export type ScriptNestedFrame = ScriptConditionalFrame | ScriptObjectFrame;
 
 export type ScriptDot = ScriptPunctuator<"dot">;
 
@@ -80,7 +102,8 @@ export interface ScriptMember extends SourceSpan {
   property: ScriptIdentifier;
 }
 
-export type ScriptNode = ScriptIdentifier
+export type ScriptNode = ScriptConditional
+  | ScriptIdentifier
   | ScriptMember
   | ScriptObject
   | ScriptString;
@@ -115,7 +138,14 @@ export interface ScriptPunctuator<TType extends ScriptPunctuatorType> extends So
   type: TType;
 }
 
-export type ScriptPunctuatorType = "close_brace" | "colon" | "comma" | "dot" | "open_brace";
+export type ScriptPunctuatorType = "close_brace"
+  | "colon"
+  | "comma"
+  | "dot"
+  | "open_brace"
+  | "question";
+
+export type ScriptQuestion = ScriptPunctuator<"question">;
 
 export type ScriptReader<TToken extends ScriptToken = ScriptToken> = Reader<TToken, ScriptCursorMode>;
 
@@ -150,6 +180,7 @@ export type ScriptToken = ScriptCloseBrace
   | ScriptIdentifier
   | ScriptKeyword
   | ScriptOpenBrace
+  | ScriptQuestion
   | ScriptString
   | ScriptTerminator;
 

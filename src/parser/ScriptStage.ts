@@ -7,9 +7,11 @@ import type {
   ScriptFrame,
   ScriptIdentifier,
   ScriptKeyword,
+  ScriptNestedFrame,
   ScriptNode,
   ScriptObjectFrame,
   ScriptOpenBrace,
+  ScriptQuestion,
   ScriptRootFrame,
   ScriptString,
   ScriptTerminator,
@@ -18,27 +20,27 @@ import type {
 import Stage from "#parser/Stage";
 
 export default class ScriptStage extends Stage<ScriptExtract> {
-  private readonly objects: ScriptObjectFrame[];
   private readonly root: ScriptRootFrame;
   private readonly source;
+  private readonly stack: ScriptNestedFrame[];
   private readonly start;
   private terminator: ScriptTerminator | null;
 
-  // The innermost open object, or the root when no object is open.
+  // The innermost open frame, or the root when nothing is open.
   private get frame(): ScriptFrame {
-    return this.objects.at(-1) ?? this.root;
+    return this.stack.at(-1) ?? this.root;
   }
 
   constructor(source: string, start: number) {
     super();
 
-    this.objects = [];
     this.root = {
       kind: "root",
       mode: "operand",
       value: null,
     };
     this.source = source;
+    this.stack = [];
     this.start = start;
     this.terminator = null;
   }
@@ -46,6 +48,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
   // `}` finishes the property in progress (if any), closes the object, and places it as a value.
   close(token: ScriptCloseBrace) {
     this.guard("add to");
+    this.settle();
 
     const frame = this.frame;
 
@@ -55,7 +58,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     if(frame.mode != "key")
       this.commit(frame, token);
 
-    this.objects.pop();
+    this.stack.pop();
 
     this.place({
       type: "object",
@@ -66,21 +69,34 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     });
   }
 
-  // `:` sits between a key and its value.
+  // `:` sits between an object key and its value, or between a conditional's two branches.
   colon(token: ScriptColon) {
     this.guard("add to");
+    this.settle();
 
     const frame = this.frame;
 
-    if(frame.kind != "object" || frame.mode != "colon")
-      throw unexpected(token);
+    if(frame.kind == "object" && frame.mode == "colon") {
+      frame.mode = "operand";
 
-    frame.mode = "operand";
+      return;
+    }
+
+    if(frame.kind == "conditional" && !frame.consequent && frame.mode == "operator" && frame.value) {
+      frame.consequent = frame.value;
+      frame.value = null;
+      frame.mode = "operand";
+
+      return;
+    }
+
+    throw unexpected(token);
   }
 
   // `,` finishes the property in progress and waits for the next key.
   comma(token: ScriptComma) {
     this.guard("add to");
+    this.settle();
 
     const frame = this.frame;
 
@@ -99,7 +115,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     if(this.frame.mode != "operand")
       throw unexpected(token);
 
-    this.objects.push({
+    this.stack.push({
       kind: "object",
       mode: "key",
       key: null,
@@ -135,6 +151,29 @@ export default class ScriptStage extends Stage<ScriptExtract> {
       throw unexpected(token);
 
     frame.mode = "property";
+  }
+
+  // `?` turns the finished value before it into a conditional's test. The conditional gets its own
+  // frame for the branches, and the frame below waits for the finished conditional as its value.
+  question(token: ScriptQuestion) {
+    this.guard("add to");
+
+    const frame = this.frame;
+
+    if(frame.mode != "operator" || !frame.value)
+      throw unexpected(token);
+
+    this.stack.push({
+      kind: "conditional",
+      mode: "operand",
+      value: null,
+      test: frame.value,
+      consequent: null,
+      start: token.start,
+    });
+
+    frame.value = null;
+    frame.mode = "operand";
   }
 
   // An identifier or string is a key when an object expects one, a property name after a `.`,
@@ -175,33 +214,23 @@ export default class ScriptStage extends Stage<ScriptExtract> {
   terminate(token: ScriptTerminator) {
     this.guard("add to");
 
-    const frame = this.frame;
-
     if(this.terminator)
       throw unexpected(token);
 
-    if(frame.kind == "object")
-      throw new Error(`The "{" at ${frame.start} is never closed.`);
-
-    if(frame.mode == "operand")
-      throw new Error(`Expected an expression at ${token.start}.`);
-
-    if(frame.mode == "property")
-      throw new Error(`Expected a property name at ${token.start}.`);
+    this.finish(token.start);
 
     this.terminator = token;
   }
 
   protected conclude() {
-    const frame = this.frame;
+    const position = this.terminator?.start ?? this.source.length;
 
-    if(frame.kind == "object")
-      throw new Error(`The "{" at ${frame.start} is never closed.`);
+    this.finish(position);
 
     const node = this.root.value;
 
-    if(!node || this.root.mode != "operator")
-      throw new Error(`Expected an expression at ${this.terminator?.start ?? this.source.length}.`);
+    if(!node)
+      throw new Error(`Expected an expression at ${position}.`);
 
     const end = this.terminator?.end ?? node.end;
 
@@ -212,6 +241,50 @@ export default class ScriptStage extends Stage<ScriptExtract> {
       start: this.start,
       end,
     };
+  }
+
+  // At the end of the value, everything opened must be finished, leaving one value in the root.
+  private finish(position: number) {
+    this.settle();
+
+    const frame = this.frame;
+
+    if(frame.kind == "object")
+      throw new Error(`The "{" at ${frame.start} is never closed.`);
+
+    if(frame.mode == "operand")
+      throw new Error(`Expected an expression at ${position}.`);
+
+    if(frame.mode == "property")
+      throw new Error(`Expected a property name at ${position}.`);
+
+    if(frame.kind == "conditional")
+      throw new Error(`The "?" at ${frame.start} is missing its ":".`);
+  }
+
+  // A conditional's alternate has no closing token: it ends when something arrives that it can't
+  // take (`,`, `}`, another `:`, the end of the value). Each finished conditional on top of the
+  // stack is closed and placed in the frame below; that frame may itself be a finished conditional.
+  private settle() {
+    let frame = this.frame;
+
+    while(frame.kind == "conditional" && frame.consequent && frame.mode == "operator" && frame.value) {
+      const { test, consequent, value: alternate } = frame;
+
+      this.stack.pop();
+
+      this.place({
+        type: "conditional",
+        test,
+        consequent,
+        alternate,
+        source: this.source.slice(test.start, alternate.end),
+        start: test.start,
+        end: alternate.end,
+      });
+
+      frame = this.frame;
+    }
   }
 
   // Adds the property in progress to its object: `key: value`, or a shorthand `key` on its own.

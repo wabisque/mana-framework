@@ -2,9 +2,11 @@ import type {
   ScriptCloseBrace,
   ScriptColon,
   ScriptComma,
+  ScriptDot,
   ScriptExtract,
   ScriptFrame,
   ScriptIdentifier,
+  ScriptKeyword,
   ScriptNode,
   ScriptObjectFrame,
   ScriptOpenBrace,
@@ -107,11 +109,58 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     });
   }
 
-  // An identifier or string is a key when an object expects one; otherwise it's a value.
+  // A reserved word is fine as a name — an object key or the property after a `.` —
+  // but not as a value on its own.
+  keyword(token: ScriptKeyword) {
+    this.guard("add to");
+
+    const mode = this.frame.mode;
+
+    if(mode != "key" && mode != "property")
+      throw new Error(`"${token.name}" is a reserved word and can't be used here (at ${token.start}).`);
+
+    this.operand({
+      ...token,
+      type: "identifier",
+    });
+  }
+
+  // `.` after a finished value: the next name is a property of that value.
+  member(token: ScriptDot) {
+    this.guard("add to");
+
+    const frame = this.frame;
+
+    if(frame.mode != "operator")
+      throw unexpected(token);
+
+    frame.mode = "property";
+  }
+
+  // An identifier or string is a key when an object expects one, a property name after a `.`,
+  // and a value otherwise.
   operand(node: ScriptIdentifier | ScriptString) {
     this.guard("add to");
 
     const frame = this.frame;
+
+    if(frame.mode == "property") {
+      if(node.type != "identifier" || !frame.value)
+        throw unexpected(node);
+
+      // Wrap the value the `.` followed; the frame stays in "operator" for further chaining.
+      frame.value = {
+        type: "member",
+        object: frame.value,
+        property: node,
+        source: this.source.slice(frame.value.start, node.end),
+        start: frame.value.start,
+        end: node.end,
+      };
+      frame.mode = "operator";
+
+      return;
+    }
 
     if(frame.kind == "object" && frame.mode == "key") {
       frame.key = node;
@@ -137,6 +186,9 @@ export default class ScriptStage extends Stage<ScriptExtract> {
     if(frame.mode == "operand")
       throw new Error(`Expected an expression at ${token.start}.`);
 
+    if(frame.mode == "property")
+      throw new Error(`Expected a property name at ${token.start}.`);
+
     this.terminator = token;
   }
 
@@ -148,7 +200,7 @@ export default class ScriptStage extends Stage<ScriptExtract> {
 
     const node = this.root.value;
 
-    if(!node)
+    if(!node || this.root.mode != "operator")
       throw new Error(`Expected an expression at ${this.terminator?.start ?? this.source.length}.`);
 
     const end = this.terminator?.end ?? node.end;

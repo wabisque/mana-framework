@@ -17,10 +17,23 @@ const DEFINITIONS = {
     value: "required",
     modifiers: [],
   },
+  on: {
+    argument: "optional",
+    value: "optional",
+    modifiers: [
+      "capture",
+      "once",
+      "passive",
+      "prevent",
+      "self",
+      "stop",
+    ],
+  },
 } as const satisfies Record<string, DirectiveDefinition>;
 
 const ALIASES = {
   ":": "bind",
+  "@": "on",
 } as const satisfies Record<string, DirectiveName>;
 
 const ALIAS_PATTERN = `(?:${Object

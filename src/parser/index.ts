@@ -71,7 +71,17 @@ export type ScriptComma = ScriptPunctuator<"comma">;
 // top of it, and its `}` closes it again, like open elements in TemplateStage.
 export type ScriptFrame = ScriptObjectFrame | ScriptRootFrame;
 
+export type ScriptDot = ScriptPunctuator<"dot">;
+
+// `object.property`. Chains nest to the left: `a.b.c` is member(member(a, b), c).
+export interface ScriptMember extends SourceSpan {
+  type: "member";
+  object: ScriptNode;
+  property: ScriptIdentifier;
+}
+
 export type ScriptNode = ScriptIdentifier
+  | ScriptMember
   | ScriptObject
   | ScriptString;
 
@@ -105,7 +115,7 @@ export interface ScriptPunctuator<TType extends ScriptPunctuatorType> extends So
   type: TType;
 }
 
-export type ScriptPunctuatorType = "close_brace" | "colon" | "comma" | "open_brace";
+export type ScriptPunctuatorType = "close_brace" | "colon" | "comma" | "dot" | "open_brace";
 
 export type ScriptReader<TToken extends ScriptToken = ScriptToken> = Reader<TToken, ScriptCursorMode>;
 
@@ -119,8 +129,9 @@ export interface ScriptRootFrame {
   value: ScriptNode | null;
 }
 
-// What the innermost frame expects next. "key" and "colon" only occur inside an object.
-export type ScriptStageMode = "colon" | "key" | "operand" | "operator";
+// What the innermost frame expects next. "key" and "colon" only occur inside an object;
+// "property" is the name after a `.`.
+export type ScriptStageMode = "colon" | "key" | "operand" | "operator" | "property";
 
 export interface ScriptString extends SourceSpan {
   type: "string";
@@ -135,6 +146,7 @@ export interface ScriptTerminator extends SourceSpan {
 export type ScriptToken = ScriptCloseBrace
   | ScriptColon
   | ScriptComma
+  | ScriptDot
   | ScriptIdentifier
   | ScriptKeyword
   | ScriptOpenBrace
@@ -216,6 +228,8 @@ export type TemplateNode = TemplateComment
 
 // Every node type keyed by its `type`.
 export type TemplateNodeMap = { [TNode in TemplateNode as TNode["type"]]: TNode };
+
+export type TemplateOnDirective = BuiltinDirective<"on">;
 
 export type TemplateParameter = TemplateAttribute | TemplateDirective;
 

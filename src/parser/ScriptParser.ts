@@ -18,11 +18,14 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
     comma(stage, token) {
       stage.comma(token);
     },
+    dot(stage, token) {
+      stage.member(token);
+    },
     identifier(stage, token) {
       stage.operand(token);
     },
-    keyword(_, token) {
-      throw new Error(`"${token.name}" is a reserved word and can't be used here (at ${token.start}).`);
+    keyword(stage, token) {
+      stage.keyword(token);
     },
     open_brace(stage, token) {
       stage.open(token);

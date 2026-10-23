@@ -1,4 +1,5 @@
 import {
+  cookScriptString,
   isScriptKeyword,
   isScriptPunctuator,
   matchScriptOperator,
@@ -48,7 +49,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
 
       return {
         type: "string",
-        value: regexGroup(match, "value"),   // escapes are kept as written for now
+        value: cookScriptString(regexGroup(match, "value")),
         source,
         start,
         end: start + source.length,

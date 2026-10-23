@@ -384,6 +384,9 @@ export type ScriptToken = ScriptArrow
   | ScriptString
   | ScriptTerminator;
 
+// Every script node type keyed by its `type`, bodies included: what the evaluator dispatches on.
+export type ScriptNodeMap = { [TNode in ScriptBody | ScriptNode as TNode["type"]]: TNode };
+
 export type ScriptTokenMap = TokenMap<ScriptToken>;
 
 /* ---------- template ---------- */

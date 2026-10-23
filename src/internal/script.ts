@@ -1,5 +1,15 @@
 import type { ScriptLiteral, ScriptPunctuatorType } from "#parser";
 
+const ESCAPES: Readonly<Record<string, string>> = {
+  "0": "\0",
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
+};
+
 export const KEYWORDS: ReadonlySet<string> = new Set([
   "await",
   "break",
@@ -190,4 +200,23 @@ export function opensArrowParameters(source: string, index: number) {
   }
 
   return false;
+}
+
+// What a string's escapes stand for: `\n` is a line break, `\x41` and `\u0041` are "A", and any other
+// escaped character is itself (`\'` is `'`).
+export function cookScriptString(raw: string) {
+  return raw.replace(/\\(?:x[\da-fA-F]{2}|u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|[\s\S])/g, sequence => {
+    const body = sequence.slice(1);
+
+    if(/^x/.test(body))
+      return String.fromCharCode(parseInt(body.slice(1), 16));
+
+    if(/^u\{/.test(body))
+      return String.fromCodePoint(parseInt(body.slice(2, -1), 16));
+
+    if(/^u./.test(body))
+      return String.fromCharCode(parseInt(body.slice(1), 16));
+
+    return ESCAPES[body] ?? body;
+  });
 }

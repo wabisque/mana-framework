@@ -48,7 +48,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 - **Reactivity** (`src/reactivity/`). See R3 in the log.
   - `Signal` is the one primitive. On top of it sit `Ref` (makes plain-object values reactive), `Computed` (lazy), `Effect` and `Scope` (ownership). The shared tracking state is in `internal/tracking.ts`, the `reactive` implementation (plain objects only, until R7) in `internal/reactive.ts`, and the helpers in `internal/reactivity.ts`. All of them are exposed through `utilities/reactivity.ts`.
-  - Wired into components: each `ComponentEntity` runs `setup()` untracked, inside a `Scope` of its own (a child component's scope belongs to its parent's), and puts the bindings in its template's `RenderScope`. `unmount()` disposes the scope. Templates don't evaluate the bindings yet (next: the evaluator).
+  - Wired into components: each `ComponentEntity` runs `setup()` untracked, inside a `Scope` of its own (a child component's scope belongs to its parent's), and puts the bindings in its template's `RenderScope`. `unmount()` disposes the scope. The bindings reach the template through an `Environment` (`RenderScope.environment`).
 
 **Milestone:** `mana-project/src/App.ts` parses completely (2026-10-23): every directive value and interpolation becomes a script tree.
 
@@ -293,7 +293,16 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
 - **Ownership.** Effects, computed values and inner scopes belong to the `Scope` that was current when they were created. Disposing a scope disposes all of them, which is how components and `m-if` branches are to clean up (R9).
 - **`reactive` is built from signals:** one per key, created when first read, plus one per object for its set of keys. Plain objects only; arrays, `Map` and `Set` wait for `m-for` (R7).
 - **Components** (2026-10-23): `setup()` runs once, untracked, inside the component's own `Scope`, and its bindings go into the template's `RenderScope`. Unmounting disposes the scope, and with it every effect in the component's subtree.
-- **Still open:** the evaluator, and the per-feature bindings (R4–R8).
+- **Evaluator** (2026-10-23): `Evaluator.exec(node, environment)` walks a script tree. It has one evaluator per node type, and `ScriptEvaluatorMap` makes the table exhaustive.
+  - Names are looked up in the component's bindings first, then in a fixed list of globals; an unknown name is `undefined`, with a warning. Refs unwrap when read, and the read is tracked.
+  - Operators follow JavaScript's rules for converting values. A conditional only evaluates the branch that's taken.
+  - Calls, assignments, functions and bodies wait for events (R5).
+  - String escapes are now decoded by the lexer.
+- **Interpolation** (2026-10-23): `{{ }}` is the first live binding. `InterpolationEntity` owns an effect that evaluates the expression and writes its text node. The component's scope owns the effect too, and the entity disposes it on `unmount()`.
+  - Values show as in Vue: `null` and `undefined` as nothing; arrays and plain objects as JSON; anything else through `String()`.
+  - An expression that throws is reported and shows nothing; the rest of the page keeps working.
+  - `defineComponent` (typing bindings from `setup()`) was weighed and set aside; template expressions evaluate to `unknown`, and each use narrows the value itself.
+- **Still open:** the other per-feature bindings: `:attr` (R4), `m-if` (R6), `@event` (R5) and `m-model` (R8).
 
 ### R5 (partial) — Handler values
 *Decided 2026-10-23.*

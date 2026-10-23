@@ -4,6 +4,7 @@ import { untrack } from "#internal/tracking";
 import { Scope } from "#reactivity";
 import type { ComponentUsage, RenderScope } from "#renderer";
 import Entity from "#renderer/Entity";
+import Environment from "#renderer/Environment";
 import Renderer from "#renderer/Renderer";
 
 // One use of a component: the instance R1 describes. It runs the definition's setup() once and renders
@@ -44,8 +45,8 @@ export default class ComponentEntity extends Entity {
     // Building is untracked: if this component is created inside an effect (an m-if branch, later),
     // what setup() reads mustn't become that effect's dependencies.
     this.children = untrack(() => this.scope.run(() => Renderer.exec(template ?? "", {
-      bindings: ComponentEntity.setup(definition),
       components: createComponentRegistry(definition.components),
+      environment: new Environment(ComponentEntity.setup(definition)),
       globals: scope.globals,
     })));
   }

@@ -36,8 +36,8 @@ export default class Renderer {
     element(node, scope) {
       return new ElementEntity(node.startTag.name, scope, node);
     },
-    interpolation(node) {
-      return new InterpolationEntity(node.value);
+    interpolation(node, scope) {
+      return new InterpolationEntity(node.value, scope);
     },
     text(node) {
       return new TextEntity(node.content);

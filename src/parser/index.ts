@@ -46,8 +46,9 @@ export type TokenMap<TToken extends Token> = { [TMember in TToken as TMember["ty
 
 export type ScriptCursorMode = "default";
 
-export interface ScriptExtract extends SourceSpan {
-  node: ScriptNode;
+// `TNode` narrows what the value may be: m-model's extract holds a ScriptIdentifier or ScriptMember.
+export interface ScriptExtract<TNode extends ScriptNode = ScriptNode> extends SourceSpan {
+  node: TNode;
   terminator: ScriptTerminator | null;
 }
 
@@ -259,6 +260,8 @@ export type TemplateNode = TemplateComment
 
 // Every node type keyed by its `type`.
 export type TemplateNodeMap = { [TNode in TemplateNode as TNode["type"]]: TNode };
+
+export type TemplateModelDirective = BuiltinDirective<"model">;
 
 export type TemplateOnDirective = BuiltinDirective<"on">;
 

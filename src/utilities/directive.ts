@@ -1,8 +1,11 @@
 import type {
   ScriptExtract,
+  ScriptNode,
   SourceSpan,
   TemplateDirectiveDraft,
   TemplateDirectiveModifiers,
+  TemplateStartTag,
+  TemplateTagKind,
 } from "#parser";
 
 // The single source of truth: add a directive here and its token type follows.
@@ -16,6 +19,23 @@ const DEFINITIONS = {
     argument: "forbidden",
     value: "required",
     modifiers: [],
+  },
+  model: {
+    argument: "optional",
+    value: "required",
+    accepts: ["identifier", "member"],
+    modifiers: [],
+    hosts: {
+      component: { argument: "optional" },
+      element: {
+        argument: "forbidden",
+        tags: [
+          "input",
+          "select",
+          "textarea",
+        ],
+      },
+    },
   },
   on: {
     argument: "optional",
@@ -56,7 +76,7 @@ export type BuiltinDirective<TName extends DirectiveName = DirectiveName> = {
     type: "directive";
     name: TKey;
     argument: DirectiveSlot<(typeof DEFINITIONS)[TKey]["argument"], string>;
-    value: DirectiveSlot<(typeof DEFINITIONS)[TKey]["value"], ScriptExtract>;
+    value: DirectiveSlot<(typeof DEFINITIONS)[TKey]["value"], DirectiveValue<(typeof DEFINITIONS)[TKey]>>;
     modifiers: TemplateDirectiveModifiers;
     isCustom: false;
   }
@@ -65,12 +85,30 @@ export type BuiltinDirective<TName extends DirectiveName = DirectiveName> = {
 export interface DirectiveDefinition {
   argument: DirectiveCriterion;
   value: DirectiveCriterion;
+  // The script node types the value may be. Left out, any expression is accepted.
+  accepts?: readonly ScriptNode["type"][];
   modifiers: readonly string[];
+  // Where the directive may be used, per tag kind; a kind left out isn't allowed.
+  // Left out entirely, the directive works on any tag.
+  hosts?: DirectiveHosts;
 }
+
+// A host can narrow the directive's argument criterion, and (for elements) limit the tags.
+export interface DirectiveHost {
+  argument?: DirectiveCriterion;
+  tags?: readonly string[];
+}
+
+export type DirectiveHosts = { readonly [TKind in TemplateTagKind]?: DirectiveHost };
 
 export type DirectiveCriterion = "forbidden" | "optional" | "required";
 
 // What a criterion lets a slot hold: required → always there, forbidden → always null, optional → either.
+// The extract a value slot holds: narrowed to the accepted node types when the definition lists them.
+type DirectiveValue<TDefinition> = TDefinition extends { accepts: readonly (infer TType)[] }
+  ? ScriptExtract<Extract<ScriptNode, { type: TType }>>
+  : ScriptExtract;
+
 type DirectiveSlot<TCriterion extends DirectiveCriterion, TContent> =
   TCriterion extends "required" ? TContent
   : TCriterion extends "forbidden" ? null
@@ -85,6 +123,7 @@ export function conformsToDirective<TName extends DirectiveName>(name: TName, dr
   return draft.name == name
     && fits(definition.argument, draft.argument)
     && fits(definition.value, draft.value)
+    && (!definition.accepts || !draft.value || definition.accepts.includes(draft.value.node.type))
     && !(definition.argument == "optional" && definition.value == "optional" && empty)
     && (!definition.modifiers
       || Object
@@ -102,6 +141,23 @@ export function directiveEndRegex() {
 
 export function directiveStandardRegex() {
   return new RegExp(STANDARD_PATTERN);
+}
+
+// Checks a directive against the tag it sits on. Lexing can't do this: a directive is read on its own,
+// so the stage calls it once the whole tag is known.
+export function assertDirectiveHost(directive: BuiltinDirective, startTag: TemplateStartTag) {
+  const definition: DirectiveDefinition = DEFINITIONS[directive.name];
+
+  if(!definition.hosts)
+    return;
+
+  const host = definition.hosts[startTag.kind];
+
+  if(!host || (host.tags && !host.tags.includes(startTag.tag)))
+    throw new Error(`m-${directive.name} isn't supported on <${startTag.tag}> (at ${directive.start}).`);
+
+  if(host.argument && !fits(host.argument, directive.argument))
+    throw new Error(`m-${directive.name} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tag}> (at ${directive.start}).`);
 }
 
 export function isDirectiveAlias(alias: string): alias is DirectiveAlias {

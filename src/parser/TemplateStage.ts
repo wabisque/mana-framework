@@ -9,6 +9,7 @@ import type {
   TemplateTagCap,
 } from "#parser";
 import Stage from "#parser/Stage";
+import { assertDirectiveHost } from "#utilities/directive";
 
 export default class TemplateStage extends Stage<TemplateExtract> {
   private buffer: TemplateDocumentHead | null;
@@ -51,6 +52,13 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     this.track(tagCap.source);
 
     const { startTag, parameters } = this.buffer;
+
+    // Element-level rules: now that the whole tag is known, each built-in directive can check its host.
+    for(const parameter of parameters) {
+      if(parameter.type == "directive" && !parameter.isCustom)
+        assertDirectiveHost(parameter, startTag);
+    }
+    
     const element: TemplateElement = {
       type: "element",
       startTag,

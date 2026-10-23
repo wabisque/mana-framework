@@ -31,7 +31,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - `Stage` owns the ended state: `end()` runs the subclass's `conclude()` once, and each change to a stage calls `guard()` first.
   - Every stage must produce a `ParseExtract`, currently `TemplateExtract | ScriptExtract`.
   - Each lexer and parser is used through its static `exec()`.
-- **Directives** — a single generic reader splits `m-name:argument.modifier="value"` and the `:` alias for `m-bind`. Built-ins are defined once in `DEFINITIONS` (`src/utilities/directive.ts`). Their token types are derived from that table, and a draft is checked against its definition by the `conformsToDirective` type guard. `m-bind`, `m-if` and `m-on` are built in so far, with `@` as the alias for `m-on`. Any other `m-…` name parses as a custom directive (`isCustom: true`).
+- **Directives** — a single generic reader splits `m-name:argument.modifier="value"` and the `:` alias for `m-bind`. Built-ins are defined once in `DEFINITIONS` (`src/utilities/directive.ts`). Their token types are derived from that table, and a draft is checked against its definition by the `conformsToDirective` type guard. `m-bind`, `m-if`, `m-on` and `m-model` are built in so far, with `@` as the alias for `m-on`. A definition can also list `accepts`, the script node types its value may be (this narrows the token's value type too), and `hosts`, the tag kinds and tags it may sit on, with an argument rule per host. `TemplateStage.cap()` checks hosts once the whole tag is known. Any other `m-…` name parses as a custom directive (`isCustom: true`).
 - **Script parsing** — `ScriptParser.exec(source, start, terminator?)` takes over at a directive value or `{{` and reads up to the closing quote or `}}`. It returns a `ScriptExtract`, and the template lexer resumes right after it. So far it reads identifiers, strings (escapes kept as written), object literals (nesting, shorthand properties, trailing commas) dot member access (`a.b.c`, left-nested) and the conditional operator (`a ? b : c`, right-associative). Reserved words are rejected as values but allowed as names: object keys and properties after a `.`. `ScriptStage` keeps a stack of frames, each with its own mode: the root value, one frame per open `{` (closed by its `}`, mirroring `TemplateStage`'s open elements), and one per `?`. A conditional frame has no closing token, so it's closed implicitly: once its alternate is finished, the next `,`, `}`, `:` or the end of the value closes it.
 - **Renderer** (`src/renderer/`) — `Renderer.exec()` accepts a template string or parsed nodes and builds entities: `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets attributes; directives are skipped until R3), and `ComponentEntity` for the root.
 - **Utilities** (`src/utilities/`, all public) — `createApp`, `unreachable`, DOM tag helpers, directive helpers, `regexGroup`, and `isScriptKeyword`.
@@ -278,7 +278,7 @@ Constraints live at three levels: the parameter's own text (lexer), the whole el
 | `m-if`, `m-else-if` | none | required | none |
 | `m-else` | none | none | none |
 | `m-for` | none | required: `item in list` or `(item, index) in list` | none |
-| `m-model` | none for now (C4 may add one for components) | required | open: `.trim` / `.number`, or none yet |
+| `m-model` | optional on components, forbidden on elements | required: an identifier or member expression | open: `.trim` / `.number`, or none yet |
 | `m-bind` / `:` | required (attribute name) | required | none |
 | `m-on` / `@` | required (event name) | open: required, or optional so `@submit.prevent` works alone | open (C8) |
 | `m-cloak` | none | none | none |
@@ -290,6 +290,13 @@ Still open: whether an unknown `m-…` name is a lexer error or parses as a dire
 - **`m-bind` slots.** Both the argument and the value are optional, so `m-bind="attrs"` spreads; at least one of the two must be present.
 - **Unknown names.** An unknown `m-…` name parses as a custom directive, which settles the question above for the lexer.
 - **Error locations.** Malformed built-ins throw with their source position.
+
+*Update 2026-10-23 — `m-model` (as built).*
+- **Hosts.** Allowed only on `<input>` and on components.
+- **Argument.** Forbidden on `<input>`; optional on components, which settles C4's argument question.
+- **Value.** Must be an identifier or a member expression (`form.email`).
+- **Where the checks run.** The value check runs in the lexer, and the host check runs in the stage when the tag closes.
+- **Still open.** `<textarea>` and `<select>`, and the modifiers.
 
 ### R10 (partial) — Template expressions
 *Decided 2026-10-15.*

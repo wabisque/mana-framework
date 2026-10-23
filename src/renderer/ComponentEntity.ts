@@ -8,6 +8,8 @@ export default class ComponentEntity extends Entity {
     super();
 
     this.children = Renderer.exec(template);
+
+    console.log(this.children);
   }
 
   mount(parent: ParentNode, anchor: Node | null = null) {

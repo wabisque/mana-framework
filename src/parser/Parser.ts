@@ -1,5 +1,10 @@
-import type { ParseExtract, RefinerMap, Token, TokenMap } from "#parser";
-import type Stage from "#parser/Stage";
+import type {
+  ParseExtract,
+  RefinerMap,
+  Stage,
+  Token,
+  TokenMap,
+} from "#parser";
 
 // The loop every parser shares: hand each token to the refiner for its type, then end the stage.
 export default abstract class Parser<TToken extends Token, TStage extends Stage<TExtract>, TExtract extends ParseExtract> {

@@ -1,5 +1,4 @@
-import type Cursor from "#parser/Cursor";
-import type { Reader, Token } from "#parser";
+import type { Cursor, Reader, Token } from "#parser";
 
 // The loop every lexer shares: try the readers in order and keep the first token one returns.
 // A subclass never touches the loop; it fills in the hooks below, which are the only places

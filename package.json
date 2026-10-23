@@ -8,9 +8,13 @@
     "#!": "./build/index.js",
     "#/index": null,
     "#/*": "./build/*.js",
+    "#internal/*": "./build/internal/*.js",
     "#parser": "./build/parser/index.js",
     "#parser/index": null,
     "#parser/*": "./build/parser/*.js",
+    "#reactivity": "./build/reactivity/index.js",
+    "#reactivity/index": null,
+    "#reactivity/*": "./build/reactivity/*.js",
     "#renderer": "./build/renderer/index.js",
     "#renderer/index": null,
     "#renderer/*": "./build/renderer/*.js",
@@ -36,6 +40,15 @@
     "./parser/*": {
       "types": "./build/parser/*.d.ts",
       "default": "./build/parser/*.js"
+    },
+    "./reactivity": {
+      "types": "./build/reactivity/index.d.ts",
+      "default": "./build/reactivity/index.js"
+    },
+    "./reactivity/index": null,
+    "./reactivity/*": {
+      "types": "./build/reactivity/*.d.ts",
+      "default": "./build/reactivity/*.js"
     },
     "./renderer": {
       "types": "./build/renderer/index.d.ts",

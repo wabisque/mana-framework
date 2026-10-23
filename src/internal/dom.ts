@@ -1,4 +1,5 @@
-const VOID_HTML_TAGS = new Set([
+// The tags HTML treats as void: they have no closing tag and no children.
+export const VOID_HTML_TAGS = new Set([
   "area",
   "base",
   "br",

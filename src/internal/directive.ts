@@ -11,7 +11,7 @@ import type {
 } from "#parser";
 
 // The single source of truth: add a directive here and its token type follows.
-const DEFINITIONS = {
+export const DEFINITIONS = {
   bind: {
     argument: "optional",
     value: "optional",
@@ -54,19 +54,54 @@ const DEFINITIONS = {
   },
 } as const satisfies Record<string, DirectiveDefinition>;
 
-const ALIASES = {
+export const ALIASES = {
   ":": "bind",
   "@": "on",
 } as const satisfies Record<string, DirectiveName>;
 
-const ALIAS_PATTERN = `(?:${Object
+export const ALIAS_PATTERN = `(?:${Object
   .keys(ALIASES)
   .map(alias => RegExp.escape(alias))
   .join("|")})`;
-const SEGMENT_PATTERN = String.raw`(?:[a-z$][a-z\d$]*(?:-[a-z\d$]+)*|[A-Za-z$_][\w$]+)`;
-const END_PATTERN = String.raw`(?<modifiers>(?:\.[^\s"'\`=/>.]+)*)(?:\s*=\s*(?<quote>["'\`]?))?`;
-const STANDARD_PATTERN = String.raw`^\s+(?:(?<alias>${ALIAS_PATTERN})(?<argument>${SEGMENT_PATTERN})|m-(?<name>${SEGMENT_PATTERN})(?::(?<argument>${SEGMENT_PATTERN}))?)${END_PATTERN}`;
-const DYNAMIC_PATTERN = String.raw`^\s+(?:(?<alias>${ALIAS_PATTERN})|m-(?<name>${SEGMENT_PATTERN}):)\[`;
+export const SEGMENT_PATTERN = String.raw`(?:[a-z$][a-z\d$]*(?:-[a-z\d$]+)*|[A-Za-z$_][\w$]+)`;
+export const END_PATTERN = String.raw`(?<modifiers>(?:\.[^\s"'\`=/>.]+)*)(?:\s*=\s*(?<quote>["'\`]?))?`;
+export const STANDARD_PATTERN = String.raw`^\s+(?:(?<alias>${ALIAS_PATTERN})(?<argument>${SEGMENT_PATTERN})|m-(?<name>${SEGMENT_PATTERN})(?::(?<argument>${SEGMENT_PATTERN}))?)${END_PATTERN}`;
+export const DYNAMIC_PATTERN = String.raw`^\s+(?:(?<alias>${ALIAS_PATTERN})|m-(?<name>${SEGMENT_PATTERN}):)\[`;
+
+// What a criterion lets a slot hold: required → always there, forbidden → always null, optional → either.
+// The extract a value slot holds: narrowed to the accepted node types when the definition lists them.
+export type DirectiveValue<TDefinition> = TDefinition extends { syntax: "body" }
+  ? ScriptExtract<ScriptBody | ScriptNode>
+  : TDefinition extends { accepts: readonly (infer TType)[] }
+    ? ScriptExtract<Extract<ScriptNode, { type: TType }>>
+    : ScriptExtract;
+
+export type DirectiveSlot<TCriterion extends DirectiveCriterion, TContent> =
+  TCriterion extends "required" ? TContent
+  : TCriterion extends "forbidden" ? null
+  : TContent | null;
+
+// Only a "body" directive may hold a body; an expression must be one of the accepted types.
+export function fitsValue(definition: DirectiveDefinition, value: ScriptExtract<ScriptBody | ScriptNode> | null) {
+  if(!value)
+    return true;
+
+  if(value.node.type == "body")
+    return definition.syntax == "body";
+
+  return !definition.accepts || definition.accepts.includes(value.node.type);
+}
+
+export function fits(criterion: DirectiveCriterion, slot: unknown) {
+  switch(criterion) {
+    case "required":
+      return slot != null;
+    case "forbidden":
+      return slot == null;
+    case "optional":
+      return true;
+  }
+}
 
 export type DirectiveAlias = keyof typeof ALIASES;
 
@@ -108,19 +143,6 @@ export interface DirectiveHost {
 export type DirectiveHosts = { readonly [TKind in TemplateTagKind]?: DirectiveHost };
 
 export type DirectiveCriterion = "forbidden" | "optional" | "required";
-
-// What a criterion lets a slot hold: required → always there, forbidden → always null, optional → either.
-// The extract a value slot holds: narrowed to the accepted node types when the definition lists them.
-type DirectiveValue<TDefinition> = TDefinition extends { syntax: "body" }
-  ? ScriptExtract<ScriptBody | ScriptNode>
-  : TDefinition extends { accepts: readonly (infer TType)[] }
-    ? ScriptExtract<Extract<ScriptNode, { type: TType }>>
-    : ScriptExtract;
-
-type DirectiveSlot<TCriterion extends DirectiveCriterion, TContent> =
-  TCriterion extends "required" ? TContent
-  : TCriterion extends "forbidden" ? null
-  : TContent | null;
 
 // Checks a draft against its directive's definition. The return type tells TypeScript
 // that a draft which passes *is* that directive's token, so no per-directive code is needed.
@@ -191,26 +213,4 @@ export function resolveDirectiveAlias(alias: string): DirectiveName {
     throw new Error(`Unknown directive alias: ${alias}`);
 
   return ALIASES[alias];
-}
-
-// Only a "body" directive may hold a body; an expression must be one of the accepted types.
-function fitsValue(definition: DirectiveDefinition, value: ScriptExtract<ScriptBody | ScriptNode> | null) {
-  if(!value)
-    return true;
-
-  if(value.node.type == "body")
-    return definition.syntax == "body";
-
-  return !definition.accepts || definition.accepts.includes(value.node.type);
-}
-
-function fits(criterion: DirectiveCriterion, slot: unknown) {
-  switch(criterion) {
-    case "required":
-      return slot != null;
-    case "forbidden":
-      return slot == null;
-    case "optional":
-      return true;
-  }
 }

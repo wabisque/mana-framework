@@ -1,3 +1,10 @@
+import {
+  CONDITIONAL_PRECEDENCE,
+  isScriptOperator,
+  isScriptValueKeyword,
+  resolveScriptValueKeyword,
+  scriptOperatorPrecedence,
+} from "#internal/script";
 import type {
   ScriptArrow,
   ScriptBody,
@@ -28,13 +35,6 @@ import type {
   SourceSpan,
 } from "#parser";
 import Stage from "#parser/Stage";
-import {
-  CONDITIONAL_PRECEDENCE,
-  isScriptOperator,
-  isScriptValueKeyword,
-  resolveScriptValueKeyword,
-  scriptOperatorPrecedence,
-} from "#utilities/script";
 
 export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | ScriptNode>> {
   private static unexpected(span: SourceSpan) {

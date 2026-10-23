@@ -1,6 +1,6 @@
 import type { ScriptLiteral, ScriptPunctuatorType } from "#parser";
 
-const KEYWORDS: ReadonlySet<string> = new Set([
+export const KEYWORDS: ReadonlySet<string> = new Set([
   "await",
   "break",
   "case",
@@ -50,7 +50,7 @@ const KEYWORDS: ReadonlySet<string> = new Set([
 ]);
 
 // Reserved words that are values in their own right.
-const VALUE_KEYWORDS = {
+export const VALUE_KEYWORDS = {
   true: true,
   false: false,
   null: null,
@@ -61,7 +61,7 @@ const VALUE_KEYWORDS = {
 // - binary: groups left to right, `a === b === c` is `(a === b) === c`.
 // - prefix: binds tighter than any binary operator, but looser than member access: `!a.b` is `!(a.b)`.
 // - assignment: binds loosest and groups right to left, `a = b = c` is `a = (b = c)`.
-const OPERATORS = {
+export const OPERATORS = {
   assignment: {
     "=": 2,
   },
@@ -81,7 +81,7 @@ const OPERATORS = {
   },
 } as const satisfies Record<string, Record<string, number>>;
 
-const PUNCTUATORS = {
+export const PUNCTUATORS = {
   "{": "open_brace",
   "}": "close_brace",
   ":": "colon",
@@ -93,9 +93,13 @@ const PUNCTUATORS = {
 } as const satisfies Record<string, ScriptPunctuatorType>;
 
 // Every symbol once, longest first, so `===` is found before `==` and `=`, and `!==` before `!`.
-const OPERATOR_SYMBOLS = [...new Set(Object.values(OPERATORS).flatMap(table => Object.keys(table)))]
+export const OPERATOR_SYMBOLS = [...new Set(Object.values(OPERATORS).flatMap(table => Object.keys(table)))]
   .filter(isScriptOperatorSymbol)
   .sort((a, b) => b.length - a.length);
+
+export function isScriptOperatorSymbol(symbol: string): symbol is ScriptOperatorSymbol {
+  return Object.values(OPERATORS).some(table => Object.hasOwn(table, symbol));
+}
 
 export type ScriptOperatorKind = keyof typeof OPERATORS;
 
@@ -122,10 +126,6 @@ export const CONDITIONAL_PRECEDENCE = 2;
 
 export function isScriptOperator<TKind extends ScriptOperatorKind>(kind: TKind, symbol: string): symbol is ScriptOperatorOf<TKind> {
   return Object.hasOwn(OPERATORS[kind], symbol);
-}
-
-export function isScriptOperatorSymbol(symbol: string): symbol is ScriptOperatorSymbol {
-  return Object.values(OPERATORS).some(table => Object.hasOwn(table, symbol));
 }
 
 export function isScriptPunctuator(symbol: string): symbol is ScriptPunctuatorSymbol {

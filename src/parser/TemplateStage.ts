@@ -1,3 +1,4 @@
+import { assertDirectiveHost } from "#internal/directive";
 import type {
   TemplateEndTag,
   TemplateExtract,
@@ -9,7 +10,6 @@ import type {
   TemplateTagHead,
 } from "#parser";
 import Stage from "#parser/Stage";
-import { assertDirectiveHost } from "#utilities/directive";
 
 export default class TemplateStage extends Stage<TemplateExtract> {
   private buffer: TemplateTagHead | null;

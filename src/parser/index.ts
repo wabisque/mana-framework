@@ -1,13 +1,13 @@
-import type Cursor from "#parser/Cursor";
-import type ScriptStage from "#parser/ScriptStage";
-import type TemplateStage from "#parser/TemplateStage";
-import type { BuiltinDirective } from "#utilities/directive";
+import type { BuiltinDirective } from "#internal/directive";
 import type {
   ScriptAssignmentOperator,
   ScriptBinaryOperator,
   ScriptOperatorSymbol,
   ScriptPrefixOperator,
-} from "#utilities/script";
+} from "#internal/script";
+import type Cursor from "#parser/Cursor";
+import type ScriptStage from "#parser/ScriptStage";
+import type TemplateStage from "#parser/TemplateStage";
 
 export { default as Cursor } from "#parser/Cursor";
 export { default as Lexer } from "#parser/Lexer";

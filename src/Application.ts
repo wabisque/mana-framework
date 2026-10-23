@@ -1,6 +1,6 @@
-import { TemplateParser, type ApplicationMount, type Component } from "#!";
+import type { ApplicationMount, Component } from "#!";
+import { normaliseTag } from "#internal/dom";
 import { ComponentEntity } from "#renderer";
-import { normaliseTag } from "#utilities";
 
 export default class Application {
   private readonly rootComponent: Component;

@@ -1,7 +1,7 @@
+import { unreachable } from "#internal/core";
 import type { RenderScope, TagUsage } from "#renderer";
 import Entity from "#renderer/Entity";
 import Renderer from "#renderer/Renderer";
-import { unreachable } from "#utilities/core";
 
 export default class ElementEntity extends Entity {
   private readonly children;

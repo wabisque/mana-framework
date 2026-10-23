@@ -1,3 +1,12 @@
+import {
+  conformsToDirective,
+  directiveStandardRegex,
+  directiveSyntax,
+  isDirectiveName,
+  resolveDirectiveAlias,
+} from "#internal/directive";
+import { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#internal/dom";
+import { regexGroup } from "#internal/regex";
 import type {
   TemplateCustomDirective,
   TemplateDirectiveDraft,
@@ -9,15 +18,6 @@ import type {
 import Cursor from "#parser/Cursor";
 import Lexer from "#parser/Lexer";
 import ScriptParser from "#parser/ScriptParser";
-import {
-  conformsToDirective,
-  directiveStandardRegex,
-  directiveSyntax,
-  isDirectiveName,
-  resolveDirectiveAlias,
-} from "#utilities/directive";
-import { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#utilities/dom";
-import { regexGroup } from "#utilities/regex";
 
 export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMode> {
   private static readonly readers: readonly TemplateReader[] = [

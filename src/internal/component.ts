@@ -1,6 +1,6 @@
 import type { Component } from "#!";
+import { normaliseTag } from "#internal/dom";
 import type { RenderScope } from "#renderer";
-import { normaliseTag } from "#utilities/dom";
 
 // A registry keyed by normalised name, so `<TextField>` and `<text-field>` both find "TextField".
 export type ComponentRegistry = ReadonlyMap<string, Component>;

@@ -1,14 +1,13 @@
+import { resolveComponent } from "#internal/component";
+import { isHTMLTag } from "#internal/dom";
 import type { TemplateNode, TemplateNodeMap } from "#parser";
-import TemplateParser from "#parser/TemplateParser";
-import type { EntityBuilderMap, RenderScope } from "#renderer";
+import { TemplateParser } from "#parser";
+import type { Entity, EntityBuilderMap, RenderScope } from "#renderer";
 import CommentEntity from "#renderer/CommentEntity";
 import ComponentEntity from "#renderer/ComponentEntity";
 import ElementEntity from "#renderer/ElementEntity";
-import type Entity from "#renderer/Entity";
 import InterpolationEntity from "#renderer/InterpolationEntity";
 import TextEntity from "#renderer/TextEntity";
-import { resolveComponent } from "#utilities/component";
-import { isHTMLTag } from "#utilities/dom";
 
 export default class Renderer {
   private static readonly builders: EntityBuilderMap = {

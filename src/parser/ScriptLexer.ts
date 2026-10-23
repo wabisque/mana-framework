@@ -1,14 +1,14 @@
-import type { ScriptCursorMode, ScriptReader, ScriptToken } from "#parser";
-import Cursor from "#parser/Cursor";
-import Lexer from "#parser/Lexer";
 import {
   isScriptKeyword,
   isScriptPunctuator,
   matchScriptOperator,
   opensArrowParameters,
   resolveScriptPunctuator,
-} from "#utilities/script";
-import { regexGroup } from "#utilities/regex";
+} from "#internal/script";
+import { regexGroup } from "#internal/regex";
+import type { ScriptCursorMode, ScriptReader, ScriptToken } from "#parser";
+import Cursor from "#parser/Cursor";
+import Lexer from "#parser/Lexer";
 
 export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
   private static readonly readers: readonly ScriptReader[] = [

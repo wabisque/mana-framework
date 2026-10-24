@@ -1,8 +1,10 @@
 import {
   conformsToDirective,
+  directiveLabel,
   directiveStandardRegex,
   directiveSyntax,
   isDirectiveName,
+  normaliseDirectiveSegment,
   resolveDirectiveAlias,
 } from "#internal/directive";
 import { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#internal/dom";
@@ -72,7 +74,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         end,
       };
     },
-    function start_tag(cursor) {
+    function startTag(cursor) {
       if(cursor.mode != "default")
         return null;
 
@@ -93,7 +95,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       cursor.switch("parameter");
 
       return {
-        type: "start_tag",
+        type: "startTag",
         kind,
         tagName: tag,
         name,
@@ -103,7 +105,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         end,
       };
     },
-    function tag_cap(cursor) {
+    function tagCap(cursor) {
       if(cursor.mode != "parameter")
         return null;
 
@@ -121,7 +123,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       cursor.switch("default");
 
       return {
-        type: "tag_cap",
+        type: "tagCap",
         sealed,
         source,
         start,
@@ -138,7 +140,11 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         return null;
 
       const start = cursor.index;
-      const name = match.groups?.name ?? resolveDirectiveAlias(regexGroup(match, "alias"));
+      const name = match.groups?.name != null
+        ? normaliseDirectiveSegment(match.groups.name)
+        : resolveDirectiveAlias(regexGroup(match, "alias"));
+      // The argument stays as written: `:aria-busy` binds aria-busy, and `:viewBox` can't be told apart
+      // from a camelCased `:view-box` once normalised. Props can normalise when they're matched (C2).
       const argument = match.groups?.argument ?? null;
       const modifiers: TemplateDirectiveModifiers = Object.fromEntries(
         (match.groups?.modifiers ?? "")
@@ -173,7 +179,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       if(isDirectiveName(name)) {
         // The guard narrows `draft` to the built-in directive's exact shape.
         if(!conformsToDirective(name, draft))
-          throw new Error(`m-${name} doesn't match its definition (at ${start}).`);
+          throw new Error(`${directiveLabel(name)} doesn't match its definition (at ${start}).`);
 
         cursor.advance(source.length);
 
@@ -221,7 +227,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         end,
       };
     },
-    function end_tag(cursor) {
+    function endTag(cursor) {
       if(cursor.mode != "default")
         return null;
 
@@ -238,7 +244,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       cursor.advance(source.length);
 
       return {
-        type: "end_tag",
+        type: "endTag",
         tagName: tag,
         source,
         start,

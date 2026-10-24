@@ -5,6 +5,7 @@ import type Environment from "#renderer/Environment";
 
 export { default as CommentEntity } from "#renderer/CommentEntity";
 export { default as ComponentEntity } from "#renderer/ComponentEntity";
+export { default as ConditionalEntity } from "#renderer/ConditionalEntity";
 export { default as ElementEntity } from "#renderer/ElementEntity";
 export { default as Entity } from "#renderer/Entity";
 export { default as Environment } from "#renderer/Environment";

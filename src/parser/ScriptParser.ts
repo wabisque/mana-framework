@@ -15,10 +15,10 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
     arrow(stage, token) {
       stage.arrow(token);
     },
-    close_brace(stage, token) {
+    closeBrace(stage, token) {
       stage.close(token);
     },
-    close_parenthesis(stage, token) {
+    closeParenthesis(stage, token) {
       stage.closeParenthesis(token);
     },
     colon(stage, token) {
@@ -36,10 +36,10 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
     keyword(stage, token) {
       stage.keyword(token);
     },
-    open_brace(stage, token) {
+    openBrace(stage, token) {
       stage.open(token);
     },
-    open_parenthesis(stage, token) {
+    openParenthesis(stage, token) {
       stage.openParenthesis(token);
     },
     operator(stage, token) {

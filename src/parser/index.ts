@@ -1,4 +1,4 @@
-import type { BuiltinDirective } from "#internal/directive";
+import type { BuiltinDirective, GroupedDirectiveName } from "#internal/directive";
 import type {
   ScriptAssignmentOperator,
   ScriptBinaryOperator,
@@ -95,7 +95,7 @@ export interface ScriptArrow extends SourceSpan {
 
 // `(a, b) => body` or `a => body`. The body is an expression, or a block of statements after `{`.
 export interface ScriptArrowFunction extends SourceSpan {
-  type: "arrow_function";
+  type: "arrowFunction";
   parameters: ScriptIdentifier[];
   body: ScriptBody | ScriptNode;
 }
@@ -126,9 +126,9 @@ export interface ScriptCallFrame {
   start: number;
 }
 
-export type ScriptCloseBrace = ScriptPunctuator<"close_brace">;
+export type ScriptCloseBrace = ScriptPunctuator<"closeBrace">;
 
-export type ScriptCloseParenthesis = ScriptPunctuator<"close_parenthesis">;
+export type ScriptCloseParenthesis = ScriptPunctuator<"closeParenthesis">;
 
 export type ScriptColon = ScriptPunctuator<"colon">;
 
@@ -248,12 +248,12 @@ export interface ScriptObjectFrame {
   start: number;
 }
 
-export type ScriptOpenBrace = ScriptPunctuator<"open_brace">;
+export type ScriptOpenBrace = ScriptPunctuator<"openBrace">;
 
 // `(`. Whether it opens an arrow function's parameters can only be seen after its `)`, so the lexer
 // looks ahead and records it here.
 export interface ScriptOpenParenthesis extends SourceSpan {
-  type: "open_parenthesis";
+  type: "openParenthesis";
   arrow: boolean;
 }
 
@@ -304,12 +304,12 @@ export interface ScriptPunctuator<TType extends ScriptPunctuatorType> extends So
   type: TType;
 }
 
-export type ScriptPunctuatorType = "close_brace"
-  | "close_parenthesis"
+export type ScriptPunctuatorType = "closeBrace"
+  | "closeParenthesis"
   | "colon"
   | "comma"
   | "dot"
-  | "open_brace"
+  | "openBrace"
   | "question"
   | "semicolon";
 
@@ -401,12 +401,27 @@ export type TemplateArtefact = TemplateTag<"artefact">;
 
 export type TemplateBindDirective = BuiltinDirective<"bind">;
 
+// One tag of an m-if chain, with the directive that decides it: m-if and m-else-if hold a test,
+// m-else's value is null.
+export interface TemplateBranch {
+  directive: TemplateBranchDirective;
+  tag: TemplateTag;
+}
+
+export type TemplateBranchDirective = BuiltinDirective<GroupedDirectiveName<"selection">>;
+
 export interface TemplateComment extends SourceSpan {
   type: "comment";
   content: string;
 }
 
 export type TemplateComponent = TemplateTag<"component">;
+
+// An m-if tag and the m-else-if / m-else tags that follow it, grouped once the template is parsed.
+export interface TemplateConditional extends SourceSpan {
+  type: "conditional";
+  branches: TemplateBranch[];
+}
 
 export type TemplateCursorMode = "default" | "parameter";
 
@@ -430,8 +445,12 @@ export type TemplateDirectiveModifiers = Readonly<Record<string, true>>;
 
 export type TemplateElement = TemplateTag<"element">;
 
+export type TemplateElseDirective = BuiltinDirective<"else">;
+
+export type TemplateElseIfDirective = BuiltinDirective<"elseIf">;
+
 export interface TemplateEndTag extends SourceSpan {
-  type: "end_tag";
+  type: "endTag";
   tagName: string;
 }
 
@@ -448,6 +467,7 @@ export interface TemplateInterpolation extends SourceSpan {
 }
 
 export type TemplateNode = TemplateComment
+  | TemplateConditional
   | TemplateTag
   | TemplateInterpolation
   | TemplateText;
@@ -468,7 +488,7 @@ export type TemplateRefiner<TToken extends TemplateToken = TemplateToken> = Refi
 export type TemplateRefinerMap = RefinerMap<TemplateToken, TemplateStage>;
 
 export interface TemplateStartTag extends SourceSpan {
-  type: "start_tag";
+  type: "startTag";
   kind: TemplateTagKind;
   tagName: string;
   name: string;
@@ -491,7 +511,7 @@ export interface TemplateTagShape<TKind extends TemplateTagKind> extends Templat
 }
 
 export interface TemplateTagCap extends SourceSpan {
-  type: "tag_cap";
+  type: "tagCap";
   sealed: boolean;
 }
 

@@ -1,5 +1,7 @@
 import { unreachable } from "#internal/core";
-import { applyAttribute, normaliseClass } from "#internal/dom";
+import type { DirectiveDefinition } from "#internal/directive";
+import { attributeMerger, DEFINITIONS } from "#internal/directive";
+import { applyAttribute } from "#internal/dom";
 import type { TemplateBindDirective } from "#parser";
 import { Effect } from "#reactivity";
 import type { RenderScope, TagUsage } from "#renderer";
@@ -20,13 +22,13 @@ export default class ElementEntity extends Entity {
     this.root = document.createElement(name);
     this.effects = [];
 
-    let staticClass = "";
+    // What each plain attribute was written as, for the bindings that merge with it (`class`, `style`).
+    const written = new Map<string, string>();
 
     for(const parameter of usage.parameters) {
       switch(parameter.type) {
         case "attribute":
-          if(parameter.key == "class")
-            staticClass = parameter.value ?? "";
+          written.set(parameter.key, parameter.value ?? "");
 
           this.root.setAttribute(parameter.key, parameter.value ?? "");
           break;
@@ -40,7 +42,7 @@ export default class ElementEntity extends Entity {
     // Other directives (m-if, @event, m-model) take effect as they arrive (R6, R5, R8).
     for(const parameter of usage.parameters) {
       if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind")
-        this.bind(parameter, scope, staticClass);
+        this.bind(parameter, scope, written);
     }
 
     this.children = Renderer.exec(usage.children, scope);
@@ -64,25 +66,26 @@ export default class ElementEntity extends Entity {
       effect.dispose();
   }
 
-  // `:name="value"`: an effect keeps the attribute in step with the value. `:class` keeps the static
-  // `class` and adds its own classes to it.
-  private bind(directive: TemplateBindDirective, scope: RenderScope, staticClass: string) {
+  // `:name="value"`: an effect keeps the attribute in step with the value. Where m-bind's definition
+  // has a merger for the attribute (`class`, `style`), the written value and the bound one are combined.
+  private bind(directive: TemplateBindDirective, scope: RenderScope, written: ReadonlyMap<string, string>) {
     const { argument, value } = directive;
     const context = directive.source.trim();
 
-    if(argument == null || value == null) {
-      console.warn(`[mana] ${context} needs both a name and a value for now (at ${directive.start}).`);
+    // m-bind="object" (no name) spreads the object's keys as attributes; not yet.
+    if(argument == null) {
+      console.warn(`[mana] ${context}: spreading an object with m-bind isn't supported yet (at ${directive.start}).`);
 
       return;
     }
 
+    const definition: DirectiveDefinition = DEFINITIONS.bind;
+    const merge = attributeMerger(definition, argument);
+
     this.effects.push(new Effect(() => {
       const result = Evaluator.attempt(value.node, scope.environment, context);
 
-      if(argument == "class")
-        applyAttribute(this.root, "class", [staticClass, normaliseClass(result)].filter(Boolean).join(" ") || null);
-      else
-        applyAttribute(this.root, argument, result);
+      applyAttribute(this.root, argument, merge ? merge(written.get(argument) ?? "", result) : result);
     }));
   }
 }

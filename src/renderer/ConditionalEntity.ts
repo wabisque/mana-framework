@@ -1,0 +1,81 @@
+import { untrack } from "#internal/tracking";
+import type { TemplateConditional } from "#parser";
+import { Effect, Scope } from "#reactivity";
+import type { RenderScope } from "#renderer";
+import Entity from "#renderer/Entity";
+import Evaluator from "#renderer/Evaluator";
+import Renderer from "#renderer/Renderer";
+
+// An m-if chain: shows the first branch whose test passes (m-else always does), or nothing. An empty
+// comment is the anchor: it stays in the DOM, so a hidden branch keeps its place among its siblings.
+export default class ConditionalEntity extends Entity {
+  private readonly anchor;
+  private branch: Scope | null;
+  private children: Entity[];
+  private readonly effect;
+  private index;
+
+  // The effect only reads the tests, up to the one that passes. It switches branches only when a
+  // different one passes, so a test whose value changes but stays truthy rebuilds nothing.
+  constructor(node: TemplateConditional, scope: RenderScope) {
+    super();
+
+    this.anchor = document.createComment("m-if");
+    this.branch = null;
+    this.children = [];
+    this.index = -1;
+    this.effect = new Effect(() => {
+      const index = node.branches.findIndex(({ directive }) => directive.value == null
+        || Boolean(Evaluator.attempt(directive.value.node, scope.environment, directive.source.trim())));
+
+      if(index != this.index)
+        untrack(() => this.show(node, scope, index));
+    });
+  }
+
+  mount(parent: ParentNode, anchor: Node | null = null) {
+    parent.insertBefore(this.anchor, anchor);
+
+    for(const child of this.children)
+      child.mount(parent, this.anchor);
+  }
+
+  unmount() {
+    this.effect.dispose();
+    this.hide();
+    this.anchor.remove();
+  }
+
+  // Takes the current branch out and disposes its scope, which stops everything it created.
+  private hide() {
+    for(const child of this.children)
+      child.unmount();
+
+    this.branch?.dispose();
+    this.branch = null;
+    this.children = [];
+  }
+
+  // A branch is built fresh each time it's shown, in a scope of its own, and goes in before the anchor
+  // if the chain is already mounted.
+  private show(node: TemplateConditional, scope: RenderScope, index: number) {
+    this.hide();
+    this.index = index;
+
+    const shown = node.branches[index];
+
+    if(!shown)
+      return;
+
+    const branch = new Scope();
+    const parent = this.anchor.parentNode;
+
+    this.branch = branch;
+    this.children = branch.run(() => Renderer.exec([shown.tag], scope));
+
+    if(parent) {
+      for(const child of this.children)
+        child.mount(parent, this.anchor);
+    }
+  }
+}

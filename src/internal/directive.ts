@@ -1,3 +1,4 @@
+import { mergeClass, mergeStyle } from "#internal/dom";
 import type {
   ScriptBody,
   ScriptExtract,
@@ -6,6 +7,7 @@ import type {
   SourceSpan,
   TemplateDirectiveDraft,
   TemplateDirectiveModifiers,
+  TemplateParameter,
   TemplateStartTag,
   TemplateTagKind,
 } from "#parser";
@@ -16,11 +18,30 @@ export const DEFINITIONS = {
     argument: "optional",
     value: "required",
     modifiers: [],
+    attribute: {
+      merges: {
+        class: mergeClass,
+        style: mergeStyle,
+      },
+    },
+  },
+  else: {
+    argument: "forbidden",
+    value: "forbidden",
+    modifiers: [],
+    group: "selection",
+  },
+  elseIf: {
+    argument: "forbidden",
+    value: "required",
+    modifiers: [],
+    group: "selection",
   },
   if: {
     argument: "forbidden",
     value: "required",
     modifiers: [],
+    group: "selection",
   },
   model: {
     argument: "optional",
@@ -51,6 +72,7 @@ export const DEFINITIONS = {
       "stop",
     ],
     syntax: "body",
+    distinct: "modifiers",
   },
 } as const satisfies Record<string, DirectiveDefinition>;
 
@@ -63,7 +85,9 @@ export const ALIAS_PATTERN = `(?:${Object
   .keys(ALIASES)
   .map(alias => RegExp.escape(alias))
   .join("|")})`;
-export const SEGMENT_PATTERN = String.raw`(?:[a-z$][a-z\d$]*(?:-[a-z\d$]+)*|[A-Za-z$_][\w$]+)`;
+// A name or argument: kebab-case or camelCase. It must end where the segment does, or `:viewBox` would
+// stop at "view" (the kebab-case alternative) and leave "Box" behind.
+export const SEGMENT_PATTERN = String.raw`(?:[a-z$][a-z\d$]*(?:-[a-z\d$]+)*|[A-Za-z$_][\w$]+)(?![\w$-])`;
 export const END_PATTERN = String.raw`(?<modifiers>(?:\.[^\s"'\`=/>.]+)*)(?:\s*=\s*(?<quote>["'\`]?))?`;
 export const STANDARD_PATTERN = String.raw`^\s+(?:(?<alias>${ALIAS_PATTERN})(?<argument>${SEGMENT_PATTERN})|m-(?<name>${SEGMENT_PATTERN})(?::(?<argument>${SEGMENT_PATTERN}))?)${END_PATTERN}`;
 export const DYNAMIC_PATTERN = String.raw`^\s+(?:(?<alias>${ALIAS_PATTERN})|m-(?<name>${SEGMENT_PATTERN}):)\[`;
@@ -132,7 +156,32 @@ export interface DirectiveDefinition {
   // Where the directive may be used, per tag kind; a kind left out isn't allowed.
   // Left out entirely, the directive works on any tag.
   hosts?: DirectiveHosts;
+  // Once set there can only be one assigned directive per group.
+  group?: string;
+  // The directive binds the plain attribute its argument names (m-bind). Writing that attribute plainly
+  // as well repeats it, unless `merges` says how the written value and the bound one combine.
+  attribute?: DirectiveAttribute;
+  // What else tells two uses on one tag apart, besides the argument. "modifiers": `@keyup.enter` and
+  // `@keyup.esc` may share a tag, since their modifiers differ; `@click` twice still can't.
+  distinct?: "modifiers";
 }
+
+export interface DirectiveAttribute {
+  merges?: Readonly<Record<string, AttributeMerger>>;
+}
+
+// Combines a plain attribute's written value with the bound value into what the element gets;
+// null removes the attribute.
+export type AttributeMerger = (written: string, bound: unknown) => string | null;
+
+export type DirectiveGroup = {
+  [TKey in DirectiveName]: (typeof DEFINITIONS)[TKey] extends { group: infer TGroup extends string } ? TGroup : never
+}[DirectiveName];
+
+// The directives in one group: GroupedDirectiveName<"selection"> is "else" | "elseIf" | "if".
+export type GroupedDirectiveName<TGroup extends DirectiveGroup> = {
+  [TKey in DirectiveName]: (typeof DEFINITIONS)[TKey] extends { group: TGroup } ? TKey : never
+}[DirectiveName];
 
 // A host can narrow the directive's argument criterion, and (for elements) limit the tags.
 export interface DirectiveHost {
@@ -143,6 +192,93 @@ export interface DirectiveHost {
 export type DirectiveHosts = { readonly [TKind in TemplateTagKind]?: DirectiveHost };
 
 export type DirectiveCriterion = "forbidden" | "optional" | "required";
+
+// Checks a directive against the tag it sits on. Lexing can't do this: a directive is read on its own,
+// so the stage calls it once the whole tag is known.
+export function assertDirectiveHost(directive: BuiltinDirective, startTag: TemplateStartTag) {
+  const definition: DirectiveDefinition = DEFINITIONS[directive.name];
+
+  if(!definition.hosts)
+    return;
+
+  const host = definition.hosts[startTag.kind];
+
+  if(!host || (host.tags && !host.tags.includes(startTag.tagName)))
+    throw new Error(`${directiveLabel(directive.name)} isn't supported on <${startTag.tagName}> (at ${directive.start}).`);
+
+  if(host.argument && !fits(host.argument, directive.argument))
+    throw new Error(`${directiveLabel(directive.name)} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tagName}> (at ${directive.start}).`);
+}
+
+// How a directive combines an attribute's written and bound values, if it does. Own keys only, so an
+// attribute called "constructor" doesn't find Object.prototype's.
+export function attributeMerger(definition: DirectiveDefinition, argument: string) {
+  const merges = definition.attribute?.merges;
+
+  return merges && Object.hasOwn(merges, argument)
+    ? merges[argument] ?? null
+    : null;
+}
+
+// Rules across a tag's parameters, checked once the whole tag is known:
+// - one directive per group (m-if, m-else-if and m-else are all "selection");
+// - nothing twice: the same directive with the same argument, the same plain attribute, or a plain
+//   attribute together with the directive that binds it (`title="a" :title="b"`). An attribute the
+//   directive merges (`class="a" :class="b"`) is the exception, and so are different modifiers on a
+//   directive whose definition counts them (`@keyup.enter` and `@keyup.esc`).
+// A dynamic argument (`:[name]`, not read yet) won't count as a repeat: it'll only apply when nothing
+// else on the tag sets that name.
+export function assertTagParameters(parameters: readonly TemplateParameter[]) {
+  const groups = new Map<string, BuiltinDirective>();
+  const seen = new Map<string, TemplateParameter>();
+
+  for(const parameter of parameters) {
+    if(parameter.type == "directive" && !parameter.isCustom) {
+      const { group }: DirectiveDefinition = DEFINITIONS[parameter.name];
+      const other = group == null ? null : groups.get(group);
+
+      if(other)
+        throw new Error(`${directiveLabel(parameter.name)} at ${parameter.start} can't share a tag with ${directiveLabel(other.name)}.`);
+
+      if(group != null)
+        groups.set(group, parameter);
+    }
+
+    const key = repeatKey(parameter);
+    const other = seen.get(key);
+
+    if(other)
+      throw new Error(`${parameterLabel(parameter)} at ${parameter.start} repeats ${parameterLabel(other)} (at ${other.start}).`);
+
+    seen.set(key, parameter);
+  }
+}
+
+// What a parameter sets, for spotting repeats. A plain attribute and a directive that binds that
+// attribute set the same thing, unless the directive merges it.
+function repeatKey(parameter: TemplateParameter) {
+  if(parameter.type == "attribute")
+    return `attribute:${parameter.key}`;
+
+  const definition: DirectiveDefinition | null = parameter.isCustom ? null : DEFINITIONS[parameter.name];
+  const { argument } = parameter;
+
+  if(definition?.attribute && argument != null && !attributeMerger(definition, argument))
+    return `attribute:${argument}`;
+
+  // Sorted, so `.prevent.stop` and `.stop.prevent` are the same use.
+  const modifiers = definition?.distinct == "modifiers"
+    ? Object.keys(parameter.modifiers).sort().map(modifier => `.${modifier}`).join("")
+    : "";
+
+  return `${parameter.name}:${argument ?? ""}${modifiers}`;
+}
+
+function parameterLabel(parameter: TemplateParameter) {
+  return parameter.type == "attribute"
+    ? `"${parameter.key}"`
+    : directiveLabel(parameter.name, parameter.argument);
+}
 
 // Checks a draft against its directive's definition. The return type tells TypeScript
 // that a draft which passes *is* that directive's token, so no per-directive code is needed.
@@ -173,23 +309,6 @@ export function directiveStandardRegex() {
   return new RegExp(STANDARD_PATTERN);
 }
 
-// Checks a directive against the tag it sits on. Lexing can't do this: a directive is read on its own,
-// so the stage calls it once the whole tag is known.
-export function assertDirectiveHost(directive: BuiltinDirective, startTag: TemplateStartTag) {
-  const definition: DirectiveDefinition = DEFINITIONS[directive.name];
-
-  if(!definition.hosts)
-    return;
-
-  const host = definition.hosts[startTag.kind];
-
-  if(!host || (host.tags && !host.tags.includes(startTag.tagName)))
-    throw new Error(`m-${directive.name} isn't supported on <${startTag.tagName}> (at ${directive.start}).`);
-
-  if(host.argument && !fits(host.argument, directive.argument))
-    throw new Error(`m-${directive.name} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tagName}> (at ${directive.start}).`);
-}
-
 // How a directive's value is parsed. Custom directives take an expression.
 export function directiveSyntax(name: string): ScriptSyntax {
   if(!isDirectiveName(name))
@@ -200,12 +319,36 @@ export function directiveSyntax(name: string): ScriptSyntax {
   return definition.syntax ?? "expression";
 }
 
+// Whether a parameter is one of a group's directives: m-if, m-else-if and m-else for "selection".
+export function isGroupedDirective<TGroup extends DirectiveGroup>(parameter: TemplateParameter, group: TGroup): parameter is BuiltinDirective<GroupedDirectiveName<TGroup>> {
+  if(parameter.type != "directive" || parameter.isCustom)
+    return false;
+
+  const definition: DirectiveDefinition = DEFINITIONS[parameter.name];
+
+  return definition.group == group;
+}
+
 export function isDirectiveAlias(alias: string): alias is DirectiveAlias {
   return Object.hasOwn(ALIASES, alias);
 }
 
 export function isDirectiveName(name: string): name is DirectiveName {
   return Object.hasOwn(DEFINITIONS, name);
+}
+
+// A directive as it's written, for messages: "elseIf" is m-else-if.
+export function directiveLabel(name: string, argument: string | null = null) {
+  const label = `m-${name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`;
+
+  return argument == null ? label : `${label}:${argument}`;
+}
+
+export function normaliseDirectiveSegment(segment: string) {
+  if(/^[a-z$][a-z\d$]*(?:-[a-z\d$]+)*$/.test(segment))
+    return segment.replace(/-(\w)/g, (_, $1) => $1.toUpperCase());
+
+  return segment;
 }
 
 export function resolveDirectiveAlias(alias: string): DirectiveName {

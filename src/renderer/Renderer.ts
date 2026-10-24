@@ -5,6 +5,7 @@ import { TemplateParser } from "#parser";
 import type { Entity, EntityBuilderMap, RenderScope } from "#renderer";
 import CommentEntity from "#renderer/CommentEntity";
 import ComponentEntity from "#renderer/ComponentEntity";
+import ConditionalEntity from "#renderer/ConditionalEntity";
 import ElementEntity from "#renderer/ElementEntity";
 import InterpolationEntity from "#renderer/InterpolationEntity";
 import TextEntity from "#renderer/TextEntity";
@@ -16,6 +17,10 @@ export default class Renderer {
     },
     comment(node) {
       return new CommentEntity(node.content);
+    },
+    // The parser already grouped the chain (m-if, then any m-else-if and m-else).
+    conditional(node, scope) {
+      return new ConditionalEntity(node, scope);
     },
     // The lexer already applied C1's lookup order, so a component node is looked up (local, then
     // app-wide). One that isn't registered falls back to an element.

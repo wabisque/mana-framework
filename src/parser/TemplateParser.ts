@@ -20,16 +20,16 @@ export default class TemplateParser extends Parser<TemplateToken, TemplateStage,
     directive(stage, token) {
       stage.parameter(token);
     },
-    end_tag(stage, token) {
+    endTag(stage, token) {
       stage.close(token);
     },
     interpolation(stage, token) {
       stage.append(token);
     },
-    start_tag(stage, token) {
+    startTag(stage, token) {
       stage.open(token);
     },
-    tag_cap(stage, token) {
+    tagCap(stage, token) {
       stage.cap(token);
     },
     text(stage, token) {

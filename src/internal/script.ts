@@ -92,14 +92,14 @@ export const OPERATORS = {
 } as const satisfies Record<string, Record<string, number>>;
 
 export const PUNCTUATORS = {
-  "{": "open_brace",
-  "}": "close_brace",
+  "{": "openBrace",
+  "}": "closeBrace",
   ":": "colon",
   ",": "comma",
   ".": "dot",
   "?": "question",
   ";": "semicolon",
-  ")": "close_parenthesis",
+  ")": "closeParenthesis",
 } as const satisfies Record<string, ScriptPunctuatorType>;
 
 // Every symbol once, longest first, so `===` is found before `==` and `=`, and `!==` before `!`.

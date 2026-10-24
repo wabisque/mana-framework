@@ -135,7 +135,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
       this.stack.pop();
 
       this.place(frame.arrow
-        ? { type: "arrow_function", parameters, body, source, start, end: token.end }
+        ? { type: "arrowFunction", parameters, body, source, start, end: token.end }
         : { type: "function", name, parameters, body, source, start, end: token.end });
 
       return;
@@ -729,7 +729,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
         this.stack.pop();
 
         this.place({
-          type: "arrow_function",
+          type: "arrowFunction",
           parameters,
           body,
           source: this.source.slice(start, body.end),

@@ -6,6 +6,7 @@ import {
   observe,
   own,
   unsubscribe,
+  within,
 } from "#internal/tracking";
 import type { ReactiveObserver, ReactiveSource } from "#reactivity";
 
@@ -16,13 +17,13 @@ export default class Effect implements ReactiveObserver {
 
   private readonly callback;
   private disposed;
+  private readonly scope;
 
   constructor(callback: () => void) {
     this.sources = new Map<ReactiveSource, number>();
     this.callback = callback;
     this.disposed = false;
-
-    own(this);
+    this.scope = own(this);
 
     // The first run is a batch too: anything it writes waits until it has finished.
     batch(() => this.run());
@@ -34,6 +35,8 @@ export default class Effect implements ReactiveObserver {
 
     dequeue(this);
     unsubscribe(this);
+
+    this.scope?.release(this);
   }
 
   mark() {
@@ -47,8 +50,10 @@ export default class Effect implements ReactiveObserver {
       this.run();
   }
 
+  // Every run happens inside the scope the effect was created in, so what a later run creates (an m-if
+  // branch's scope) belongs there too, not to whichever scope happens to be current during the flush.
   private run() {
     unsubscribe(this);
-    observe(this, this.callback);
+    within(this.scope, () => observe(this, this.callback));
   }
 }

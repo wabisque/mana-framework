@@ -82,7 +82,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
       cursor.advance(1);
 
       return {
-        type: "open_parenthesis",
+        type: "openParenthesis",
         arrow: opensArrowParameters(cursor.source, start),
         source: "(",
         start,

@@ -8,7 +8,7 @@ import type Environment from "#renderer/Environment";
 // strict Content-Security-Policy is fine. It isn't a sandbox, though: templates are trusted code.
 export default class Evaluator {
   private static readonly evaluators: ScriptEvaluatorMap = {
-    arrow_function(node) {
+    arrowFunction(node) {
       throw Evaluator.later("Arrow functions", node);
     },
     assignment(node) {

@@ -79,9 +79,12 @@ export function observe<TResult>(target: ReactiveObserver | null, callback: () =
   }
 }
 
-// Registers something with the current scope, so disposing the scope disposes it.
+// Registers something with the current scope, so disposing the scope disposes it. Returns that scope,
+// so the item can leave it again when it's disposed on its own.
 export function own(item: Disposable) {
   SCOPE?.adopt(item);
+
+  return SCOPE;
 }
 
 // Runs `callback` with `target` as the current scope.

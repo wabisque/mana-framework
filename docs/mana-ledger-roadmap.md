@@ -31,13 +31,14 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - `Stage` owns the ended state: `end()` runs the subclass's `conclude()` once, and each change to a stage calls `guard()` first.
   - Every stage must produce a `ParseExtract`, currently `TemplateExtract | ScriptExtract`.
   - Each lexer and parser is used through its static `exec()`.
-- **Directives** — a single generic reader splits `m-name:argument.modifier="value"` and the `:` alias for `m-bind`. Built-ins are defined once in `DEFINITIONS` (`src/internal/directive.ts`). Their token types are derived from that table, and a draft is checked against its definition by the `conformsToDirective` type guard. `m-bind`, `m-if`, `m-on` and `m-model` are built in so far, with `@` as the alias for `m-on`. A definition can also list `accepts`, the script node types its value may be (this narrows the token's value type too), and `hosts`, the tag kinds and tags it may sit on, with an argument rule per host. `TemplateStage.cap()` checks hosts once the whole tag is known. A definition can also set `syntax: "body"`. The value is then an expression if the code is a single one; otherwise it's function-body code (`;`-separated statements, with empty ones allowed). `m-on` does this, and its value type becomes `ScriptExtract<ScriptBody | ScriptNode>`. Values must be quoted, for directives and plain attributes alike: inline templates always come back quoted once the browser has read them, so string templates follow the same rule. `role=alert` or `@submit=submit` gives `Values must be quoted (at …)`. Any other `m-…` name parses as a custom directive (`isCustom: true`), whose value is an expression.
+- **Directives** — a single generic reader splits `m-name:argument.modifier="value"` and the `:` alias for `m-bind`. Built-ins are defined once in `DEFINITIONS` (`src/internal/directive.ts`). Their token types are derived from that table, and a draft is checked against its definition by the `conformsToDirective` type guard. `m-bind`, `m-if`, `m-else-if`, `m-else`, `m-on` and `m-model` are built in so far, with `@` as the alias for `m-on`. A definition can also list `accepts`, the script node types its value may be (this narrows the token's value type too), and `hosts`, the tag kinds and tags it may sit on, with an argument rule per host. `TemplateStage.cap()` checks hosts once the whole tag is known. A definition can also set `syntax: "body"`. The value is then an expression if the code is a single one; otherwise it's function-body code (`;`-separated statements, with empty ones allowed). `m-on` does this, and its value type becomes `ScriptExtract<ScriptBody | ScriptNode>`. Values must be quoted, for directives and plain attributes alike: inline templates always come back quoted once the browser has read them, so string templates follow the same rule. `role=alert` or `@submit=submit` gives `Values must be quoted (at …)`. Any other `m-…` name parses as a custom directive (`isCustom: true`), whose value is an expression.
 - **Script parsing** — `ScriptParser.exec(source, start, terminator?)` takes over at a directive value or `{{` and reads up to the closing quote or `}}`. It returns a `ScriptExtract`, and the template lexer resumes right after it. So far it reads identifiers, strings (escapes kept as written), the value keywords `true`, `false` and `null`, object literals (nesting, shorthand properties, trailing commas) dot member access (`a.b.c`, left-nested), the comparison operators (`==`, `!=`, `===`, `!==`, `<`, `>`, `<=`, `>=`), `+`, the prefix `!`, assignment (`=`, right-associative, onto an identifier or member only), the conditional operator (`a ? b : c`, right-associative) function expressions (`function name(a, b) { statements }`; plain parameters only, statements separated by `;`) calls (`f(a, b)`, binding as tightly as `.`), grouping (`(a + b)`, kept as a `group` node) and arrow functions (`(a, b) => …` or `e => …`, with an expression or a block body). Reserved words are rejected as values but allowed as names: object keys and properties after a `.`. `ScriptStage` keeps a stack of frames, each with its own mode: the root value, one frame per open `{` (closed by its `}`, mirroring `TemplateStage`'s open elements), and one per `?`. Where a value starts, `(` is a group or an arrow function's parameters. The two read the same until after the `)`, so the lexer looks ahead to the matching `)` for a `=>` and marks the token. An arrow function reuses the function frame, and an expression body closes the way a conditional's alternate does, in `settle()`. A call's `(` (after a finished value) takes the bare value before it as the callee and opens a call frame for the arguments; the finished call is placed back when its `)` arrives. A `function` opens a function frame: it reads its header (name, parameters) in modes of its own, then holds statements, as body code's root does, until its `}`. A conditional frame has no closing token, so it's closed implicitly: once its alternate is finished, the next `,`, `}`, `:` or the end of the value closes it. Binary operators use shunting-yard: each frame keeps a `pending` stack of left operands and operators, and folds whatever binds at least as tightly before pushing a new operator. Precedence comes from one table in `internal/script.ts`, grouped by kind (binary, prefix, assignment), which uses JavaScript's own numbers and is matched longest-symbol-first. The lexer only reads the symbol; the stage decides its kind from position: in operand position, it's a prefix. Prefixes wait on the same stack, so `!a.b` is `!(a.b)`. `?` folds everything except a waiting assignment, so `a = b ? c : d` assigns the whole conditional. Whatever takes a frame's value (`?`, a conditional's `:`, an object property, the end) folds the stack first.
 - **Parse tree** — anything written as a tag is a `TemplateTag`. It's one of three node types, chosen by the start tag's `kind`: `element` (native), `component`, or `artefact` (a built-in component such as `<template>` or `<slot>`).
   - The three are derived from `TemplateTagKind` by one mapped type: `TemplateTag<"component">` is the component node, and bare `TemplateTag` is the union of all three.
   - `TemplateTagHead` (the start tag and parameters) is what the stage holds until the tag's `>`.
   - The lexer doesn't produce `artefact` yet.
-- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes and keeps `:attr` bindings live, R4; the other directives wait for R5, R6 and R8) and `ComponentEntity`.
+  - An `m-if` chain is grouped, once the template is parsed, into a `conditional` node whose `branches` each hold a tag and the directive that decides it (R6).
+- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes and keeps `:attr` bindings live, R4; `@event` and `m-model` wait for R5 and R8), `ConditionalEntity` (an `m-if` chain, R6) and `ComponentEntity`.
   - A component node is looked up (local first, then app-wide). If it isn't registered, it falls back to an element.
   - Each `ComponentEntity` renders its definition's template in a new scope, and keeps the tag's parameters and children (`usage`) unused until C2, C9 and C10.
   - Artefacts throw "unimplemented".
@@ -56,9 +57,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Progress (2026-10-23):** `App.ts`'s arrow function and function expression examples parse. Its two unquoted values (`role=alert`, `@submit.prevent=submit`) are now errors by design; with them quoted, `App.ts` parses completely and the app mounts with every component.
 
-**Progress (2026-10-24):** `{{ }}` and `:attr` are live. In the sign-in page, the form's `is-submitting` class and `aria-busy` follow `submitting`.
+**Progress (2026-10-24):** `{{ }}`, `:attr` and `m-if` chains are live. In the sign-in page, the form's `is-submitting` class and `aria-busy` follow `submitting`, and the server alert appears only when `serverError` is set.
 
-**Next:** `m-if` (R6), then `@event` (R5) with calls, assignments and functions in the evaluator, then `m-model` (R8). Still missing from the script parser: numbers, and the other arithmetic and logical operators.
+**Next:** `@event` (R5) with calls, assignments and functions in the evaluator, then `m-model` (R8). Still missing from the script parser: numbers, and the other arithmetic and logical operators.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -86,10 +87,10 @@ No proposed answers — just the questions themselves, and which module first ra
 | R3 | How does a change in state reach the DOM — what re-runs, and how much of the page is touched? **Partly decided** (the reactivity core) — see log. | Auth |
 | R4 | How are text and attributes bound to state (a button label that changes while submitting, `aria-invalid`, `disabled`)? **Decided** for elements — see log; component tags wait for C2 and C10. | Auth |
 | R5 | How are DOM events wired to component code (form submit, show/hide password)? **Partly decided** (handler values are function-body code) — see log. | Auth |
-| R6 | How does a template show or hide a branch (field errors, the server alert, the verification banner)? What may sit between an `m-if` and its `m-else` — whitespace, comments? | Auth |
+| R6 | How does a template show or hide a branch (field errors, the server alert, the verification banner)? What may sit between an `m-if` and its `m-else` — whitespace, comments? **Decided** — see log. | Auth |
 | R7 | How does a template repeat content for a list (the error list in a toast)? | Auth |
 | R8 | How do native inputs stay in sync with state? | Auth |
-| R9 | When a component or branch goes away, what cleans up its effects and listeners? **Partly decided** (scopes own and dispose effects) — see R3 in the log. | Auth |
+| R9 | When a component or branch goes away, what cleans up its effects and listeners? **Partly decided** (scopes own and dispose effects; `m-if` branches have scopes of their own) — see R3 and R6 in the log. | Auth |
 | R10 | How are template expressions (interpolations, directive values) understood and evaluated — handed to `new Function` as raw source, or parsed into a tree first? Which syntax is supported in the no-build-step stage: JavaScript only, or TypeScript too? `m-for`'s `item in list` isn't a JavaScript expression at all. **Partly decided** (parsed into a tree first, evaluated by walking the tree) — see log. | Auth |
 
 #### Components and app structure
@@ -118,7 +119,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}` and `:attr` bindings are live, and the other directives wait for R5, R6 and R8.
+**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}`, `:attr` and `m-if` bindings are live, and `@event` and `m-model` wait for R5 and R8.
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -304,7 +305,7 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
   - Values show as in Vue: `null` and `undefined` as nothing; arrays and plain objects as JSON; anything else through `String()`.
   - An expression that throws is reported and shows nothing; the rest of the page keeps working.
   - `defineComponent` (typing bindings from `setup()`) was weighed and set aside; template expressions evaluate to `unknown`, and each use narrows the value itself.
-- **Still open:** the other per-feature bindings: `m-if` (R6), `@event` (R5) and `m-model` (R8). `:attr` is R4, below.
+- **Still open:** the other per-feature bindings: `@event` (R5) and `m-model` (R8). `:attr` is R4 and `m-if` is R6, below.
 
 ### R4 — Attribute bindings
 *Decided 2026-10-24.*
@@ -315,9 +316,12 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
   - Boolean attributes (`disabled`, `hidden`, `required`, … in `BOOLEAN_ATTRIBUTES`): `false` removes the attribute; any other value adds it as `""`.
   - Everything else goes through `String()`. So `aria-busy`, `aria-invalid` and `spellcheck` keep `"false"`, which they need, and `0` is `"0"`.
 - **Live properties.** `value`, `checked`, `selected`, `muted` and `indeterminate` are set as DOM properties, because once a user interacts, the attribute only holds the default. `value` turns `null` into `""`; the others become booleans. `m-model` (R8) builds on this.
-- **`:class`** merges with the static `class`. Its value may be a string (trimmed), an array (each item normalised, nested arrays included) or an object (the keys with truthy values). An empty result with no static class leaves no `class` attribute. `:style` comes later.
+- **`:class` and `:style`** merge with the written `class` and `style`. Which attributes merge, and how, is in `m-bind`'s definition (`attribute.merges`), not in the renderer (2026-10-24).
+  - `:class` may be a string (trimmed), an array (each item normalised, nested arrays included) or an object (the keys with truthy values). The written classes come first.
+  - `:style` may be a string (trailing `;` dropped), an array, or an object: camelCase names become kebab-case (`fontSize` → `font-size`), custom properties (`--gap`) stay as written, and `null`, `undefined`, `false` and `""` are left out. The written declarations come first, so the bound ones win.
+  - An empty result with nothing written removes the attribute.
 - **Errors.** Interpolation and bindings share `Evaluator.attempt(node, environment, context)`. If an expression throws, `console.error` reports `Couldn't evaluate …`, the value is `undefined` (so the attribute is removed), and the binding recovers once the expression works again.
-- **Not yet:** `:attr` on component tags is kept unused until props (C2) and fallthrough (C10). Spread (`m-bind="object"`) and a `:name` with no value warn and do nothing.
+- **Not yet:** `:attr` on component tags is kept unused until props (C2) and fallthrough (C10). Spread (`m-bind="object"`) warns and does nothing. `m-bind` now requires a value, so `:name` alone is a parse error.
 - Verified with 32 checks against the real Ledger templates (jsdom).
 
 ### R5 (partial) — Handler values
@@ -326,6 +330,23 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
 An `m-on` value is an expression when it is one (`@submit="submit"`). Otherwise it's function-body code: statements separated by `;`, with a trailing `;` and empty statements allowed (`@click="revealed = !revealed;"`).
 - **Parsing.** The directive definition declares `syntax: "body"`. The parser reads the value as body code; if that's exactly one statement with no `;`, the value is that expression, and otherwise it's a `ScriptBody` holding one expression per statement.
 - **Still to come with reactivity:** declarations, `if`, `return` and blocks, which are the other parts of function-body code; how a body runs; and whether a bare name like `@submit="submit"` means "call this method", as it does in Vue. In real JavaScript, a `{` that opens a statement starts a block. The parser currently reads it as an object literal.
+
+### R6 — Conditional rendering
+*Decided 2026-10-24.*
+
+`m-if`, `m-else-if` and `m-else` work as in Vue: the first branch whose test is truthy is shown (`m-else` always passes), or none.
+- **The three share the `selection` group** in `DEFINITIONS`, which is how the parser finds a tag's branch directive.
+- **Grouping happens in the parser.** Once the template is parsed, `TemplateStage` groups each `m-if` tag with the `m-else-if` / `m-else` tags right after it into a `conditional` node (`branches: { directive, tag }[]`, spanning the first branch to the last). The renderer just builds it.
+- **Between branches** only whitespace and comments may sit. They belong to no branch, so they're dropped. Any other text or a `{{ }}` ends the chain. (Vue drops the whitespace and, in development, moves the comments into the next branch.)
+- **Errors:** an `m-else` or `m-else-if` with no chain before it (`m-else at 2 doesn't follow an m-if or m-else-if.`), anything after an `m-else`, two branch directives on one tag (`m-else at 11 can't share a tag with m-if.`, from the `selection` group), a value on `m-else`, no value on `m-else-if`.
+- **Anchor.** Each chain leaves an empty `<!--m-if-->` comment in the DOM, and the shown branch goes in just before it, so a hidden chain keeps its place among its siblings. It stays even while a branch is shown, which keeps working once a branch can have several root nodes. (Vue only leaves its comment while nothing is shown.)
+- **Switching.** `ConditionalEntity` owns one effect that reads the tests in order, up to the one that passes. It rebuilds only when a different branch passes, so a value that changes but stays truthy rebuilds nothing. A test that throws is reported and counts as false.
+- **Branch lifecycle.** A branch is built fresh each time it's shown, untracked, inside a `Scope` of its own. Hiding it unmounts it and disposes the scope, which stops everything it created, including child components (whose `setup()` runs again when the branch comes back). Nothing is cached, as in Vue without `<KeepAlive>`.
+- **Reactivity changes this needed:**
+  - An `Effect` runs every time inside the scope it was created in, so a branch built during a flush belongs to the component, not to whichever scope happened to be current.
+  - A `Scope` or `Effect` disposed on its own leaves its parent scope (`own()` now returns the scope that adopted the item), so toggling doesn't pile up dead scopes.
+- **Not yet:** `m-if` on `<template>` (artefacts aren't built yet), and `m-if` together with `m-for` (R7).
+- Verified with 39 checks (parsing, the Ledger templates, switching, scopes) in jsdom.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*
@@ -368,6 +389,15 @@ Still open: whether an unknown `m-…` name is a lexer error or parses as a dire
 - **Value.** Must be an identifier or a member expression (`form.email`).
 - **Where the checks run.** The value check runs in the lexer, and the host check runs in the stage when the tag closes.
 - **Still open.** `<textarea>` and `<select>`, and the modifiers.
+
+*Update 2026-10-24.* `m-bind`'s value is now required, so `:name` alone is an error; its argument stays optional for spreading (`m-bind="attrs"`). `m-else-if` (value required) and `m-else` (no value) join the table.
+
+*Update 2026-10-24 — the table describes all directive behaviour.*
+- **Names are normalised to camelCase** (`m-else-if` is `elseIf`), so table keys are camelCase; messages show them as written (`directiveLabel`). **Arguments stay as written:** `:aria-busy` must bind `aria-busy`, and `:viewBox` couldn't be told apart from a normalised `:view-box`. Props can normalise when they're matched (C2).
+- **`group`:** a tag may carry only one directive per group. `if`, `elseIf` and `else` are the `selection` group (`m-else at 11 can't share a tag with m-if.`).
+- **`attribute`:** the directive binds the plain attribute its argument names (`m-bind`). `merges` maps an attribute to how its written and bound values combine (`class`, `style`).
+- **No repeats on a tag** (`assertTagParameters`, run when the tag is complete): not the same directive with the same argument (`m-bind:title at 13 repeats m-bind:title (at 2).`), not the same plain attribute twice, and not a plain attribute with the directive that binds it (`m-bind:title at 12 repeats "title" (at 2).`). Exceptions come from the table: an attribute the directive merges (`class="a" :class="b"`), and `distinct: "modifiers"` on `m-on`, so uses with different modifiers may share a tag (`@keyup.enter` and `@keyup.esc` once key modifiers exist, C8). A dynamic argument (`:[name]`, not read yet) won't count as a repeat: it'll only apply when nothing else on the tag sets that name.
+- **Lexer fix:** a camelCase segment (`:viewBox`) was cut at the first capital and failed; a name or argument now has to end where the segment does.
 
 ### R10 (partial) — Template expressions
 *Decided 2026-10-15.*

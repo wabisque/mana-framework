@@ -1,6 +1,6 @@
 # Mana & Ledger — Development Roadmap
 
-_Last updated: 2026-10-15_
+_Last updated: 2026-10-24_
 
 ## Approach
 
@@ -37,7 +37,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - The three are derived from `TemplateTagKind` by one mapped type: `TemplateTag<"component">` is the component node, and bare `TemplateTag` is the union of all three.
   - `TemplateTagHead` (the start tag and parameters) is what the stage holds until the tag's `>`.
   - The lexer doesn't produce `artefact` yet.
-- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets attributes; directives are skipped until R3) and `ComponentEntity`.
+- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes and keeps `:attr` bindings live, R4; the other directives wait for R5, R6 and R8) and `ComponentEntity`.
   - A component node is looked up (local first, then app-wide). If it isn't registered, it falls back to an element.
   - Each `ComponentEntity` renders its definition's template in a new scope, and keeps the tag's parameters and children (`usage`) unused until C2, C9 and C10.
   - Artefacts throw "unimplemented".
@@ -56,7 +56,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Progress (2026-10-23):** `App.ts`'s arrow function and function expression examples parse. Its two unquoted values (`role=alert`, `@submit.prevent=submit`) are now errors by design; with them quoted, `App.ts` parses completely and the app mounts with every component.
 
-**Next:** Still missing from the script parser: numbers, and the other arithmetic and logical operators. After that: evaluating the trees and binding them to state (R3, R4, R10).
+**Progress (2026-10-24):** `{{ }}` and `:attr` are live. In the sign-in page, the form's `is-submitting` class and `aria-busy` follow `submitting`.
+
+**Next:** `m-if` (R6), then `@event` (R5) with calls, assignments and functions in the evaluator, then `m-model` (R8). Still missing from the script parser: numbers, and the other arithmetic and logical operators.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -82,7 +84,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | R1 | What is a component definition, and what happens to it between `createApp()` and something on screen — what does `mount()` actually do? **Decided** — see log. | Auth |
 | R2 | How is a template written and turned into DOM with no build step? **Decided** — see log. | Auth |
 | R3 | How does a change in state reach the DOM — what re-runs, and how much of the page is touched? **Partly decided** (the reactivity core) — see log. | Auth |
-| R4 | How are text and attributes bound to state (a button label that changes while submitting, `aria-invalid`, `disabled`)? | Auth |
+| R4 | How are text and attributes bound to state (a button label that changes while submitting, `aria-invalid`, `disabled`)? **Decided** for elements — see log; component tags wait for C2 and C10. | Auth |
 | R5 | How are DOM events wired to component code (form submit, show/hide password)? **Partly decided** (handler values are function-body code) — see log. | Auth |
 | R6 | How does a template show or hide a branch (field errors, the server alert, the verification banner)? What may sit between an `m-if` and its `m-else` — whitespace, comments? | Auth |
 | R7 | How does a template repeat content for a list (the error list in a toast)? | Auth |
@@ -116,7 +118,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). The directive forms are placeholders until R4–R8, and no `setup()` exists yet (R3).
+**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}` and `:attr` bindings are live, and the other directives wait for R5, R6 and R8.
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -302,7 +304,21 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
   - Values show as in Vue: `null` and `undefined` as nothing; arrays and plain objects as JSON; anything else through `String()`.
   - An expression that throws is reported and shows nothing; the rest of the page keeps working.
   - `defineComponent` (typing bindings from `setup()`) was weighed and set aside; template expressions evaluate to `unknown`, and each use narrows the value itself.
-- **Still open:** the other per-feature bindings: `:attr` (R4), `m-if` (R6), `@event` (R5) and `m-model` (R8).
+- **Still open:** the other per-feature bindings: `m-if` (R6), `@event` (R5) and `m-model` (R8). `:attr` is R4, below.
+
+### R4 — Attribute bindings
+*Decided 2026-10-24.*
+
+`:name="value"` on an element is an effect, owned by the component's scope, that evaluates the value and applies it to the element. `ElementEntity` disposes its effects on `unmount()`. Static attributes are set first, in the constructor, so the element is complete before it's mounted.
+- **Values follow Vue 3's rules** (`applyAttribute` in `internal/dom.ts`):
+  - `null` and `undefined` remove the attribute.
+  - Boolean attributes (`disabled`, `hidden`, `required`, … in `BOOLEAN_ATTRIBUTES`): `false` removes the attribute; any other value adds it as `""`.
+  - Everything else goes through `String()`. So `aria-busy`, `aria-invalid` and `spellcheck` keep `"false"`, which they need, and `0` is `"0"`.
+- **Live properties.** `value`, `checked`, `selected`, `muted` and `indeterminate` are set as DOM properties, because once a user interacts, the attribute only holds the default. `value` turns `null` into `""`; the others become booleans. `m-model` (R8) builds on this.
+- **`:class`** merges with the static `class`. Its value may be a string (trimmed), an array (each item normalised, nested arrays included) or an object (the keys with truthy values). An empty result with no static class leaves no `class` attribute. `:style` comes later.
+- **Errors.** Interpolation and bindings share `Evaluator.attempt(node, environment, context)`. If an expression throws, `console.error` reports `Couldn't evaluate …`, the value is `undefined` (so the attribute is removed), and the binding recovers once the expression works again.
+- **Not yet:** `:attr` on component tags is kept unused until props (C2) and fallthrough (C10). Spread (`m-bind="object"`) and a `:name` with no value warn and do nothing.
+- Verified with 32 checks against the real Ledger templates (jsdom).
 
 ### R5 (partial) — Handler values
 *Decided 2026-10-23.*

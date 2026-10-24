@@ -81,6 +81,19 @@ export default class Evaluator {
     return Evaluator.evaluate(node.type, node, environment);
   }
 
+  // Evaluates for a binding on the page. If it throws, the error is reported with where it came from
+  // (`context`, such as `{{ serverError }}`) and the value is undefined, so one broken expression doesn't
+  // take the page down. What it read before failing is still tracked, so it's tried again when that changes.
+  static attempt(node: ScriptBody | ScriptNode, environment: Environment, context: string): unknown {
+    try {
+      return Evaluator.exec(node, environment);
+    } catch(error) {
+      console.error(`[mana] Couldn't evaluate ${context}:`, error);
+
+      return undefined;
+    }
+  }
+
   // Same pattern as the parsers' dispatch: one shared TType proves the evaluator fits the node.
   private static evaluate<TType extends keyof ScriptNodeMap>(type: TType, node: ScriptNodeMap[TType], environment: Environment): unknown {
     return Evaluator.evaluators[type](node, environment);

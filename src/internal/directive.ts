@@ -14,7 +14,7 @@ import type {
 export const DEFINITIONS = {
   bind: {
     argument: "optional",
-    value: "optional",
+    value: "required",
     modifiers: [],
   },
   if: {

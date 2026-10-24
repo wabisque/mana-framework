@@ -1,5 +1,15 @@
 import type { ComponentRegistry } from "#internal/component";
-import type { ScriptBody, ScriptNode, ScriptNodeMap, TemplateBindDirective, TemplateNode, TemplateNodeMap, TemplateParameter, TemplateStartTag } from "#parser";
+import type {
+  ScriptBody,
+  ScriptNode,
+  ScriptNodeMap,
+  TemplateBindDirective,
+  TemplateNode,
+  TemplateNodeMap,
+  TemplateOnDirective,
+  TemplateParameter,
+  TemplateStartTag,
+} from "#parser";
 import type Entity from "#renderer/Entity";
 import type Environment from "#renderer/Environment";
 
@@ -22,6 +32,15 @@ export type EntityBuilder<TNode extends TemplateNode = TemplateNode> = (node: TN
 export interface InheritedParameters {
   parameters: readonly TemplateParameter[];
   scope: RenderScope;
+}
+
+// A listener on a component's tag for an event the component emits (C3), with the scope it was written in.
+// `.once` marks it to run only for the first emit.
+export interface ComponentListener {
+  event: string;
+  directive: TemplateOnDirective;
+  scope: RenderScope;
+  once: boolean;
 }
 
 // One source of an element's attribute: what a tag wrote, or a binding with the scope it's evaluated in.

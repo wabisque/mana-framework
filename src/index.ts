@@ -18,21 +18,33 @@ export interface Component {
   // Components this template uses, by the name its tags refer to: `{ TextField }` serves both
   // `<TextField>` and `<text-field>`. Looked up before the app-wide ones.
   components?: Readonly<Record<string, Component>>;
+  // The events the component emits (C3), by camelCase name. A listener on its tag for one of these is
+  // called by emit() instead of passing on to its root as a DOM listener (C10).
+  emits?: readonly string[];
   // The props a parent may pass, by camelCase name (C2): `<TextField placeholder-text="…">` passes
   // `placeholderText`. Anything else on the tag waits for attribute fallthrough (C10).
   props?: ComponentPropDefinitionMap;
   // Whether the parameters on the component's tag that aren't props pass on to its root (C10). On by default.
   inheritAttrs?: boolean;
-  // Runs once per instance, with its props, and returns what the template can use (R1). Written as a
-  // method so a component from defineComponent(), whose setup() takes its own props type, still fits.
-  setup?(props: ComponentProps): ComponentBindings;
+  // Runs once per instance, with its props and context, and returns what the template can use (R1).
+  // Written as a method so a component from defineComponent(), whose setup() takes its own props and
+  // events types, still fits.
+  setup?(props: ComponentProps, context: SetupContext): ComponentBindings;
   template?: string;
 }
 
-// What defineComponent() hands back: a component whose setup() is typed with the props it declares.
-export interface DefinedComponent<TProps extends ComponentPropDefinitionMap> extends Omit<Component, "props" | "setup"> {
+// What defineComponent() hands back: a component whose setup() is typed with the props it declares, and
+// whose emit() only takes the events it declares.
+export interface DefinedComponent<TProps extends ComponentPropDefinitionMap, TEvents extends readonly string[]> extends Omit<Component, "emits" | "props" | "setup"> {
+  emits?: TEvents;
   props?: TProps;
-  setup?(props: PropsOf<TProps>): ComponentBindings;
+  setup?(props: PropsOf<TProps>, context: SetupContext<TEvents[number]>): ComponentBindings;
+}
+
+// What setup() gets besides its props. The template has emit() too, as `$emit`.
+export interface SetupContext<TEvent extends string = string> {
+  // Calls the listeners the parent put on the component's tag for the event (`@close="…"`) with `args`.
+  emit(event: TEvent, ...args: unknown[]): void;
 }
 
 export type ComponentPropDefinitionMap = Readonly<Record<string, ComponentPropDefinition>>;

@@ -2,40 +2,19 @@ import { applyAttribute } from "#internal/attribute";
 import type { AttributeMerger, DirectiveDefinition } from "#internal/directive";
 import { attributeMerger, DEFINITIONS } from "#internal/directive";
 import { batch, untrack } from "#internal/tracking";
-import type { ScriptBody, ScriptNode, TemplateBindDirective, TemplateModelDirective, TemplateOnDirective } from "#parser";
+import type { TemplateBindDirective, TemplateModelDirective, TemplateOnDirective } from "#parser";
 import { Effect } from "#reactivity";
-import type { AttributeSource, InheritedParameters, RenderScope, TagUsage } from "#renderer";
+import type {
+  AttributeSource,
+  InheritedParameters,
+  RenderScope,
+  TagUsage,
+} from "#renderer";
 import Entity from "#renderer/Entity";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
 
 export default class ElementEntity extends Entity {
-  // Runs a handler for one event: untracked (it isn't a binding), and inside batch(), so everything it
-  // writes updates the page once, after it's done. A failure is reported rather than thrown, including
-  // a promise the handler returns that rejects later (`async submit()`).
-  private static handle(node: ScriptBody | ScriptNode, event: Event, scope: RenderScope, context: string) {
-    const { handler }: DirectiveDefinition = DEFINITIONS.on;
-
-    try {
-      const result = batch(() => untrack(() => {
-        if(!handler)
-          return undefined;
-
-        // `submit` or `() => open()` names the handler: it's called with the event.
-        if(node.type != "body" && handler.calls.includes(node.type))
-          return Evaluator.invoke(node, scope.environment, () => [event]);
-
-        // Anything else is a statement, with the event in scope as `$event`.
-        return Evaluator.exec(node, scope.environment.extend(new Map([[handler.event, event]])));
-      }));
-
-      if(result instanceof Promise)
-        result.catch((error: unknown) => console.error(`[mana] ${context} failed:`, error));
-    } catch(error) {
-      console.error(`[mana] Couldn't run ${context}:`, error);
-    }
-  }
-
   private readonly children;
   private readonly effects: Effect[];
   private readonly listeners;
@@ -191,7 +170,7 @@ export default class ElementEntity extends Entity {
 
     this.root.addEventListener(argument, event => {
       if(guards.every(guard => guard(event)) && value)
-        ElementEntity.handle(value.node, event, scope, context);
+        Evaluator.handle(value.node, [event], scope.environment, context);
     }, options);
   }
 

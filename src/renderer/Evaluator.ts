@@ -1,5 +1,8 @@
 import { unreachable } from "#internal/core";
+import type { DirectiveDefinition } from "#internal/directive";
+import { DEFINITIONS } from "#internal/directive";
 import { evaluateBinary, evaluateUnary } from "#internal/evaluation";
+import { batch, untrack } from "#internal/tracking";
 import type { ScriptAssignmentTarget, ScriptBody, ScriptIdentifier, ScriptMember, ScriptNode, ScriptNodeMap, ScriptStatement } from "#parser";
 import type { ScriptEvaluatorMap } from "#renderer";
 import type Environment from "#renderer/Environment";
@@ -146,6 +149,33 @@ export default class Evaluator {
       throw new TypeError(`Can't set "${String(key)}" (at ${start}).`);
 
     return value;
+  }
+
+  // Runs an m-on handler with what the event gave: a DOM event, or what a component emitted (C3). It runs
+  // untracked (it isn't a binding), and inside batch(), so everything it writes updates the page once,
+  // after it's done. A failure is reported rather than thrown, including a promise the handler returns that
+  // rejects later (`async submit()`).
+  static handle(node: ScriptBody | ScriptNode, args: readonly unknown[], environment: Environment, context: string) {
+    const { handler }: DirectiveDefinition = DEFINITIONS.on;
+
+    try {
+      const result = batch(() => untrack(() => {
+        if(!handler)
+          return undefined;
+
+        // `submit` or `() => open()` names the handler: it's called with everything the event gave.
+        if(node.type != "body" && handler.calls.includes(node.type))
+          return Evaluator.invoke(node, environment, () => args);
+
+        // Anything else is a statement, with the first thing the event gave in scope as `$event`.
+        return Evaluator.exec(node, environment.extend(new Map([[handler.event, args[0]]])));
+      }));
+
+      if(result instanceof Promise)
+        result.catch((error: unknown) => console.error(`[mana] ${context} failed:`, error));
+    } catch(error) {
+      console.error(`[mana] Couldn't run ${context}:`, error);
+    }
   }
 
   // Calls what `callee` evaluates to with the values `produce` gives. Event handlers use this, with the

@@ -57,8 +57,6 @@ export default class Application {
     targetElement.setAttribute("data-m-app", "");
 
     this.mounted = { entity, entrails, target: targetElement };
-
-    console.log(entity);
   }
 
   unmount() {

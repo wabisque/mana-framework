@@ -1,11 +1,26 @@
-import type { Component, ComponentBindings, ComponentProps } from "#!";
+import type {
+  Component,
+  ComponentBindings,
+  ComponentProps,
+  SetupContext,
+} from "#!";
 import { createComponentRegistry } from "#internal/component";
 import { normaliseDirectiveSegment } from "#internal/directive";
 import { checkProp, propDefault, resolveProp } from "#internal/prop";
 import { batch, untrack } from "#internal/tracking";
-import type { TemplateAttribute, TemplateBindDirective, TemplateModelDirective, TemplateParameter } from "#parser";
+import type {
+  TemplateAttribute,
+  TemplateBindDirective,
+  TemplateModelDirective,
+  TemplateParameter,
+} from "#parser";
 import { Effect, Scope, Signal } from "#reactivity";
-import type { ComponentUsage, InheritedParameters, RenderScope } from "#renderer";
+import type {
+  ComponentListener,
+  ComponentUsage,
+  InheritedParameters,
+  RenderScope,
+} from "#renderer";
 import Entity from "#renderer/Entity";
 import Environment from "#renderer/Environment";
 import Evaluator from "#renderer/Evaluator";
@@ -99,14 +114,50 @@ export default class ComponentEntity extends Entity {
     return null;
   }
 
+  // The events a component declares, as listeners on its tag name them: `@item-picked` listens to
+  // `itemPicked`, and emit("item-picked") reaches it too.
+  private static events(definition: Component) {
+    return new Set((definition.emits ?? []).map(event => normaliseDirectiveSegment(event)));
+  }
+
+  // The listeners on the tag (and what an outer component passes on) for the events the component declares
+  // (C3). Only `.once` applies to a component's events; the other modifiers are about DOM events.
+  private static listeners(definition: Component, groups: readonly InheritedParameters[]): ComponentListener[] {
+    const events = ComponentEntity.events(definition);
+    const listeners: ComponentListener[] = [];
+
+    for(const { parameters, scope } of groups) {
+      for(const parameter of parameters) {
+        if(parameter.type != "directive" || parameter.isCustom || parameter.name != "on" || parameter.argument == null)
+          continue;
+
+        const event = normaliseDirectiveSegment(parameter.argument);
+
+        if(!events.has(event))
+          continue;
+
+        const other = Object.keys(parameter.modifiers).filter(modifier => modifier != "once");
+
+        if(other.length)
+          console.warn(`[mana] ${parameter.source.trim()}: only .once applies to a component's events, not .${other.join(", .")} (at ${parameter.start}).`);
+
+        listeners.push({ event, directive: parameter, scope, once: Object.hasOwn(parameter.modifiers, "once") });
+      }
+    }
+
+    return listeners;
+  }
+
   // What the component passes on to its root (C10): every parameter that isn't a declared prop, in each
-  // group, plain attributes, `:name` bindings and `@event` listeners alike (events a component emits wait
-  // for C3). m-model always belongs to the component, and custom directives aren't passed on yet.
+  // group, plain attributes, `:name` bindings and `@event` listeners alike, except listeners for events
+  // the component emits (C3). m-model always belongs to the component, and custom directives aren't
+  // passed on yet.
   private static passOn(definition: Component, groups: readonly InheritedParameters[]): InheritedParameters[] {
     if(definition.inheritAttrs === false)
       return [];
 
     const declared = definition.props ?? {};
+    const events = ComponentEntity.events(definition);
 
     return groups
       .map(({ parameters, scope }) => ({
@@ -116,6 +167,9 @@ export default class ComponentEntity extends Entity {
 
           if(parameter.type == "directive" && parameter.name != "bind" && parameter.name != "on")
             return false;
+
+          if(parameter.type == "directive" && parameter.name == "on")
+            return parameter.argument == null || !events.has(normaliseDirectiveSegment(parameter.argument));
 
           const name = ComponentEntity.propName(parameter);
 
@@ -128,8 +182,8 @@ export default class ComponentEntity extends Entity {
 
   // Runs setup(). TypeScript already requires an object, but a plain-JavaScript component could return
   // anything, so this checks at runtime too.
-  private static setup(component: Component, props: ComponentProps): ComponentBindings {
-    const bindings = component.setup?.(props) ?? {};
+  private static setup(component: Component, props: ComponentProps, context: SetupContext): ComponentBindings {
+    const bindings = component.setup?.(props, context) ?? {};
 
     if(typeof bindings != "object" || bindings == null)
       throw new Error("setup() must return an object of bindings.");
@@ -140,6 +194,7 @@ export default class ComponentEntity extends Entity {
   readonly usage;
 
   private readonly children: Entity[];
+  private readonly listeners: ComponentListener[];
   private readonly scope: Scope;
 
   // The template is the definition's, unless the usage brings one: the root passes its mount
@@ -166,12 +221,38 @@ export default class ComponentEntity extends Entity {
       ? [{ parameters: usage.parameters, scope }, ...inherited]
       : [...inherited];
     const props = untrack(() => this.scope.run(() => ComponentEntity.props(definition, groups)));
+    const tag = usage?.startTag?.tagName ?? "the root component";
+    const events = ComponentEntity.events(definition);
+
+    this.listeners = ComponentEntity.listeners(definition, groups);
+
+    // emit() runs the tag's listeners for the event, in the order they were written, each in its own scope
+    // with what was emitted. An event the component doesn't declare still reaches them, with a warning.
+    const emit = (event: string, ...args: unknown[]) => {
+      const name = normaliseDirectiveSegment(event);
+
+      if(!events.has(name))
+        console.warn(`[mana] <${tag}> emitted "${event}", which isn't in its emits (C3).`);
+
+      for(const listener of [...this.listeners]) {
+        if(listener.event != name)
+          continue;
+
+        if(listener.once)
+          this.listeners.splice(this.listeners.indexOf(listener), 1);
+
+        const { directive, scope: { environment } } = listener;
+
+        if(directive.value)
+          Evaluator.handle(directive.value.node, args, environment, directive.source.trim());
+      }
+    };
 
     this.children = untrack(() => this.scope.run(() => Renderer.root(template ?? "", {
       components: createComponentRegistry(definition.components),
-      environment: new Environment(ComponentEntity.setup(definition, props), props),
+      environment: new Environment(ComponentEntity.setup(definition, props, { emit }), props, new Map([["$emit", emit]])),
       globals: scope.globals,
-    }, ComponentEntity.passOn(definition, groups), usage?.startTag?.tagName ?? "the root component")));
+    }, ComponentEntity.passOn(definition, groups), tag)));
   }
 
   mount(parent: ParentNode, anchor: Node | null = null) {
@@ -180,11 +261,12 @@ export default class ComponentEntity extends Entity {
   }
 
   // Takes the DOM out and disposes the scope, which stops every effect the instance owns (R9), the
-  // effects keeping its props live included.
+  // effects keeping its props live included. Its listeners go too, so a late emit() reaches nobody.
   unmount() {
     for(const child of this.children)
       child.unmount();
 
     this.scope.dispose();
+    this.listeners.length = 0;
   }
 }

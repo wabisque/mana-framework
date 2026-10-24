@@ -2,7 +2,7 @@ import { resolveComponent } from "#internal/component";
 import { isHTMLTag } from "#internal/element";
 import type { TemplateNode, TemplateNodeMap } from "#parser";
 import { TemplateParser } from "#parser";
-import type { Entity, EntityBuilderMap, RenderScope } from "#renderer";
+import type { Entity, EntityBuilderMap, InheritedParameters, RenderScope } from "#renderer";
 import CommentEntity from "#renderer/CommentEntity";
 import ComponentEntity from "#renderer/ComponentEntity";
 import ConditionalEntity from "#renderer/ConditionalEntity";
@@ -19,27 +19,27 @@ export default class Renderer {
       return new CommentEntity(node.content);
     },
     // The parser already grouped the chain (m-if, then any m-else-if and m-else).
-    conditional(node, scope) {
-      return new ConditionalEntity(node, scope);
+    conditional(node, scope, inherited) {
+      return new ConditionalEntity(node, scope, inherited);
     },
     // The lexer already applied C1's lookup order, so a component node is looked up (local, then
     // app-wide). One that isn't registered falls back to an element.
-    component(node, scope) {
+    component(node, scope, inherited) {
       const { name, tagName: tag } = node.startTag;
       const definition = resolveComponent(scope, name);
 
       if(definition)
-        return new ComponentEntity(definition, scope, node);
+        return new ComponentEntity(definition, scope, node, inherited);
 
       // An unregistered <Button> quietly becomes <button>; anything else is probably a mistake,
       // or a custom element, so it's built as-is with a warning.
       if(!isHTMLTag(name))
         console.warn(`[mana] <${tag}> isn't a registered component; rendering it as an element.`);
 
-      return new ElementEntity(name, scope, node);
+      return new ElementEntity(name, scope, node, inherited);
     },
-    element(node, scope) {
-      return new ElementEntity(node.startTag.name, scope, node);
+    element(node, scope, inherited) {
+      return new ElementEntity(node.startTag.name, scope, node, inherited);
     },
     interpolation(node, scope) {
       return new InterpolationEntity(node.value, scope);
@@ -56,11 +56,34 @@ export default class Renderer {
       ? TemplateParser.exec(templateOrNodes, start).nodes
       : templateOrNodes;
 
-    return nodes.map(node => Renderer.build(node.type, node, scope));
+    return nodes.map(node => Renderer.build(node.type, node, scope, []));
+  }
+
+  // One node, given what its component passes on (an m-if branch at a component's root).
+  static node(node: TemplateNode, scope: RenderScope, inherited: readonly InheritedParameters[]) {
+    return Renderer.build(node.type, node, scope, inherited);
+  }
+
+  // A component's template (C10): built like any other, except that what the component passes on goes
+  // to its root, when it has exactly one (whitespace and comments aside), as in Vue. With several roots,
+  // nothing is passed on, with a warning, unless the component sets `inheritAttrs: false`.
+  static root(template: string, scope: RenderScope, inherited: readonly InheritedParameters[], tag: string) {
+    const { nodes } = TemplateParser.exec(template);
+    const roots = nodes.filter(node => node.type != "comment" && (node.type != "text" || node.content.trim()));
+    const [root] = roots;
+    const single = roots.length == 1 && (root?.type == "element" || root?.type == "component" || root?.type == "conditional");
+
+    if(!single && inherited.some(group => group.parameters.length)) {
+      const names = inherited.flatMap(group => group.parameters.map(parameter => parameter.source.trim().split("=")[0]));
+
+      console.warn(`[mana] <${tag}> has no single root, so ${names.join(", ")} on its tag can't be passed on (C10). Set inheritAttrs: false if that's intended.`);
+    }
+
+    return nodes.map(node => Renderer.build(node.type, node, scope, single && node === root ? inherited : []));
   }
 
   // Same pattern as the parsers' refine(): one shared TNodeType proves builder and node match.
-  private static build<TNodeType extends keyof TemplateNodeMap>(type: TNodeType, node: TemplateNodeMap[TNodeType], scope: RenderScope): Entity {
-    return Renderer.builders[type](node, scope);
+  private static build<TNodeType extends keyof TemplateNodeMap>(type: TNodeType, node: TemplateNodeMap[TNodeType], scope: RenderScope, inherited: readonly InheritedParameters[]): Entity {
+    return Renderer.builders[type](node, scope, inherited);
   }
 }

@@ -2,6 +2,7 @@ import type { BuiltinDirective, GroupedDirectiveName } from "#internal/directive
 import type {
   ScriptAssignmentOperator,
   ScriptBinaryOperator,
+  ScriptLogicalOperator,
   ScriptOperatorSymbol,
   ScriptPrefixOperator,
 } from "#internal/script";
@@ -81,10 +82,95 @@ export type ScriptAssignmentTarget = ScriptIdentifier | ScriptMember;
 
 // Function-body code: statements separated by `;`. Empty statements (`;;`, a trailing `;`, or no
 // code at all) are allowed and leave nothing behind. Its span is the whole value, up to the terminator.
+// Function bodies use it too, with the braces in their span.
 export interface ScriptBody extends SourceSpan {
   type: "body";
-  statements: ScriptNode[];
+  statements: ScriptStatement[];
 }
+
+// A statement in body code: an expression, or `return`, `let`/`const`, `if` or a block.
+export type ScriptStatement = ScriptBlock | ScriptDeclaration | ScriptIf | ScriptNode | ScriptReturn;
+
+// `{ statements }` where a statement starts. Its declarations belong to it.
+export interface ScriptBlock extends SourceSpan {
+  type: "block";
+  statements: ScriptStatement[];
+}
+
+// A block in progress. It holds statements like body code's root.
+export interface ScriptBlockFrame {
+  kind: "block";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  statements: ScriptStatement[];
+  start: number;
+}
+
+// `let a = 1, b` or `const a = 1`. A const needs a value; destructuring isn't supported.
+export interface ScriptDeclaration extends SourceSpan {
+  type: "declaration";
+  kind: "const" | "let";
+  declarators: ScriptDeclarator[];
+}
+
+export interface ScriptDeclarator extends SourceSpan {
+  type: "declarator";
+  name: ScriptIdentifier;
+  init: ScriptNode | null;
+}
+
+// A declaration in progress: "name" waits for a name, "separator" for `=`, `,` or the end, and after
+// `=` it reads the value like any expression.
+export interface ScriptDeclarationFrame {
+  kind: "declaration";
+  declaration: "const" | "let";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  name: ScriptIdentifier | null;
+  declarators: ScriptDeclarator[];
+  start: number;
+}
+
+// `if (test) consequent else alternate`, with the else optional.
+export interface ScriptIf extends SourceSpan {
+  type: "if";
+  test: ScriptNode;
+  consequent: ScriptStatement;
+  alternate: ScriptStatement | null;
+}
+
+// An `if` in progress. Its phase says what it's reading: the test (after its `(`), the consequent or the
+// alternate (one statement each, which the frame holds while it's an expression), or "else": the
+// consequent is done, and the next token decides whether an `else` follows.
+export interface ScriptIfFrame {
+  kind: "if";
+  phase: "alternate" | "consequent" | "else" | "test";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  test: ScriptNode | null;
+  consequent: ScriptStatement | null;
+  start: number;
+}
+
+// `return value`, or `return` alone.
+export interface ScriptReturn extends SourceSpan {
+  type: "return";
+  argument: ScriptNode | null;
+}
+
+export interface ScriptReturnFrame {
+  kind: "return";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  start: number;
+}
+
+// The frames that hold statements.
+export type ScriptStatementFrame = ScriptBlockFrame | ScriptFunctionFrame | ScriptIfFrame | ScriptRootFrame;
 
 // `=>`. `block` records whether a `{` follows, which makes the body a block rather than an expression
 // (an object literal needs brackets there: `() => ({ a })`).
@@ -113,6 +199,34 @@ export interface ScriptCall extends SourceSpan {
   type: "call";
   callee: ScriptNode;
   arguments: ScriptNode[];
+  optional: boolean;    // `f?.()`: nothing is called, and the chain gives undefined, when f is null or undefined
+}
+
+// `[a, b]`. Elements are expressions; holes (`[a, , b]`) and spread (`...a`) aren't supported.
+export interface ScriptArray extends SourceSpan {
+  type: "array";
+  elements: ScriptNode[];
+}
+
+// An array literal in progress. `value` is the element being read.
+export interface ScriptArrayFrame {
+  kind: "array";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  elements: ScriptNode[];
+  start: number;
+}
+
+// The `[expression]` after a value, in progress: it becomes a computed member.
+export interface ScriptIndexFrame {
+  kind: "index";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  object: ScriptNode;
+  optional: boolean;
+  start: number;
 }
 
 // A call's argument list in progress. `value` is the argument being read.
@@ -123,6 +237,7 @@ export interface ScriptCallFrame {
   pending: ScriptPending[];
   callee: ScriptNode;
   arguments: ScriptNode[];
+  optional: boolean;
   start: number;
 }
 
@@ -154,10 +269,18 @@ export interface ScriptConditionalFrame {
   start: number;
 }
 
-// `true`, `false` and `null`: reserved words that are values. Numbers will join them later.
+// `true`, `false` and `null` (reserved words that are values), and numbers.
 export interface ScriptLiteral extends SourceSpan {
   type: "literal";
-  value: boolean | null;
+  value: bigint | boolean | number | null;
+}
+
+// `left && right`, `left || right`, `left ?? right`: the right side is only evaluated when it's needed.
+export interface ScriptLogical extends SourceSpan {
+  type: "logical";
+  operator: ScriptLogicalOperator;
+  left: ScriptNode;
+  right: ScriptNode;
 }
 
 // The stage's bookkeeping. The root frame is the value itself. Each `{` opens an object frame on
@@ -199,27 +322,48 @@ export interface ScriptFunctionFrame {
   pending: ScriptPending[];
   name: ScriptIdentifier | null;
   parameters: ScriptIdentifier[];
-  statements: ScriptNode[];
+  statements: ScriptStatement[];
   bodyStart: number | null;
   start: number;
 }
 
-export type ScriptNestedFrame = ScriptCallFrame
+export type ScriptNestedFrame = ScriptArrayFrame
+  | ScriptBlockFrame
+  | ScriptCallFrame
   | ScriptConditionalFrame
+  | ScriptDeclarationFrame
   | ScriptFunctionFrame
   | ScriptGroupFrame
-  | ScriptObjectFrame;
+  | ScriptIfFrame
+  | ScriptIndexFrame
+  | ScriptObjectFrame
+  | ScriptReturnFrame;
 
 export type ScriptDot = ScriptPunctuator<"dot">;
 
-// `object.property`. Chains nest to the left: `a.b.c` is member(member(a, b), c).
-export interface ScriptMember extends SourceSpan {
+// `object.property` or `object[expression]`. Chains nest to the left: `a.b.c` is member(member(a, b), c).
+// `optional` is `?.`: when the object is null or undefined, the rest of the chain is skipped and the
+// whole chain gives undefined.
+export type ScriptMember = ScriptComputedMember | ScriptNamedMember;
+
+export interface ScriptNamedMember extends SourceSpan {
   type: "member";
+  computed: false;
+  optional: boolean;
   object: ScriptNode;
   property: ScriptIdentifier;
 }
 
-export type ScriptNode = ScriptArrowFunction
+export interface ScriptComputedMember extends SourceSpan {
+  type: "member";
+  computed: true;
+  optional: boolean;
+  object: ScriptNode;
+  property: ScriptNode;
+}
+
+export type ScriptNode = ScriptArray
+  | ScriptArrowFunction
   | ScriptAssignment
   | ScriptBinary
   | ScriptCall
@@ -228,6 +372,7 @@ export type ScriptNode = ScriptArrowFunction
   | ScriptGroup
   | ScriptIdentifier
   | ScriptLiteral
+  | ScriptLogical
   | ScriptMember
   | ScriptObject
   | ScriptString
@@ -266,7 +411,7 @@ export interface ScriptOperator extends SourceSpan {
 
 // An operator waiting for its right operand. Each frame keeps a stack of these: an operator that binds
 // tighter waits on top of one that binds looser. Each records its precedence when it's pushed.
-export type ScriptPending = ScriptPendingAssignment | ScriptPendingBinary | ScriptPendingPrefix;
+export type ScriptPending = ScriptPendingAssignment | ScriptPendingBinary | ScriptPendingLogical | ScriptPendingPrefix;
 
 export interface ScriptPendingAssignment {
   kind: "assignment";
@@ -278,6 +423,13 @@ export interface ScriptPendingAssignment {
 export interface ScriptPendingBinary {
   kind: "binary";
   operator: ScriptBinaryOperator;
+  precedence: number;
+  left: ScriptNode;
+}
+
+export interface ScriptPendingLogical {
+  kind: "logical";
+  operator: ScriptLogicalOperator;
   precedence: number;
   left: ScriptNode;
 }
@@ -305,15 +457,24 @@ export interface ScriptPunctuator<TType extends ScriptPunctuatorType> extends So
 }
 
 export type ScriptPunctuatorType = "closeBrace"
+  | "closeBracket"
   | "closeParenthesis"
   | "colon"
   | "comma"
   | "dot"
   | "openBrace"
+  | "openBracket"
+  | "optionalChain"
   | "question"
   | "semicolon";
 
 export type ScriptQuestion = ScriptPunctuator<"question">;
+
+export type ScriptCloseBracket = ScriptPunctuator<"closeBracket">;
+
+export type ScriptOpenBracket = ScriptPunctuator<"openBracket">;
+
+export type ScriptOptionalChain = ScriptPunctuator<"optionalChain">;
 
 export type ScriptSemicolon = ScriptPunctuator<"semicolon">;
 
@@ -332,7 +493,7 @@ export interface ScriptRootFrame {
   mode: ScriptStageMode;
   value: ScriptNode | null;
   pending: ScriptPending[];
-  statements: ScriptNode[];   // only used by body code
+  statements: ScriptStatement[];   // only used by body code
 }
 
 // What the innermost frame expects next. "key" and "colon" only occur inside an object; "property" is
@@ -356,6 +517,12 @@ export interface ScriptString extends SourceSpan {
   value: string;
 }
 
+// A number as written; `value` is what it stands for.
+export interface ScriptNumber extends SourceSpan {
+  type: "number";
+  value: bigint | number;
+}
+
 export interface ScriptTerminator extends SourceSpan {
   type: "terminator";
   value: string;
@@ -370,15 +537,19 @@ export interface ScriptUnary extends SourceSpan {
 
 export type ScriptToken = ScriptArrow
   | ScriptCloseBrace
+  | ScriptCloseBracket
   | ScriptCloseParenthesis
   | ScriptColon
   | ScriptComma
   | ScriptDot
   | ScriptIdentifier
   | ScriptKeyword
+  | ScriptNumber
   | ScriptOpenBrace
+  | ScriptOpenBracket
   | ScriptOpenParenthesis
   | ScriptOperator
+  | ScriptOptionalChain
   | ScriptQuestion
   | ScriptSemicolon
   | ScriptString

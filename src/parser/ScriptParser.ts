@@ -18,6 +18,9 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
     closeBrace(stage, token) {
       stage.close(token);
     },
+    closeBracket(stage, token) {
+      stage.closeBracket(token);
+    },
     closeParenthesis(stage, token) {
       stage.closeParenthesis(token);
     },
@@ -36,14 +39,23 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
     keyword(stage, token) {
       stage.keyword(token);
     },
+    number(stage, token) {
+      stage.number(token);
+    },
     openBrace(stage, token) {
       stage.open(token);
+    },
+    openBracket(stage, token) {
+      stage.openBracket(token);
     },
     openParenthesis(stage, token) {
       stage.openParenthesis(token);
     },
     operator(stage, token) {
       stage.operator(token);
+    },
+    optionalChain(stage, token) {
+      stage.optionalChain(token);
     },
     question(stage, token) {
       stage.question(token);
@@ -77,7 +89,9 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
     this.refiners = ScriptParser.refiners;
   }
 
+  // An `if` whose consequent is finished waits for the next token, to see whether it's an `else`.
   protected refine(token: ScriptToken) {
+    this.stage.anticipate(token);
     this.dispatch(token.type, token);
   }
 }

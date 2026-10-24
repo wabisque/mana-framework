@@ -1,13 +1,21 @@
 import { unreachable } from "#internal/core";
-import { evaluateBinary } from "#internal/evaluation";
-import type { ScriptAssignmentTarget, ScriptBody, ScriptIdentifier, ScriptNode, ScriptNodeMap } from "#parser";
+import { evaluateBinary, evaluateUnary } from "#internal/evaluation";
+import type { ScriptAssignmentTarget, ScriptBody, ScriptIdentifier, ScriptMember, ScriptNode, ScriptNodeMap, ScriptStatement } from "#parser";
 import type { ScriptEvaluatorMap } from "#renderer";
 import type Environment from "#renderer/Environment";
 
 // Works out a script tree's value by walking it against an environment (R10). No `new Function`, so a
 // strict Content-Security-Policy is fine. It isn't a sandbox, though: templates are trusted code.
 export default class Evaluator {
+  // What an optional chain gives while it's still being walked once a `?.` has found null or undefined:
+  // `a?.b.c` stops at `?.b` and skips `.c`. Members and calls pass it along; whatever takes the chain's
+  // value turns it into undefined (see exec()). So `(a?.b).c` still throws, as in JavaScript.
+  private static readonly skipped = Symbol("skipped");
+
   private static readonly evaluators: ScriptEvaluatorMap = {
+    array(node, environment) {
+      return node.elements.map(element => Evaluator.exec(element, environment));
+    },
     arrowFunction(node, environment) {
       return Evaluator.closure(node.parameters, node.body, environment);
     },
@@ -22,15 +30,13 @@ export default class Evaluator {
     binary(node, environment) {
       return evaluateBinary(node.operator, Evaluator.exec(node.left, environment), Evaluator.exec(node.right, environment));
     },
-    // Statements run in order. There's no `return` yet, so a body gives nothing.
+    // Statements run in order, in a scope of their own for their declarations, until one returns. A body
+    // gives what it returns: an event handler's body or a function's.
     body(node, environment) {
-      for(const statement of node.statements)
-        Evaluator.exec(statement, environment);
-
-      return undefined;
+      return Evaluator.run(node.statements, environment.extend(new Map()))?.value;
     },
     call(node, environment) {
-      return Evaluator.invoke(node.callee, node.arguments.map(argument => Evaluator.exec(argument, environment)), environment);
+      return Evaluator.apply(node.callee, environment, () => node.arguments.map(argument => Evaluator.exec(argument, environment)), node.optional);
     },
     // Only the branch that's taken is evaluated, so only its reads are tracked.
     conditional(node, environment) {
@@ -50,9 +56,28 @@ export default class Evaluator {
     literal(node) {
       return node.value;
     },
-    // Reading through a reactive object tracks the key, since its proxy does the reading.
+    // The right side is only evaluated when the left doesn't decide the result, so only its reads are tracked then.
+    logical(node, environment) {
+      const left = Evaluator.exec(node.left, environment);
+
+      switch(node.operator) {
+        case "&&":
+          return left ? Evaluator.exec(node.right, environment) : left;
+        case "||":
+          return left ? left : Evaluator.exec(node.right, environment);
+        case "??":
+          return left ?? Evaluator.exec(node.right, environment);
+        default:
+          return unreachable(node.operator);
+      }
+    },
     member(node, environment) {
-      return Evaluator.property(Evaluator.exec(node.object, environment), node.property);
+      const object = Evaluator.link(node.object, environment);
+
+      if(object === Evaluator.skipped || (node.optional && object == null))
+        return Evaluator.skipped;
+
+      return Evaluator.property(object, node, environment);
     },
     object(node, environment) {
       const result: Record<string, unknown> = {};
@@ -69,19 +94,14 @@ export default class Evaluator {
       return node.value;
     },
     unary(node, environment) {
-      const argument = Evaluator.exec(node.argument, environment);
-
-      switch(node.operator) {
-        case "!":
-          return !argument;
-        default:
-          return unreachable(node.operator);
-      }
+      return evaluateUnary(node.operator, Evaluator.exec(node.argument, environment));
     },
   };
 
   static exec(node: ScriptBody | ScriptNode, environment: Environment): unknown {
-    return Evaluator.evaluate(node.type, node, environment);
+    const value = Evaluator.link(node, environment);
+
+    return value === Evaluator.skipped ? undefined : value;
   }
 
   // Evaluates for a binding on the page. If it throws, the error is reported with where it came from
@@ -109,39 +129,62 @@ export default class Evaluator {
       return value;
     }
 
+    // The parser refuses `a?.b = c`, but m-model's value is only an expression.
+    if(target.optional)
+      throw new TypeError(`Can't assign to an optional chain, "${target.source}" (at ${target.start}).`);
+
     const object = Evaluator.exec(target.object, environment);
-    const { name, start } = target.property;
+    const key = Evaluator.key(target, environment);
+    const { start } = target.property;
 
     if(object == null)
-      throw new TypeError(`Can't set "${name}" of ${object} (at ${start}).`);
+      throw new TypeError(`Can't set "${String(key)}" of ${object} (at ${start}).`);
 
     const value = produce();
 
-    if(!Reflect.set(Object(object), name, value))
-      throw new TypeError(`Can't set "${name}" (at ${start}).`);
+    if(!Reflect.set(Object(object), key, value))
+      throw new TypeError(`Can't set "${String(key)}" (at ${start}).`);
 
     return value;
   }
 
-  // Calls what `callee` evaluates to with `values`. A member callee (`form.reset()`) is called on its
-  // object, as in JavaScript. Event handlers use this too, with the event as the only value.
-  static invoke(callee: ScriptNode, values: readonly unknown[], environment: Environment): unknown {
-    const self = callee.type == "member"
-      ? Evaluator.exec(callee.object, environment)
-      : undefined;
-    const target = callee.type == "member"
-      ? Evaluator.property(self, callee.property)
-      : Evaluator.exec(callee, environment);
+  // Calls what `callee` evaluates to with the values `produce` gives. Event handlers use this, with the
+  // event as the only value; see apply() for the rules.
+  static invoke(callee: ScriptNode, environment: Environment, produce: () => readonly unknown[]): unknown {
+    const value = Evaluator.apply(callee, environment, produce);
+
+    return value === Evaluator.skipped ? undefined : value;
+  }
+
+  // A call, as in JavaScript: the callee first, then the arguments (so a skipped chain evaluates none of
+  // them). A member callee (`form.reset()`) is called on its object. `f?.()` skips the call when f is
+  // null or undefined.
+  private static apply(callee: ScriptNode, environment: Environment, produce: () => readonly unknown[], optional = false): unknown {
+    let self: unknown = undefined;
+    let target: unknown;
+
+    if(callee.type == "member") {
+      self = Evaluator.link(callee.object, environment);
+
+      if(self === Evaluator.skipped || (callee.optional && self == null))
+        return Evaluator.skipped;
+
+      target = Evaluator.property(self, callee, environment);
+    } else
+      target = Evaluator.link(callee, environment);
+
+    if(target === Evaluator.skipped || (optional && target == null))
+      return Evaluator.skipped;
 
     if(typeof target != "function")
       throw new TypeError(`${callee.source.trim()} isn't a function (at ${callee.start}).`);
 
-    return Reflect.apply(target, self, values);
+    return Reflect.apply(target, self, produce());
   }
 
   // A function written in a template becomes a real one, closing over the environment it was written
   // in. Each call gets its own names: its parameters, and a function expression's own name so it can
-  // call itself. An arrow function's expression body gives its value; a block gives nothing yet.
+  // call itself. An arrow function's expression body gives its value; a block gives what it returns.
   private static closure(parameters: readonly ScriptIdentifier[], body: ScriptBody | ScriptNode, environment: Environment, name: ScriptIdentifier | null = null) {
     const run = (...values: unknown[]): unknown => {
       const locals = new Map<string, unknown>();
@@ -157,14 +200,66 @@ export default class Evaluator {
     return run;
   }
 
-  // `object.name`, with JavaScript's error for null and undefined.
-  private static property(object: unknown, property: ScriptIdentifier) {
-    const { name, start } = property;
+  // Runs statements in order until one returns, and gives what it returned (null if none did).
+  private static run(statements: readonly ScriptStatement[], environment: Environment): { value: unknown } | null {
+    for(const statement of statements) {
+      const completion = Evaluator.execute(statement, environment);
+
+      if(completion)
+        return completion;
+    }
+
+    return null;
+  }
+
+  // One statement. A block gets a scope of its own; a declaration adds names to the current one.
+  private static execute(statement: ScriptStatement, environment: Environment): { value: unknown } | null {
+    switch(statement.type) {
+      case "block":
+        return Evaluator.run(statement.statements, environment.extend(new Map()));
+      case "declaration":
+        for(const { init, name } of statement.declarators)
+          environment.declare(name, init ? Evaluator.exec(init, environment) : undefined, statement.kind == "const");
+
+        return null;
+      case "if":
+        if(Evaluator.exec(statement.test, environment))
+          return Evaluator.execute(statement.consequent, environment);
+
+        return statement.alternate ? Evaluator.execute(statement.alternate, environment) : null;
+      case "return":
+        return { value: statement.argument ? Evaluator.exec(statement.argument, environment) : undefined };
+      default:
+        Evaluator.exec(statement, environment);
+
+        return null;
+    }
+  }
+
+  // A member's key: its name, or for `object[expression]`, the expression's value as a property key.
+  private static key(node: ScriptMember, environment: Environment): PropertyKey {
+    if(!node.computed)
+      return node.property.name;
+
+    const key = Evaluator.exec(node.property, environment);
+
+    return typeof key == "symbol" ? key : String(key);
+  }
+
+  // Evaluates a node without ending an optional chain: a skipped chain comes back as `skipped`.
+  private static link(node: ScriptBody | ScriptNode, environment: Environment): unknown {
+    return Evaluator.evaluate(node.type, node, environment);
+  }
+
+  // `object.name` or `object[key]`, with JavaScript's error for null and undefined. Reading through a
+  // reactive object tracks the key, since its proxy does the reading.
+  private static property(object: unknown, member: ScriptMember, environment: Environment) {
+    const key = Evaluator.key(member, environment);
 
     if(object == null)
-      throw new TypeError(`Can't read "${name}" of ${object} (at ${start}).`);
+      throw new TypeError(`Can't read "${String(key)}" of ${object} (at ${member.property.start}).`);
 
-    return Reflect.get(Object(object), name, object);
+    return Reflect.get(Object(object), key, object);
   }
 
   // Same pattern as the parsers' dispatch: one shared TType proves the evaluator fits the node.

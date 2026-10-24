@@ -3,7 +3,9 @@ import {
   isScriptKeyword,
   isScriptPunctuator,
   matchScriptOperator,
+  NUMBER_REGEX,
   opensArrowParameters,
+  resolveScriptNumber,
   resolveScriptPunctuator,
 } from "#internal/script";
 import { regexGroup } from "#internal/regex";
@@ -30,6 +32,26 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
         source: name,
         start,
         end: start + name.length,
+      };
+    },
+    // Before punctuators, so `.5` is a number rather than a `.`.
+    function number(cursor) {
+      const match = cursor.check(NUMBER_REGEX);
+
+      if(!match)
+        return null;
+
+      const start = cursor.index;
+      const source = match[0];
+
+      cursor.advance(source.length);
+
+      return {
+        type: "number",
+        value: resolveScriptNumber(source),
+        source,
+        start,
+        end: start + source.length,
       };
     },
     function string(cursor) {
@@ -87,6 +109,22 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
         source: "(",
         start,
         end: start + 1,
+      };
+    },
+    // `?.`, but not `a ?.5 : b`, where the `?` is a conditional's and `.5` a number.
+    function optionalChain(cursor) {
+      if(!cursor.check(/^\?\.(?!\d)/))
+        return null;
+
+      const start = cursor.index;
+
+      cursor.advance(2);
+
+      return {
+        type: "optionalChain",
+        source: "?.",
+        start,
+        end: start + 2,
       };
     },
     function operator(cursor) {

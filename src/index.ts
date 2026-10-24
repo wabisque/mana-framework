@@ -21,6 +21,8 @@ export interface Component {
   // The props a parent may pass, by camelCase name (C2): `<TextField placeholder-text="…">` passes
   // `placeholderText`. Anything else on the tag waits for attribute fallthrough (C10).
   props?: ComponentPropDefinitionMap;
+  // Whether the parameters on the component's tag that aren't props pass on to its root (C10). On by default.
+  inheritAttrs?: boolean;
   // Runs once per instance, with its props, and returns what the template can use (R1). Written as a
   // method so a component from defineComponent(), whose setup() takes its own props type, still fits.
   setup?(props: ComponentProps): ComponentBindings;

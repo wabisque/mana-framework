@@ -1,7 +1,7 @@
 import { untrack } from "#internal/tracking";
 import type { TemplateConditional } from "#parser";
 import { Effect, Scope } from "#reactivity";
-import type { RenderScope } from "#renderer";
+import type { InheritedParameters, RenderScope } from "#renderer";
 import Entity from "#renderer/Entity";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
@@ -17,7 +17,8 @@ export default class ConditionalEntity extends Entity {
 
   // The effect only reads the tests, up to the one that passes. It switches branches only when a
   // different one passes, so a test whose value changes but stays truthy rebuilds nothing.
-  constructor(node: TemplateConditional, scope: RenderScope) {
+  // At a component's root, every branch gets what the component passes on (C10).
+  constructor(node: TemplateConditional, scope: RenderScope, inherited: readonly InheritedParameters[] = []) {
     super();
 
     this.anchor = document.createComment("m-if");
@@ -29,7 +30,7 @@ export default class ConditionalEntity extends Entity {
         || Boolean(Evaluator.attempt(directive.value.node, scope.environment, directive.source.trim())));
 
       if(index != this.index)
-        untrack(() => this.show(node, scope, index));
+        untrack(() => this.show(node, scope, inherited, index));
     });
   }
 
@@ -58,7 +59,7 @@ export default class ConditionalEntity extends Entity {
 
   // A branch is built fresh each time it's shown, in a scope of its own, and goes in before the anchor
   // if the chain is already mounted.
-  private show(node: TemplateConditional, scope: RenderScope, index: number) {
+  private show(node: TemplateConditional, scope: RenderScope, inherited: readonly InheritedParameters[], index: number) {
     this.hide();
     this.index = index;
 
@@ -71,7 +72,7 @@ export default class ConditionalEntity extends Entity {
     const parent = this.anchor.parentNode;
 
     this.branch = branch;
-    this.children = branch.run(() => Renderer.exec([shown.tag], scope));
+    this.children = branch.run(() => [Renderer.node(shown.tag, scope, inherited)]);
 
     if(parent) {
       for(const child of this.children)

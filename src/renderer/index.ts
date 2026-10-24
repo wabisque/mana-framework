@@ -1,5 +1,5 @@
 import type { ComponentRegistry } from "#internal/component";
-import type { ScriptBody, ScriptNode, ScriptNodeMap, TemplateNode, TemplateNodeMap, TemplateParameter } from "#parser";
+import type { ScriptBody, ScriptNode, ScriptNodeMap, TemplateBindDirective, TemplateNode, TemplateNodeMap, TemplateParameter, TemplateStartTag } from "#parser";
 import type Entity from "#renderer/Entity";
 import type Environment from "#renderer/Environment";
 
@@ -14,7 +14,18 @@ export { default as InterpolationEntity } from "#renderer/InterpolationEntity";
 export { default as Renderer } from "#renderer/Renderer";
 export { default as TextEntity } from "#renderer/TextEntity";
 
-export type EntityBuilder<TNode extends TemplateNode = TemplateNode> = (node: TNode, scope: RenderScope) => Entity;
+export type EntityBuilder<TNode extends TemplateNode = TemplateNode> = (node: TNode, scope: RenderScope, inherited: readonly InheritedParameters[]) => Entity;
+
+// What a component passes on to its root (C10): the parameters on its tag that aren't props, with the
+// scope they're evaluated in. A root that's a component passes them on again, so a chain of roots
+// builds a list, closest first; a later group wins over an earlier one.
+export interface InheritedParameters {
+  parameters: readonly TemplateParameter[];
+  scope: RenderScope;
+}
+
+// One source of an element's attribute: what a tag wrote, or a binding with the scope it's evaluated in.
+export type AttributeSource = { kind: "written"; value: string } | { kind: "bound"; directive: TemplateBindDirective; scope: RenderScope };
 
 export type EntityBuilderMap = { [TKey in keyof TemplateNodeMap]: EntityBuilder<TemplateNodeMap[TKey]> };
 
@@ -35,6 +46,7 @@ export type ScriptEvaluatorMap = { [TKey in keyof ScriptNodeMap]: ScriptEvaluato
 // What a component instance is handed: the tag it was used at, or, for the root, which has no tag,
 // just the template read from its mount target. So the tag's fields are optional here.
 export interface ComponentUsage extends Partial<TagUsage> {
+  startTag?: Pick<TemplateStartTag, "tagName">;
   template?: string;
 }
 

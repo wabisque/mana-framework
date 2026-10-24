@@ -1,4 +1,4 @@
-import type { ScriptLiteral, ScriptPunctuatorType } from "#parser";
+import type { ScriptLiteral, ScriptNode, ScriptPunctuatorType, ScriptStatement } from "#parser";
 
 const ESCAPES: Readonly<Record<string, string>> = {
   "0": "\0",
@@ -67,9 +67,11 @@ export const VALUE_KEYWORDS = {
 } as const satisfies Record<string, ScriptLiteral["value"]>;
 
 // Every operator by kind, with how tightly it binds: higher binds tighter. The numbers are
-// JavaScript's own, so later operators slot in between (`&&` is 4, `||` is 3, `*` is 12).
-// - binary: groups left to right, `a === b === c` is `(a === b) === c`.
+// JavaScript's own, so later operators slot in between.
+// - binary: groups left to right, `a === b === c` is `(a === b) === c`, except `**` (see RIGHT_TO_LEFT).
+// - logical: like binary, but the right side is only evaluated when it's needed.
 // - prefix: binds tighter than any binary operator, but looser than member access: `!a.b` is `!(a.b)`.
+//   `typeof` is a word, so it arrives as a keyword; the stage looks it up here too.
 // - assignment: binds loosest and groups right to left, `a = b = c` is `a = (b = c)`.
 export const OPERATORS = {
   assignment: {
@@ -85,15 +87,33 @@ export const OPERATORS = {
     "<=": 9,
     ">=": 9,
     "+": 11,
+    "-": 11,
+    "*": 12,
+    "/": 12,
+    "%": 12,
+    "**": 13,
+  },
+  logical: {
+    "??": 3,
+    "||": 3,
+    "&&": 4,
   },
   prefix: {
     "!": 14,
+    "+": 14,
+    "-": 14,
+    "typeof": 14,
   },
 } as const satisfies Record<string, Record<string, number>>;
+
+// Binary operators that group right to left: `a ** b ** c` is `a ** (b ** c)`.
+export const RIGHT_TO_LEFT: ReadonlySet<string> = new Set(["**"]);
 
 export const PUNCTUATORS = {
   "{": "openBrace",
   "}": "closeBrace",
+  "[": "openBracket",
+  "]": "closeBracket",
   ":": "colon",
   ",": "comma",
   ".": "dot",
@@ -123,6 +143,8 @@ export type ScriptAssignmentOperator = ScriptOperatorOf<"assignment">;
 
 export type ScriptBinaryOperator = ScriptOperatorOf<"binary">;
 
+export type ScriptLogicalOperator = ScriptOperatorOf<"logical">;
+
 export type ScriptPrefixOperator = ScriptOperatorOf<"prefix">;
 
 // Any operator symbol. The lexer only reads the symbol; the stage decides its kind from position,
@@ -133,6 +155,19 @@ export type ScriptPunctuatorSymbol = keyof typeof PUNCTUATORS;
 
 // The conditional operator shares assignment's level, so `a = b ? c : d` assigns the whole conditional.
 export const CONDITIONAL_PRECEDENCE = 2;
+
+// A number as JavaScript writes it: decimal (`12`, `1.5`, `.5`, `1e3`, `1_000`), hex, binary or octal
+// (`0xff`, `0b1010`, `0o17`), and BigInt with an `n` (`10n`). It can't run straight into a name (`1px`).
+export const NUMBER_REGEX = /^(?:0[xX][\da-fA-F](?:_?[\da-fA-F])*n?|0[bB][01](?:_?[01])*n?|0[oO][0-7](?:_?[0-7])*n?|(?:\d(?:_?\d)*n|(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?))(?![\w$])/;
+
+// What a number token stands for: a BigInt for an `n` suffix, a number otherwise.
+export function resolveScriptNumber(source: string): bigint | number {
+  const digits = source.replaceAll("_", "");
+
+  return digits.endsWith("n")
+    ? BigInt(digits.slice(0, -1))
+    : Number(digits);
+}
 
 export function isScriptOperator<TKind extends ScriptOperatorKind>(kind: TKind, symbol: string): symbol is ScriptOperatorOf<TKind> {
   return Object.hasOwn(OPERATORS[kind], symbol);
@@ -219,4 +254,17 @@ export function cookScriptString(raw: string) {
 
     return ESCAPES[body] ?? body;
   });
+}
+
+// Whether a statement is an expression rather than `return`, a declaration, `if` or a block.
+export function isScriptExpression(statement: ScriptStatement): statement is ScriptNode {
+  switch(statement.type) {
+    case "block":
+    case "declaration":
+    case "if":
+    case "return":
+      return false;
+    default:
+      return true;
+  }
 }

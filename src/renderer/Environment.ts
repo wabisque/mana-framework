@@ -9,15 +9,30 @@ import { Signal } from "#reactivity";
 // then a few safe globals.
 export default class Environment {
   private readonly bindings;
+  private readonly constants;
   private readonly locals;
   private readonly parent;
   private readonly props;
 
   constructor(bindings: ComponentBindings, props: ComponentProps = {}, locals = new Map<string, unknown>(), parent: Environment | null = null) {
     this.bindings = bindings;
+    this.constants = new Set<string>();
     this.locals = locals;
     this.parent = parent;
     this.props = props;
+  }
+
+  // `let` and `const`: a new local name here. Declaring one twice in the same place is an error.
+  declare(identifier: ScriptIdentifier, value: unknown, constant: boolean) {
+    const { name, start } = identifier;
+
+    if(this.locals.has(name))
+      throw new SyntaxError(`"${name}" is already declared (at ${start}).`);
+
+    this.locals.set(name, value);
+
+    if(constant)
+      this.constants.add(name);
   }
 
   // An inner environment: its names shadow this one's, and everything else is looked up here.
@@ -54,13 +69,16 @@ export default class Environment {
     return undefined;
   }
 
-  // `name = value`. A local name is simply replaced. A binding must be a ref, which is written through
+  // `name = value`. A local name is simply replaced, unless it's a const. A binding must be a ref, which is written through
   // `.value` (as in Vue). Anything else setup() returned can't be replaced, since nothing would notice,
   // and a computed value is read-only.
   assign(identifier: ScriptIdentifier, value: unknown) {
     const { name, start } = identifier;
 
     if(this.locals.has(name)) {
+      if(this.constants.has(name))
+        throw new TypeError(`Can't assign to "${name}": it's a constant (at ${start}).`);
+
       this.locals.set(name, value);
 
       return;

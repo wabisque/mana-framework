@@ -1,11 +1,10 @@
 import { applyAttribute } from "#internal/attribute";
-import { unreachable } from "#internal/core";
-import type { DirectiveDefinition } from "#internal/directive";
+import type { AttributeMerger, DirectiveDefinition } from "#internal/directive";
 import { attributeMerger, DEFINITIONS } from "#internal/directive";
 import { batch, untrack } from "#internal/tracking";
 import type { ScriptBody, ScriptNode, TemplateBindDirective, TemplateModelDirective, TemplateOnDirective } from "#parser";
 import { Effect } from "#reactivity";
-import type { RenderScope, TagUsage } from "#renderer";
+import type { AttributeSource, InheritedParameters, RenderScope, TagUsage } from "#renderer";
 import Entity from "#renderer/Entity";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
@@ -24,7 +23,7 @@ export default class ElementEntity extends Entity {
 
         // `submit` or `() => open()` names the handler: it's called with the event.
         if(node.type != "body" && handler.calls.includes(node.type))
-          return Evaluator.invoke(node, [event], scope.environment);
+          return Evaluator.invoke(node, scope.environment, () => [event]);
 
         // Anything else is a statement, with the event in scope as `$event`.
         return Evaluator.exec(node, scope.environment.extend(new Map([[handler.event, event]])));
@@ -42,42 +41,28 @@ export default class ElementEntity extends Entity {
   private readonly listeners;
   private readonly root;
 
-  // The element is complete before it's mounted: its static attributes first, then one effect per bound
-  // attribute (each runs at once) and its listeners, then its children, and m-model last, once a select
-  // has its options and a bound `:type` has been applied.
-  constructor(name: string, scope: RenderScope, usage: TagUsage) {
+  // The element is complete before it's mounted: its attributes first (plain ones set, bound ones with
+  // an effect each, which runs at once) and its listeners, then its children, and m-model last, once a
+  // select has its options and a bound `:type` has been applied. At a component's root, it also takes
+  // what the component's tag passes on (C10), evaluated where that tag was written.
+  constructor(name: string, scope: RenderScope, usage: TagUsage, inherited: readonly InheritedParameters[] = []) {
     super();
 
     this.root = document.createElement(name);
     this.effects = [];
     this.listeners = new AbortController();
 
-    // What each plain attribute was written as, for the bindings that merge with it (`class`, `style`).
-    const written = new Map<string, string>();
+    const groups = [{ parameters: usage.parameters, scope }, ...inherited];
 
-    for(const parameter of usage.parameters) {
-      switch(parameter.type) {
-        case "attribute":
-          written.set(parameter.key, parameter.value ?? "");
+    this.attributes(groups);
 
-          this.root.setAttribute(parameter.key, parameter.value ?? "");
-          break;
-        case "directive":
-          break;
-        default:
-          unreachable(parameter);
+    // m-if is handled by the chain around the element (R6). Every listener counts: the element's own,
+    // and those a component's tag passes on.
+    for(const group of groups) {
+      for(const parameter of group.parameters) {
+        if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "on")
+          this.listen(parameter, group.scope);
       }
-    }
-
-    // m-if is handled by the chain around the element (R6).
-    for(const parameter of usage.parameters) {
-      if(parameter.type != "directive" || parameter.isCustom)
-        continue;
-
-      if(parameter.name == "bind")
-        this.bind(parameter, scope, written);
-      else if(parameter.name == "on")
-        this.listen(parameter, scope);
     }
 
     this.children = Renderer.exec(usage.children, scope);
@@ -107,27 +92,73 @@ export default class ElementEntity extends Entity {
       effect.dispose();
   }
 
-  // `:name="value"`: an effect keeps the attribute in step with the value. Where m-bind's definition
-  // has a merger for the attribute (`class`, `style`), the written value and the bound one are combined.
-  private bind(directive: TemplateBindDirective, scope: RenderScope, written: ReadonlyMap<string, string>) {
-    const { argument, value } = directive;
-    const context = directive.source.trim();
+  // Plain attributes and `:name` bindings, gathered by name from every group: the element's own tag first,
+  // then what each component it's the root of passes on. For most attributes the last source wins, so a
+  // component's tag overrides what its template wrote, as in Vue. Where m-bind's definition merges an
+  // attribute (`class`, `style`), every source counts, in that order.
+  private attributes(groups: readonly InheritedParameters[]) {
+    const sources = new Map<string, AttributeSource[]>();
+    const add = (name: string, source: AttributeSource) => sources.set(name, [...sources.get(name) ?? [], source]);
 
-    // m-bind="object" (no name) spreads the object's keys as attributes; not yet.
-    if(argument == null) {
-      console.warn(`[mana] ${context}: spreading an object with m-bind isn't supported yet (at ${directive.start}).`);
-
-      return;
+    for(const { parameters, scope } of groups) {
+      for(const parameter of parameters) {
+        if(parameter.type == "attribute")
+          add(parameter.key, { kind: "written", value: parameter.value ?? "" });
+        else if(!parameter.isCustom && parameter.name == "bind") {
+          // m-bind="object" (no name) spreads the object's keys as attributes; not yet.
+          if(parameter.argument == null)
+            console.warn(`[mana] ${parameter.source.trim()}: spreading an object with m-bind isn't supported yet (at ${parameter.start}).`);
+          else
+            add(parameter.argument, { kind: "bound", directive: parameter, scope });
+        }
+      }
     }
 
     const definition: DirectiveDefinition = DEFINITIONS.bind;
-    const merge = attributeMerger(definition, argument);
+
+    for(const [name, list] of sources) {
+      const merge = attributeMerger(definition, name);
+      const last = list.at(-1);
+
+      if(merge)
+        this.merge(name, list, merge);
+      else if(last?.kind == "written")
+        this.root.setAttribute(name, last.value);
+      else if(last)
+        this.bind(name, last.directive, last.scope);
+    }
+  }
+
+  // `:name="value"`: an effect keeps the attribute in step with the value.
+  private bind(name: string, directive: TemplateBindDirective, scope: RenderScope) {
+    const context = directive.source.trim();
 
     this.effects.push(new Effect(() => {
-      const result = Evaluator.attempt(value.node, scope.environment, context);
-
-      applyAttribute(this.root, argument, merge ? merge(written.get(argument) ?? "", result) : result);
+      applyAttribute(this.root, name, Evaluator.attempt(directive.value.node, scope.environment, context));
     }));
+  }
+
+  // An attribute every source adds to (`class`, `style`): written values and bound ones, combined in order.
+  // With a binding among them, an effect keeps it in step.
+  private merge(name: string, sources: readonly AttributeSource[], merge: AttributeMerger) {
+    const apply = () => {
+      let result: string | null = "";
+
+      for(const source of sources) {
+        const value = source.kind == "written"
+          ? source.value
+          : Evaluator.attempt(source.directive.value.node, source.scope.environment, source.directive.source.trim());
+
+        result = merge(result ?? "", value);
+      }
+
+      applyAttribute(this.root, name, result);
+    };
+
+    if(sources.some(source => source.kind == "bound"))
+      this.effects.push(new Effect(apply));
+    else
+      apply();
   }
 
   // `@name="handler"`: a listener for the event. What each modifier does comes from m-on's definition:

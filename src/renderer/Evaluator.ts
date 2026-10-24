@@ -3,7 +3,15 @@ import type { DirectiveDefinition } from "#internal/directive";
 import { DEFINITIONS } from "#internal/directive";
 import { evaluateBinary, evaluateUnary } from "#internal/evaluation";
 import { batch, untrack } from "#internal/tracking";
-import type { ScriptAssignmentTarget, ScriptBody, ScriptIdentifier, ScriptMember, ScriptNode, ScriptNodeMap, ScriptStatement } from "#parser";
+import type {
+  ScriptAssignmentTarget,
+  ScriptBody,
+  ScriptIdentifier,
+  ScriptMember,
+  ScriptNode,
+  ScriptNodeMap,
+  ScriptStatement,
+} from "#parser";
 import type { ScriptEvaluatorMap } from "#renderer";
 import type Environment from "#renderer/Environment";
 

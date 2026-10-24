@@ -53,6 +53,17 @@ export type TokenMap<TToken extends Token> = { [TMember in TToken as TMember["ty
 
 export type ScriptCursorMode = "default";
 
+// Where a script value starts in its source, and the terminator it stops at ("}}" or a quote), if any.
+export interface ScriptLexOptions {
+  start?: number;
+  terminator?: string | null;
+}
+
+// How a script value is parsed: as one expression (the default), or as body code.
+export interface ScriptParseOptions extends ScriptLexOptions {
+  syntax?: ScriptSyntax;
+}
+
 // `TNode` narrows what the value may be: m-model's extract holds a ScriptIdentifier or ScriptMember,
 // and m-on's holds any node or a ScriptBody.
 export interface ScriptExtract<TNode extends ScriptBody | ScriptNode = ScriptNode> extends SourceSpan {
@@ -649,6 +660,8 @@ export type TemplateNodeMap = { [TNode in TemplateNode as TNode["type"]]: TNode 
 export type TemplateModelDirective = BuiltinDirective<"model">;
 
 export type TemplateOnDirective = BuiltinDirective<"on">;
+
+export type TemplateSlotDirective = BuiltinDirective<"slot">;
 
 export type TemplateParameter = TemplateAttribute | TemplateDirective;
 

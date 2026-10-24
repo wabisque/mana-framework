@@ -7,19 +7,27 @@ import type {
 import { createComponentRegistry } from "#internal/component";
 import { normaliseDirectiveSegment } from "#internal/directive";
 import { checkProp, propDefault, resolveProp } from "#internal/prop";
+import { isRef } from "#internal/reactivity";
 import { batch, untrack } from "#internal/tracking";
 import type {
+  ScriptIdentifier,
   TemplateAttribute,
   TemplateBindDirective,
   TemplateModelDirective,
+  TemplateNode,
   TemplateParameter,
+  TemplateSlotDirective,
 } from "#parser";
 import { Effect, Scope, Signal } from "#reactivity";
 import type {
+  ComponentEntityOptions,
   ComponentListener,
+  ComponentSnapshot,
   ComponentUsage,
   InheritedParameters,
   RenderScope,
+  SlotContent,
+  SlotMap,
 } from "#renderer";
 import Entity from "#renderer/Entity";
 import Environment from "#renderer/Environment";
@@ -180,6 +188,51 @@ export default class ComponentEntity extends Entity {
       .filter(group => group.parameters.length);
   }
 
+  // The content the tag gives each slot (C9): a `<template #name>` child gives that slot its children, and
+  // everything else (whitespace and comments aside) is the default slot's. `m-slot="props"` on the tag
+  // itself names the default slot's props. Nothing is built yet: content is built where its `<slot>`
+  // stands, in the scope it was written in.
+  private static slots(usage: ComponentUsage | null, scope: RenderScope | null): SlotMap {
+    const slots = new Map<string, SlotContent>();
+
+    if(!scope || !usage?.children)
+      return slots;
+
+    const directive = (parameters: readonly TemplateParameter[]) => parameters
+      .find((parameter): parameter is TemplateSlotDirective => parameter.type == "directive" && !parameter.isCustom && parameter.name == "slot");
+    const loose: TemplateNode[] = [];
+    const props: ScriptIdentifier | null = directive(usage.parameters ?? [])?.value?.node ?? null;
+
+    for(const node of usage.children) {
+      const slot = node.type == "artefact" ? directive(node.parameters) : undefined;
+
+      if(node.type != "artefact" || !slot) {
+        loose.push(node);
+        continue;
+      }
+
+      const name = slot.argument ?? "default";
+
+      if(slots.has(name))
+        console.warn(`[mana] The "${name}" slot is given content twice; the last <template> wins (at ${slot.start}).`);
+
+      slots.set(name, { nodes: node.children, scope, props: slot.value?.node ?? null });
+    }
+
+    if(!loose.some(node => node.type != "comment" && (node.type != "text" || node.content.trim())))
+      return slots;
+
+    if(slots.has("default")) {
+      console.warn(`[mana] <${usage.startTag?.tagName}> has a <template #default>, so the content outside it is ignored.`);
+
+      return slots;
+    }
+
+    slots.set("default", { nodes: loose, scope, props });
+
+    return slots;
+  }
+
   // Runs setup(). TypeScript already requires an object, but a plain-JavaScript component could return
   // anything, so this checks at runtime too.
   private static setup(component: Component, props: ComponentProps, context: SetupContext): ComponentBindings {
@@ -191,18 +244,23 @@ export default class ComponentEntity extends Entity {
     return bindings;
   }
 
+  readonly name;
   readonly usage;
 
+  private readonly bindings: ComponentBindings;
   private readonly children: Entity[];
   private readonly listeners: ComponentListener[];
+  private readonly props: ComponentProps;
   private readonly scope: Scope;
 
   // The template is the definition's, unless the usage brings one: the root passes its mount
   // target's HTML that way, so mount() never writes onto the developer's definition (R2). The root has
   // no parent, so no environment to evaluate `:prop` bindings in; it has no tag to carry them either.
   // At another component's root, `inherited` is what that component passes on (C10).
-  constructor(definition: Component, scope: Pick<RenderScope, "globals"> | RenderScope, usage: ComponentUsage | null = null, inherited: readonly InheritedParameters[] = []) {
+  constructor(definition: Component, scope: Pick<RenderScope, "globals"> | RenderScope, options: ComponentEntityOptions = {}) {
     super();
+
+    const { inherited = [], usage = null } = options;
 
     const template = usage?.template ?? definition.template;
 
@@ -220,7 +278,9 @@ export default class ComponentEntity extends Entity {
     const groups = "environment" in scope && usage?.parameters
       ? [{ parameters: usage.parameters, scope }, ...inherited]
       : [...inherited];
-    const props = untrack(() => this.scope.run(() => ComponentEntity.props(definition, groups)));
+    this.props = untrack(() => this.scope.run(() => ComponentEntity.props(definition, groups)));
+    this.name = definition.name ?? usage?.startTag?.tagName ?? "Root";
+
     const tag = usage?.startTag?.tagName ?? "the root component";
     const events = ComponentEntity.events(definition);
 
@@ -248,11 +308,37 @@ export default class ComponentEntity extends Entity {
       }
     };
 
+    // Which slots have content, for `slots` in setup() and `$slots` in the template.
+    const slots = ComponentEntity.slots(usage, "environment" in scope ? scope : null);
+    const given = Object.freeze(Object.fromEntries([...slots.keys()].map(name => [name, true])));
+
+    this.bindings = untrack(() => this.scope.run(() => ComponentEntity.setup(definition, this.props, { emit, slots: given })));
     this.children = untrack(() => this.scope.run(() => Renderer.root(template ?? "", {
       components: createComponentRegistry(definition.components),
-      environment: new Environment(ComponentEntity.setup(definition, props, { emit }), props, new Map([["$emit", emit]])),
+      environment: new Environment(this.bindings, {
+        props: this.props,
+        locals: new Map<string, unknown>([["$emit", emit], ["$slots", given]]),
+      }),
       globals: scope.globals,
+      slots,
     }, ComponentEntity.passOn(definition, groups), tag)));
+  }
+
+  override get entities() {
+    return this.children;
+  }
+
+  // What the console tools show (`__MANA__`): props and setup() state as they are now, refs unwrapped and
+  // read without tracking, and the bindings themselves.
+  inspect(): Omit<ComponentSnapshot, "children"> {
+    return untrack(() => ({
+      name: this.name,
+      props: { ...this.props },
+      state: Object.fromEntries(Object
+        .entries(this.bindings)
+        .map(([key, value]) => [key, isRef(value) ? value.value : value])),
+      bindings: this.bindings,
+    }));
   }
 
   mount(parent: ParentNode, anchor: Node | null = null) {

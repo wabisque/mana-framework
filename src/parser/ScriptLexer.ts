@@ -9,7 +9,12 @@ import {
   resolveScriptPunctuator,
 } from "#internal/script";
 import { regexGroup } from "#internal/regex";
-import type { ScriptCursorMode, ScriptReader, ScriptToken } from "#parser";
+import type {
+  ScriptCursorMode,
+  ScriptLexOptions,
+  ScriptReader,
+  ScriptToken,
+} from "#parser";
 import Cursor from "#parser/Cursor";
 import Lexer from "#parser/Lexer";
 
@@ -188,8 +193,8 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
   }
 
   // Splits one script value into tokens, stopping at `terminator` if one is given.
-  static exec(source: string, start = 0, terminator: string | null = null) {
-    return new ScriptLexer(source, start, terminator).execute();
+  static exec(source: string, options: ScriptLexOptions = {}) {
+    return new ScriptLexer(source, options.start ?? 0, options.terminator ?? null).execute();
   }
 
   protected readonly readers;

@@ -55,8 +55,16 @@ export default class ElementEntity extends Entity {
     }
   }
 
+  override get entities() {
+    return this.children;
+  }
+
   mount(parent: ParentNode, anchor: Node | null = null) {
     parent.insertBefore(this.root, anchor);
+  }
+
+  override owns(node: Node) {
+    return this.root.contains(node);
   }
 
   // Once taken out, the element is done: its bindings stop and its listeners are removed at once.

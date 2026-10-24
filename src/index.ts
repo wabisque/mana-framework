@@ -18,6 +18,8 @@ export interface Component {
   // Components this template uses, by the name its tags refer to: `{ TextField }` serves both
   // `<TextField>` and `<text-field>`. Looked up before the app-wide ones.
   components?: Readonly<Record<string, Component>>;
+  // What the console tools call the component (`__MANA__.tree()`); the tag it's used at is the fallback.
+  name?: string;
   // The events the component emits (C3), by camelCase name. A listener on its tag for one of these is
   // called by emit() instead of passing on to its root as a DOM listener (C10).
   emits?: readonly string[];
@@ -41,11 +43,15 @@ export interface DefinedComponent<TProps extends ComponentPropDefinitionMap, TEv
   setup?(props: PropsOf<TProps>, context: SetupContext<TEvents[number]>): ComponentBindings;
 }
 
-// What setup() gets besides its props. The template has emit() too, as `$emit`.
+// What setup() gets besides its props. The template has them too, as `$emit` and `$slots`.
 export interface SetupContext<TEvent extends string = string> {
   // Calls the listeners the parent put on the component's tag for the event (`@close="…"`) with `args`.
   emit(event: TEvent, ...args: unknown[]): void;
+  // Which slots the component's tag gave content for (C9): `slots.action` is true when it did.
+  slots: ComponentSlots;
 }
+
+export type ComponentSlots = Readonly<Record<string, boolean>>;
 
 export type ComponentPropDefinitionMap = Readonly<Record<string, ComponentPropDefinition>>;
 

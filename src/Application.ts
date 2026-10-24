@@ -1,4 +1,5 @@
 import type { ApplicationMount, Component } from "#!";
+import { registerApp, unregisterApp } from "#internal/debug";
 import { normaliseTag } from "#internal/element";
 import { ComponentEntity } from "#renderer";
 
@@ -43,10 +44,7 @@ export default class Application {
       return void console.warn(`[mana] Mount target "${target}" was not found.`);
 
     const template = this.rootComponent.template ?? targetElement.innerHTML;
-    const entity = new ComponentEntity(
-      this.rootComponent,
-      { globals: this.components},
-      { template });
+    const entity = new ComponentEntity(this.rootComponent, { globals: this.components }, { usage: { template } });
     const entrails = [...targetElement.children];
 
     targetElement.textContent = "";
@@ -57,6 +55,8 @@ export default class Application {
     targetElement.setAttribute("data-m-app", "");
 
     this.mounted = { entity, entrails, target: targetElement };
+
+    registerApp(targetElement, entity);
   }
 
   unmount() {
@@ -66,6 +66,7 @@ export default class Application {
     const { entity, entrails, target } = this.mounted;
 
     entity.unmount();
+    unregisterApp(target);
     target.removeAttribute("data-m-app");
     target.append(...entrails);
 

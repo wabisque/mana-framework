@@ -1,7 +1,8 @@
-import type { ComponentBindings, ComponentProps } from "#!";
+import type { ComponentBindings } from "#!";
 import { GLOBALS } from "#internal/evaluation";
 import { isRef } from "#internal/reactivity";
 import type { ScriptIdentifier } from "#parser";
+import type { EnvironmentOptions } from "#renderer";
 import { Signal } from "#reactivity";
 
 // Where a template's names are looked up: local names first (a template function's parameters, an
@@ -11,15 +12,15 @@ export default class Environment {
   private readonly bindings;
   private readonly constants;
   private readonly locals;
-  private readonly parent;
+  private readonly parent: Environment | null;
   private readonly props;
 
-  constructor(bindings: ComponentBindings, props: ComponentProps = {}, locals = new Map<string, unknown>(), parent: Environment | null = null) {
+  constructor(bindings: ComponentBindings, options: EnvironmentOptions = {}) {
     this.bindings = bindings;
     this.constants = new Set<string>();
-    this.locals = locals;
-    this.parent = parent;
-    this.props = props;
+    this.locals = options.locals ?? new Map<string, unknown>();
+    this.parent = options.parent ?? null;
+    this.props = options.props ?? {};
   }
 
   // `let` and `const`: a new local name here. Declaring one twice in the same place is an error.
@@ -37,7 +38,7 @@ export default class Environment {
 
   // An inner environment: its names shadow this one's, and everything else is looked up here.
   extend(locals: Map<string, unknown>) {
-    return new Environment(this.bindings, this.props, locals, this);
+    return new Environment(this.bindings, { locals, parent: this, props: this.props });
   }
 
   // A ref among setup()'s bindings unwraps to its value, as in Vue, so `submitting` reads

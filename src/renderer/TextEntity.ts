@@ -13,6 +13,10 @@ export default class TextEntity extends Entity {
     parent.insertBefore(this.root, anchor);
   }
 
+  override owns(node: Node) {
+    return node == this.root;
+  }
+
   unmount() {
     this.root.remove();
   }

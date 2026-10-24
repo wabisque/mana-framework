@@ -1,6 +1,8 @@
+import type { ComponentBindings, ComponentProps } from "#!";
 import type { ComponentRegistry } from "#internal/component";
 import type {
   ScriptBody,
+  ScriptIdentifier,
   ScriptNode,
   ScriptNodeMap,
   TemplateBindDirective,
@@ -22,6 +24,8 @@ export { default as Environment } from "#renderer/Environment";
 export { default as Evaluator } from "#renderer/Evaluator";
 export { default as InterpolationEntity } from "#renderer/InterpolationEntity";
 export { default as Renderer } from "#renderer/Renderer";
+export { default as SlotEntity } from "#renderer/SlotEntity";
+export { default as TemplateEntity } from "#renderer/TemplateEntity";
 export { default as TextEntity } from "#renderer/TextEntity";
 
 export type EntityBuilder<TNode extends TemplateNode = TemplateNode> = (node: TNode, scope: RenderScope, inherited: readonly InheritedParameters[]) => Entity;
@@ -48,12 +52,49 @@ export type AttributeSource = { kind: "written"; value: string } | { kind: "boun
 
 export type EntityBuilderMap = { [TKey in keyof TemplateNodeMap]: EntityBuilder<TemplateNodeMap[TKey]> };
 
+// An environment's names besides setup()'s bindings: the component's props, local names (`$emit`, a
+// function's parameters), and the environment an inner one looks names up in next.
+export interface EnvironmentOptions {
+  locals?: Map<string, unknown>;
+  parent?: Environment | null;
+  props?: ComponentProps;
+}
+
+// What the console tools show for a component (`__MANA__`): its props and setup() state as they are
+// now, refs unwrapped, the bindings themselves (so a ref can be changed from the console), and the
+// components inside it.
+export interface ComponentSnapshot {
+  name: string;
+  props: Record<string, unknown>;
+  state: Record<string, unknown>;
+  bindings: ComponentBindings;
+  children: ComponentSnapshot[];
+}
+
+// How a component instance is created: the tag it was used at (or, for the root, the template read from
+// its mount target), and what an outer component passes on to it as its root (C10).
+export interface ComponentEntityOptions {
+  inherited?: readonly InheritedParameters[];
+  usage?: ComponentUsage | null;
+}
+
 // What a template is built against. Each component instance makes one for its own template;
 // an element's children share the scope of the template they're written in.
 export interface RenderScope {
   components: ComponentRegistry;   // the owning component's local components
   environment: Environment;        // where the template's expressions look up names: setup()'s bindings
   globals: ComponentRegistry;      // the app-wide ones
+  slots: SlotMap;                  // the content the owning component's tag gave it, by slot name (C9)
+}
+
+// The content a component's tag gives each of its slots (C9), by slot name ("default" for what isn't in a
+// `<template #name>`): its nodes, the scope it was written in, and the name its slot props go by.
+export type SlotMap = ReadonlyMap<string, SlotContent>;
+
+export interface SlotContent {
+  nodes: readonly TemplateNode[];
+  scope: RenderScope;
+  props: ScriptIdentifier | null;
 }
 
 // Works out one script node's value.

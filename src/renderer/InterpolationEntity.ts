@@ -26,6 +26,10 @@ export default class InterpolationEntity extends Entity {
   }
 
   // Once taken out, the entity is done: its effect stops at once (an m-if branch is rebuilt, not reused).
+  override owns(node: Node) {
+    return node == this.root;
+  }
+
   unmount() {
     this.root.remove();
     this.effect.dispose();

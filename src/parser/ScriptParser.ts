@@ -2,6 +2,7 @@ import type {
   ScriptBody,
   ScriptExtract,
   ScriptNode,
+  ScriptParseOptions,
   ScriptRefinerMap,
   ScriptSyntax,
   ScriptToken,
@@ -74,17 +75,16 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
   // Parses one script value starting at `start`, stopping at `terminator` if one is given.
   // By default the value is one expression. With `syntax: "body"` it's that expression if the code is
   // one, and function-body statements (a ScriptBody) otherwise.
-  static exec(source: string, start?: number, terminator?: string | null, syntax?: "expression"): ScriptExtract;
-  static exec(source: string, start: number, terminator: string | null, syntax: "body"): ScriptExtract<ScriptBody | ScriptNode>;
-  static exec(source: string, start: number, terminator: string | null, syntax: ScriptSyntax): ScriptExtract<ScriptBody | ScriptNode>;
-  static exec(source: string, start = 0, terminator: string | null = null, syntax: ScriptSyntax = "expression") {
-    return new ScriptParser(source, start, terminator, syntax).execute();
+  static exec(source: string, options?: ScriptParseOptions & { syntax?: "expression" }): ScriptExtract;
+  static exec(source: string, options: ScriptParseOptions): ScriptExtract<ScriptBody | ScriptNode>;
+  static exec(source: string, options: ScriptParseOptions = {}) {
+    return new ScriptParser(source, options.start ?? 0, options.terminator ?? null, options.syntax ?? "expression").execute();
   }
 
   protected readonly refiners;
 
   private constructor(source: string, start: number, terminator: string | null, syntax: ScriptSyntax) {
-    super(ScriptLexer.exec(source, start, terminator), new ScriptStage(source, start, syntax));
+    super(ScriptLexer.exec(source, { start, terminator }), new ScriptStage(source, start, syntax));
 
     this.refiners = ScriptParser.refiners;
   }

@@ -18,6 +18,17 @@ export const VOID_HTML_TAGS = new Set([
   "frame",
 ]);
 
+// The built-in components (artefacts): `<template>` (a group of nodes with no element of its own) and
+// `<slot>` (where a component shows the content its tag was given, C9). Only these exact lowercase names.
+export const ARTEFACT_TAGS: ReadonlySet<string> = new Set([
+  "slot",
+  "template",
+]);
+
+export function isArtefactTag(name: string) {
+  return ARTEFACT_TAGS.has(name);
+}
+
 export function isHTMLTag(name: string) {
   return /^[a-z][a-z\d]*$/.test(name)
     && !(document.createElement(name) instanceof HTMLUnknownElement);

@@ -34,11 +34,19 @@ export default class ConditionalEntity extends Entity {
     });
   }
 
+  override get entities() {
+    return this.children;
+  }
+
   mount(parent: ParentNode, anchor: Node | null = null) {
     parent.insertBefore(this.anchor, anchor);
 
     for(const child of this.children)
       child.mount(parent, this.anchor);
+  }
+
+  override owns(node: Node) {
+    return node == this.anchor;
   }
 
   unmount() {

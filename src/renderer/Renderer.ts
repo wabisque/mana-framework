@@ -2,18 +2,28 @@ import { resolveComponent } from "#internal/component";
 import { isHTMLTag } from "#internal/element";
 import type { TemplateNode, TemplateNodeMap } from "#parser";
 import { TemplateParser } from "#parser";
-import type { Entity, EntityBuilderMap, InheritedParameters, RenderScope } from "#renderer";
+import type {
+  Entity,
+  EntityBuilderMap,
+  InheritedParameters,
+  RenderScope,
+} from "#renderer";
 import CommentEntity from "#renderer/CommentEntity";
 import ComponentEntity from "#renderer/ComponentEntity";
 import ConditionalEntity from "#renderer/ConditionalEntity";
 import ElementEntity from "#renderer/ElementEntity";
 import InterpolationEntity from "#renderer/InterpolationEntity";
+import SlotEntity from "#renderer/SlotEntity";
+import TemplateEntity from "#renderer/TemplateEntity";
 import TextEntity from "#renderer/TextEntity";
 
 export default class Renderer {
   private static readonly builders: EntityBuilderMap = {
-    artefact(node) {
-      throw new Error(`Unimplemented artefact entity for <${node.startTag.tagName}>.`);
+    // The built-in components: `<slot>` (C9) and `<template>`.
+    artefact(node, scope) {
+      return node.startTag.tagName == "slot"
+        ? new SlotEntity(node, scope)
+        : new TemplateEntity(node, scope);
     },
     comment(node) {
       return new CommentEntity(node.content);
@@ -29,7 +39,7 @@ export default class Renderer {
       const definition = resolveComponent(scope, name);
 
       if(definition)
-        return new ComponentEntity(definition, scope, node, inherited);
+        return new ComponentEntity(definition, scope, { usage: node, inherited });
 
       // An unregistered <Button> quietly becomes <button>; anything else is probably a mistake,
       // or a custom element, so it's built as-is with a warning.

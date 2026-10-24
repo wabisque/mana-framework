@@ -46,6 +46,8 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - `src/utilities/` only exposes things to code outside the package, with one file per main folder: `core.ts`, `parser.ts`, `renderer.ts` and `reactivity.ts`. Each re-exports selected names from `internal/`, and nothing inside the package imports from `#utilities`.
   - `#internal/*` is an import path only, not one of the package's public exports.
   - DOM helpers are split by subject (2026-10-24): `internal/element.ts` (tags), `internal/attribute.ts` (applying, merging and normalising attributes) and `internal/event.ts` (m-on's guards).
+- **Console tools** (`internal/debug.ts`, 2026-10-24) — once an app mounts, `__MANA__` is on the page: `__MANA__.tree()` logs every app's components as a tree with their props and state (refs unwrapped, read without tracking); `__MANA__.inspect(target)` logs and returns the component that rendered an element (a node, `$0` in the browser's devtools, or a selector), whose `bindings` are the refs themselves, so setting `.value` from the console updates the page; `__MANA__.apps` lists the mount targets. Components are named by an optional `name`, then the tag they're used at. `Entity` has `entities` and `owns(node)` for this; `ComponentEntity.inspect()` gives the snapshot. Always on until there's a production build.
+- **Options objects** (2026-10-24) — several optional parameters are gathered into an options type: `ScriptParser.exec(source, { start, terminator, syntax })`, `ScriptLexer.exec(source, { start, terminator })`, `new Environment(bindings, { props, locals, parent })`, `new ComponentEntity(definition, scope, { usage, inherited })`.
 - **Package layout** — `#`-prefixed internal imports and public subpath exports, compiled from `src/` to `build/` by `tsc` under `strict` and `noUncheckedIndexedAccess`.
 
 - **Reactivity** (`src/reactivity/`). See R3 in the log.
@@ -68,7 +70,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Before the dashboard and routing (2026-10-24):** the remaining framework issues, in four groups: expressions (done), component plumbing (C10, C3, C9), lists (R7), and loose ends (spread `m-bind`, `m-on` with an object, dynamic arguments, key modifiers, `:true-value`, a writable model prop type).
 
-**Next:** component events (C3), then slots (C9).
+**Next:** slots (C9), then lists (R7), then the loose ends. Wesley wants to be told when a milestone is reached or the open problems are all solved, to go through the codebase.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -107,7 +109,7 @@ No proposed answers — just the questions themselves, and which module first ra
 |---|---|---|
 | C1 | How does the runtime tell a component tag apart from a native element? **Decided** — see log. | Auth |
 | C2 | How does a component declare and receive data from its parent? **Decided** — see log. | Auth |
-| C3 | How does a component communicate upward to its parent? | Auth |
+| C3 | How does a component communicate upward to its parent? **Decided** (`emits` and `emit()`) — see log. | Auth |
 | C4 | Should two-way binding work on custom components — and if so, by what mechanism? **Decided** (a linked prop) — see log. | Auth |
 | C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? | Auth |
 | C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? | Auth |
@@ -406,6 +408,17 @@ Vue 3's rules. Everything on a component's tag that isn't a declared prop passes
 - **Merging,** in `ElementEntity`: each attribute's sources are gathered by name, the element's own tag first, then each component it's the root of. For most attributes the last source wins, so a component's tag overrides its template; where `m-bind`'s definition merges an attribute (`class`, `style`), every source counts, in order, in one effect. Listeners from every source run.
 - **Not yet:** `$attrs` (binding what's passed on yourself), which needs spread `m-bind` and the setup context.
 - Verified with 17 checks.
+
+### C3 — Component events
+*Decided 2026-10-24.*
+
+As in Vue: a component declares `emits: ["close", "itemPicked"]`, and `setup(props, { emit })` (or `$emit` in its template) calls the listeners on its tag (`@close="open = false"`, `@item-picked="choose"`).
+- **Names** match across kebab-case and camelCase on both sides (`@item-picked` hears `emit("itemPicked")` and `emit("item-picked")`).
+- **Handlers** follow `m-on`'s rules (now `Evaluator.handle(node, args, environment, context)`, shared with DOM listeners): a named handler gets everything emitted, a statement gets the first value as `$event`; each runs in the parent's scope, untracked, in one `batch()`, with failures reported. `.once` applies; the other modifiers are about DOM events and warn.
+- **With fallthrough (C10):** a listener for a declared event stays with the component; an undeclared one passes on to the root as a DOM listener; a listener on an outer tag reaches an inner root component that declares the event. Emitting an undeclared event still reaches matching listeners, with a warning; after unmount, emit() reaches nobody.
+- **Typing:** `defineComponent()` has a second const type parameter for `emits`, so `emit()` only takes declared names (`SetupContext<TEvent>`), and a component that declares none can't emit.
+- **Not yet:** names with a colon (`@update:title`), the object form of `emits` with validators, `attrs` in the setup context.
+- Verified with 12 checks and a type test.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*

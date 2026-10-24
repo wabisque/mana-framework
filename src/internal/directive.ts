@@ -86,11 +86,25 @@ export const DEFINITIONS = {
       event: "$event",
     },
   },
+  // `m-slot:name="props"` (or `#name="props"`) on a `<template>` directly inside a component's tag gives
+  // content to that slot; `props` names what the slot passes. On the component's tag itself, it names
+  // the default slot's props (C9).
+  slot: {
+    argument: "optional",
+    value: "optional",
+    accepts: ["identifier"],
+    modifiers: {},
+    hosts: {
+      artefact: { tags: ["template"] },
+      component: { argument: "forbidden" },
+    },
+  },
 } as const satisfies Record<string, DirectiveDefinition>;
 
 export const ALIASES = {
   ":": "bind",
   "@": "on",
+  "#": "slot",
 } as const satisfies Record<string, DirectiveName>;
 
 export const ALIAS_PATTERN = `(?:${Object

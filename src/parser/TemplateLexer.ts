@@ -7,7 +7,7 @@ import {
   normaliseDirectiveSegment,
   resolveDirectiveAlias,
 } from "#internal/directive";
-import { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#internal/element";
+import { isArtefactTag, isHTMLTag, isVoidHTMLTag, normaliseTag } from "#internal/element";
 import { regexGroup } from "#internal/regex";
 import type {
   TemplateCustomDirective,
@@ -33,7 +33,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         return null;
 
       const start = cursor.index;
-      const value = ScriptParser.exec(cursor.source, start + match.length, "}}");
+      const value = ScriptParser.exec(cursor.source, { start: start + match.length, terminator: "}}" });
       const end = value.end;
       const source = cursor.source.slice(start, end);
 
@@ -88,7 +88,9 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       const end = start + source.length;
       const tag = regexGroup(match, "tag");
       const name = normaliseTag(tag);
-      const kind = isHTMLTag(tag) ? "element" : "component";
+      const kind = isArtefactTag(tag)
+        ? "artefact"
+        : isHTMLTag(tag) ? "element" : "component";
       const isVoid = isVoidHTMLTag(tag);
 
       cursor.advance(source.length);
@@ -160,7 +162,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         throw new Error(`Values must be quoted (at ${offset}).`);
 
       const value = quote != null
-        ? ScriptParser.exec(cursor.source, offset, quote, directiveSyntax(name))
+        ? ScriptParser.exec(cursor.source, { start: offset, terminator: quote, syntax: directiveSyntax(name) })
         : null;
       const end = value?.end ?? offset;
       const source = cursor.source.slice(start, end);

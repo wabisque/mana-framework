@@ -68,6 +68,12 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     // Then the rules across parameters: one directive per group, and no repeats.
     assertTagParameters(parameters);
 
+    // `<template m-slot>` gives content to the component whose tag it's directly inside (C9).
+    const slot = parameters.find(parameter => parameter.type == "directive" && !parameter.isCustom && parameter.name == "slot");
+
+    if(slot && startTag.kind == "artefact" && this.stack.at(-1)?.type != "component")
+      throw new Error(`<template ${slot.source.trim()}> at ${startTag.start} must be directly inside a component's tag.`);
+
     // The lexer's kind decides which node this becomes.
     const tag: TemplateTag = {
       type: startTag.kind,

@@ -101,6 +101,36 @@ export function evaluateUnary(operator: ScriptPrefixOperator, argument: unknown)
   }
 }
 
+// What m-for loops over, as each row's alias values (R7), as in Vue: an array gives (item, index); a Map
+// (value, key, index); a Set, a string or any other iterable (item, index); a number n the rows 1 to n,
+// with (n, index); a plain object (value, key, index). null and undefined give no rows. Looping over a
+// reactive array, Map or Set reads all of it, so whoever loops hears about every change.
+export function iterationEntries(value: unknown): unknown[][] {
+  if(value == null)
+    return [];
+
+  if(typeof value == "number")
+    return Array.from({ length: Math.max(0, Math.floor(value)) }, (_, index) => [index + 1, index]);
+
+  if(typeof value == "string" || Array.isArray(value))
+    return Array.from(value, (item: unknown, index) => [item, index]);
+
+  if(value instanceof Map)
+    return Array.from(value, ([key, item]: [unknown, unknown], index) => [item, key, index]);
+
+  if(isIterable(value))
+    return Array.from(value, (item, index) => [item, index]);
+
+  if(typeof value == "object")
+    return Object.keys(value).map((key, index) => [Reflect.get(value, key), key, index]);
+
+  throw new TypeError(`Can't loop over ${typeof value} ${String(value)}.`);
+}
+
+function isIterable(value: unknown): value is Iterable<unknown> {
+  return typeof value == "object" && value != null && typeof Reflect.get(value, Symbol.iterator) == "function";
+}
+
 // How a value shows as text, as in Vue: nothing for null and undefined; JSON for arrays and plain
 // objects (reading every key, so a reactive object's text follows its changes); String() for the rest,
 // which keeps types with their own toString(), such as Date.

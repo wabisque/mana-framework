@@ -1,5 +1,6 @@
 import type { ComponentBindings, ComponentProps } from "#!";
 import type { ComponentRegistry } from "#internal/component";
+import type { Scope } from "#reactivity";
 import type {
   ScriptBody,
   ScriptIdentifier,
@@ -19,6 +20,7 @@ export { default as CommentEntity } from "#renderer/CommentEntity";
 export { default as ComponentEntity } from "#renderer/ComponentEntity";
 export { default as ConditionalEntity } from "#renderer/ConditionalEntity";
 export { default as ElementEntity } from "#renderer/ElementEntity";
+export { default as ForEntity } from "#renderer/ForEntity";
 export { default as Entity } from "#renderer/Entity";
 export { default as Environment } from "#renderer/Environment";
 export { default as Evaluator } from "#renderer/Evaluator";
@@ -60,9 +62,18 @@ export interface EnvironmentOptions {
   props?: ComponentProps;
 }
 
-// What the console tools show for a component (`__MANA__`): its props and setup() state as they are
-// now, refs unwrapped, the bindings themselves (so a ref can be changed from the console), and the
-// components inside it.
+// One m-for row (R7): its key, the alias values it was built with, the scope that owns what it created,
+// and its entity (its tag, built once for the row).
+export interface ForRow {
+  key: unknown;
+  values: readonly unknown[];
+  scope: Scope;
+  entity: Entity;
+}
+
+// What the console tools show for a component (`__MANA__`): live views of its props and setup() state
+// (refs unwrapped; writing a key writes the instance), the bindings themselves, and the components
+// inside it.
 export interface ComponentSnapshot {
   name: string;
   props: Record<string, unknown>;

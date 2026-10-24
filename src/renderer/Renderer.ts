@@ -1,6 +1,6 @@
 import { resolveComponent } from "#internal/component";
 import { isHTMLTag } from "#internal/element";
-import type { TemplateNode, TemplateNodeMap } from "#parser";
+import type { TemplateNode, TemplateNodeMap, TemplateTag } from "#parser";
 import { TemplateParser } from "#parser";
 import type {
   Entity,
@@ -12,6 +12,7 @@ import CommentEntity from "#renderer/CommentEntity";
 import ComponentEntity from "#renderer/ComponentEntity";
 import ConditionalEntity from "#renderer/ConditionalEntity";
 import ElementEntity from "#renderer/ElementEntity";
+import ForEntity from "#renderer/ForEntity";
 import InterpolationEntity from "#renderer/InterpolationEntity";
 import SlotEntity from "#renderer/SlotEntity";
 import TemplateEntity from "#renderer/TemplateEntity";
@@ -66,12 +67,26 @@ export default class Renderer {
       ? TemplateParser.exec(templateOrNodes, start).nodes
       : templateOrNodes;
 
-    return nodes.map(node => Renderer.build(node.type, node, scope, []));
+    return nodes.map(node => Renderer.node(node, scope, []));
   }
 
-  // One node, given what its component passes on (an m-if branch at a component's root).
-  static node(node: TemplateNode, scope: RenderScope, inherited: readonly InheritedParameters[]) {
+  // One node, given what its component passes on (an m-if branch at a component's root). A tag with
+  // m-for becomes a list of rows (R7); inside an m-if chain, the branch is decided first, as in Vue.
+  static node(node: TemplateNode, scope: RenderScope, inherited: readonly InheritedParameters[]): Entity {
+    if((node.type == "artefact" || node.type == "component" || node.type == "element") && Renderer.loops(node))
+      return new ForEntity(node, scope, inherited);
+
     return Renderer.build(node.type, node, scope, inherited);
+  }
+
+  // One m-for row: the tag itself, without looping again.
+  static row(node: TemplateTag, scope: RenderScope, inherited: readonly InheritedParameters[]) {
+    return Renderer.build(node.type, node, scope, inherited);
+  }
+
+  // Whether a tag carries m-for.
+  static loops(node: TemplateTag) {
+    return node.parameters.some(parameter => parameter.type == "directive" && !parameter.isCustom && parameter.name == "for");
   }
 
   // A component's template (C10): built like any other, except that what the component passes on goes
@@ -81,7 +96,9 @@ export default class Renderer {
     const { nodes } = TemplateParser.exec(template);
     const roots = nodes.filter(node => node.type != "comment" && (node.type != "text" || node.content.trim()));
     const [root] = roots;
-    const single = roots.length == 1 && (root?.type == "element" || root?.type == "component" || root?.type == "conditional");
+    // An m-for root is several rows, so it doesn't count as a single root.
+    const element = root?.type == "element" || root?.type == "component" ? root : null;
+    const single = roots.length == 1 && (root?.type == "conditional" || (element != null && !Renderer.loops(element)));
 
     if(!single && inherited.some(group => group.parameters.length)) {
       const names = inherited.flatMap(group => group.parameters.map(parameter => parameter.source.trim().split("=")[0]));
@@ -89,7 +106,7 @@ export default class Renderer {
       console.warn(`[mana] <${tag}> has no single root, so ${names.join(", ")} on its tag can't be passed on (C10). Set inheritAttrs: false if that's intended.`);
     }
 
-    return nodes.map(node => Renderer.build(node.type, node, scope, single && node === root ? inherited : []));
+    return nodes.map(node => Renderer.node(node, scope, single && node === root ? inherited : []));
   }
 
   // Same pattern as the parsers' refine(): one shared TNodeType proves builder and node match.

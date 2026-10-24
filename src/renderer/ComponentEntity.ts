@@ -5,7 +5,7 @@ import type {
   SetupContext,
 } from "#!";
 import { createComponentRegistry } from "#internal/component";
-import { normaliseDirectiveSegment } from "#internal/directive";
+import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
 import { checkProp, propDefault, resolveProp } from "#internal/prop";
 import { isRef } from "#internal/reactivity";
 import { batch, untrack } from "#internal/tracking";
@@ -108,13 +108,13 @@ export default class ComponentEntity extends Entity {
   // and m-model fills `modelValue` (or its argument). Anything else fills none.
   private static propName(parameter: TemplateParameter) {
     if(parameter.type == "attribute")
-      return normaliseDirectiveSegment(parameter.key);
+      return isReservedAttribute(parameter.key) ? null : normaliseDirectiveSegment(parameter.key);
 
     if(parameter.isCustom)
       return null;
 
     if(parameter.name == "bind")
-      return parameter.argument == null ? null : normaliseDirectiveSegment(parameter.argument);
+      return parameter.argument == null || isReservedAttribute(parameter.argument) ? null : normaliseDirectiveSegment(parameter.argument);
 
     if(parameter.name == "model")
       return normaliseDirectiveSegment(parameter.argument ?? "modelValue");
@@ -171,6 +171,10 @@ export default class ComponentEntity extends Entity {
       .map(({ parameters, scope }) => ({
         parameters: parameters.filter(parameter => {
           if(parameter.type == "directive" && (parameter.isCustom || parameter.name == "model"))
+            return false;
+
+          // `key` belongs to the framework (an m-for row's key).
+          if(isReservedAttribute(parameter.type == "attribute" ? parameter.key : parameter.name == "bind" ? parameter.argument ?? "" : ""))
             return false;
 
           if(parameter.type == "directive" && parameter.name != "bind" && parameter.name != "on")
@@ -328,17 +332,44 @@ export default class ComponentEntity extends Entity {
     return this.children;
   }
 
-  // What the console tools show (`__MANA__`): props and setup() state as they are now, refs unwrapped and
-  // read without tracking, and the bindings themselves.
+  // What the console tools show (`__MANA__`). `state` and `props` are live views onto the instance: each
+  // key reads the current value (refs unwrapped, without tracking), and writing a key writes the
+  // instance, so `state.email = "…"` updates the page. A binding that isn't a ref can't be written
+  // (nothing would notice), and props belong to the parent, except one m-model links (C4).
   inspect(): Omit<ComponentSnapshot, "children"> {
-    return untrack(() => ({
+    const state: Record<string, unknown> = {};
+    const props: Record<string, unknown> = {};
+
+    for(const [key, value] of Object.entries(this.bindings)) {
+      Object.defineProperty(state, key, {
+        enumerable: true,
+        get: () => untrack(() => isRef(value) ? value.value : value),
+        set: (next: unknown) => {
+          if(value instanceof Signal)
+            value.value = next;
+          else
+            console.warn(`[mana] "${key}" isn't a ref, so changing it wouldn't update the page.`);
+        },
+      });
+    }
+
+    for(const key of Object.keys(this.props)) {
+      Object.defineProperty(props, key, {
+        enumerable: true,
+        get: () => untrack(() => this.props[key]),
+        set: (next: unknown) => {
+          if(!Reflect.set(this.props, key, next))
+            console.warn(`[mana] "${key}" is a prop: the parent decides it.`);
+        },
+      });
+    }
+
+    return {
       name: this.name,
-      props: { ...this.props },
-      state: Object.fromEntries(Object
-        .entries(this.bindings)
-        .map(([key, value]) => [key, isRef(value) ? value.value : value])),
+      props,
+      state,
       bindings: this.bindings,
-    }));
+    };
   }
 
   mount(parent: ParentNode, anchor: Node | null = null) {

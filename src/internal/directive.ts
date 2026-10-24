@@ -6,7 +6,9 @@ import type {
   ScriptBody,
   ScriptExtract,
   ScriptNode,
+  ScriptIteration,
   ScriptSyntax,
+  ScriptValue,
   SourceSpan,
   TemplateDirectiveDraft,
   TemplateDirectiveModifiers,
@@ -26,6 +28,7 @@ export const DEFINITIONS = {
         class: mergeClass,
         style: mergeStyle,
       },
+      reserved: ["key"],
     },
   },
   else: {
@@ -33,6 +36,14 @@ export const DEFINITIONS = {
     value: "forbidden",
     modifiers: {},
     group: "selection",
+  },
+  // `m-for="item in list"` repeats its tag once per item (R7). `:key` tells rows apart, so a row keeps its
+  // DOM and state when the list is reordered.
+  for: {
+    argument: "forbidden",
+    value: "required",
+    modifiers: {},
+    syntax: "iteration",
   },
   elseIf: {
     argument: "forbidden",
@@ -122,9 +133,11 @@ export const DYNAMIC_PATTERN = String.raw`^\s+(?:(?<alias>${ALIAS_PATTERN})|m-(?
 // The extract a value slot holds: narrowed to the accepted node types when the definition lists them.
 export type DirectiveValue<TDefinition> = TDefinition extends { syntax: "body" }
   ? ScriptExtract<ScriptBody | ScriptNode>
-  : TDefinition extends { accepts: readonly (infer TType)[] }
-    ? ScriptExtract<Extract<ScriptNode, { type: TType }>>
-    : ScriptExtract;
+  : TDefinition extends { syntax: "iteration" }
+    ? ScriptExtract<ScriptIteration>
+    : TDefinition extends { accepts: readonly (infer TType)[] }
+      ? ScriptExtract<Extract<ScriptNode, { type: TType }>>
+      : ScriptExtract;
 
 export type DirectiveSlot<TCriterion extends DirectiveCriterion, TContent> =
   TCriterion extends "required" ? TContent
@@ -132,12 +145,15 @@ export type DirectiveSlot<TCriterion extends DirectiveCriterion, TContent> =
   : TContent | null;
 
 // Only a "body" directive may hold a body; an expression must be one of the accepted types.
-export function fitsValue(definition: DirectiveDefinition, value: ScriptExtract<ScriptBody | ScriptNode> | null) {
+export function fitsValue(definition: DirectiveDefinition, value: ScriptExtract<ScriptValue> | null) {
   if(!value)
     return true;
 
   if(value.node.type == "body")
     return definition.syntax == "body";
+
+  if(value.node.type == "iteration")
+    return definition.syntax == "iteration";
 
   return !definition.accepts || definition.accepts.includes(value.node.type);
 }
@@ -220,6 +236,9 @@ export interface DirectiveHandler {
 
 export interface DirectiveAttribute {
   merges?: Readonly<Record<string, AttributeMerger>>;
+  // Names the framework keeps for itself: never put on an element, passed on or made a prop. `key`
+  // identifies an m-for row (R7).
+  reserved?: readonly string[];
 }
 
 // Combines a plain attribute's written value with the bound value into what the element gets;
@@ -270,6 +289,14 @@ export function attributeMerger(definition: DirectiveDefinition, argument: strin
   return merges && Object.hasOwn(merges, argument)
     ? merges[argument] ?? null
     : null;
+}
+
+// Whether an attribute name is one the framework keeps for itself (`key`): never put on an element, passed
+// on to a component's root or made a prop.
+export function isReservedAttribute(name: string) {
+  const { attribute }: DirectiveDefinition = DEFINITIONS.bind;
+
+  return attribute?.reserved?.includes(name) ?? false;
 }
 
 // Rules across a tag's parameters, checked once the whole tag is known:

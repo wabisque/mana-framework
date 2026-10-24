@@ -7,8 +7,8 @@ const APPS = new Map<HTMLElement, ComponentEntity>();
 // The console tools, put on the page as `__MANA__` when an app mounts:
 // - `__MANA__.tree()` logs every app's components as a tree, each with its props and state now;
 // - `__MANA__.inspect(target)` logs and returns the component that rendered an element (a node, `$0` in
-//   the browser's devtools, or a selector). Its `bindings` are the refs themselves, so setting
-//   `.value` from the console updates the page.
+//   the browser's devtools, or a selector). Its `state` is live: `__MANA__.inspect("h1").state.email =
+//   "…"` updates the page, as does setting a ref's `.value` through `bindings`.
 export const DEVTOOLS = {
   get apps() {
     return [...APPS.keys()];
@@ -87,8 +87,9 @@ function print(snapshot: ComponentSnapshot, open = false) {
   else
     console.groupCollapsed(`<${snapshot.name}>`);
 
-  console.log("props", snapshot.props);
-  console.log("state", snapshot.state);
+  // Copies, so the console shows the values as they are now; the snapshot itself stays live.
+  console.log("props", { ...snapshot.props });
+  console.log("state", { ...snapshot.state });
 
   for(const child of snapshot.children)
     print(child);

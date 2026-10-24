@@ -25,6 +25,7 @@ import type {
   ScriptFunctionFrame,
   ScriptIdentifier,
   ScriptIfFrame,
+  ScriptIteration,
   ScriptKeyword,
   ScriptNestedFrame,
   ScriptNode,
@@ -45,11 +46,12 @@ import type {
   ScriptSyntax,
   ScriptTerminator,
   ScriptToken,
+  ScriptValue,
   SourceSpan,
 } from "#parser";
 import Stage from "#parser/Stage";
 
-export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | ScriptNode>> {
+export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   // Whether a member or call is part of an optional chain (`a?.b.c`), which can't be assigned to.
   private static chained(node: ScriptNode): boolean {
     switch(node.type) {
@@ -83,12 +85,14 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
   constructor(source: string, start: number, syntax: ScriptSyntax) {
     super();
 
+    // m-for's value starts with its aliases (`item in …`); everything else starts with a value.
     this.root = {
       kind: "root",
-      mode: "operand",
+      mode: syntax == "iteration" ? "alias" : "operand",
       value: null,
       pending: [],
       statements: [],
+      aliases: [],
     };
     this.source = source;
     this.stack = [];
@@ -253,7 +257,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
 
     const frame = this.frame;
 
-    if(frame.kind == "function" && frame.mode == "separator") {
+    if((frame.kind == "function" || frame.kind == "root") && frame.mode == "separator") {
       frame.mode = "parameter";
 
       return;
@@ -336,6 +340,13 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
 
     const frame = this.frame;
     const mode = frame.mode;
+
+    // `item in list`: the list follows.
+    if(frame.kind == "root" && mode == "in" && token.name == "in") {
+      frame.mode = "operand";
+
+      return;
+    }
 
     if(token.name == "else") {
       if(frame.kind != "if" || frame.phase != "else")
@@ -628,6 +639,13 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
       return;
     }
 
+    // m-for's `(item, index) in …`: the aliases follow.
+    if(frame.kind == "root" && frame.mode == "alias") {
+      frame.mode = "parameter";
+
+      return;
+    }
+
     // `if (`: the test follows.
     if(frame.kind == "if" && frame.mode == "parenthesis") {
       frame.mode = "operand";
@@ -693,6 +711,16 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
 
     if(header.kind == "function" && (header.mode == "parameter" || header.mode == "separator")) {
       header.mode = header.arrow ? "arrow" : "brace";
+
+      return;
+    }
+
+    // The end of m-for's aliases: `in` or `of` comes next.
+    if(header.kind == "root" && (header.mode == "parameter" || header.mode == "separator")) {
+      if(!header.aliases.length)
+        throw new Error(`Expected a name at ${token.start}.`);
+
+      header.mode = "in";
 
       return;
     }
@@ -791,6 +819,32 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
     this.guard("add to");
 
     const frame = this.frame;
+
+    // m-for's aliases: one name, or up to three in brackets; then `of` (a name, not a keyword) works like `in`.
+    if(frame.kind == "root" && (frame.mode == "alias" || frame.mode == "parameter")) {
+      if(node.type != "identifier")
+        throw ScriptStage.unexpected(node);
+
+      if(frame.aliases.some(alias => alias.name == node.name))
+        throw new Error(`"${node.name}" is already a name in this m-for (at ${node.start}).`);
+
+      if(frame.aliases.length == 3)
+        throw new Error(`m-for takes at most three names: value, key and index (at ${node.start}).`);
+
+      frame.aliases.push(node);
+      frame.mode = frame.mode == "alias" ? "in" : "separator";
+
+      return;
+    }
+
+    if(frame.kind == "root" && frame.mode == "in") {
+      if(node.type != "identifier" || node.name != "of")
+        throw new Error(`Expected "in" or "of" at ${node.start}.`);
+
+      frame.mode = "operand";
+
+      return;
+    }
 
     // In a declaration, a name is what's declared.
     if(frame.kind == "declaration" && frame.mode == "name") {
@@ -898,11 +952,16 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
   protected conclude() {
     const position = this.terminator?.start ?? this.source.length;
 
+    if(this.syntax == "iteration" && this.root.mode != "operand" && this.root.mode != "operator")
+      throw new Error(`m-for needs "item in list" (at ${position}).`);
+
     this.finish(position);
 
     const node = this.syntax == "body"
       ? this.expressionOrBody(position)
-      : this.root.value;
+      : this.syntax == "iteration"
+        ? this.iteration()
+        : this.root.value;
 
     if(!node)
       throw new Error(`Expected an expression at ${position}.`);
@@ -915,6 +974,24 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptBody | Script
       source: this.source.slice(this.start, end),
       start: this.start,
       end,
+    };
+  }
+
+  // m-for's `aliases in iterable`, once the iterable is finished.
+  private iteration(): ScriptIteration | null {
+    const { aliases, value: iterable } = this.root;
+    const [first] = aliases;
+
+    if(!first || !iterable)
+      return null;
+
+    return {
+      type: "iteration",
+      aliases,
+      iterable,
+      source: this.source.slice(first.start, iterable.end),
+      start: first.start,
+      end: iterable.end,
     };
   }
 

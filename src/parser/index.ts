@@ -31,7 +31,7 @@ export interface SourceSpan {
 /* ---------- shared ---------- */
 
 // What a parser hands back: its result, plus where in the source it came from.
-export type ParseExtract = ScriptExtract<ScriptBody | ScriptNode> | TemplateExtract;
+export type ParseExtract = ScriptExtract<ScriptValue> | TemplateExtract;
 
 // Turns the text at the cursor into a token, or returns null to let the next reader try.
 export type Reader<TToken extends Token, TMode extends string> = (cursor: Cursor<TMode>) => TToken | null;
@@ -66,7 +66,7 @@ export interface ScriptParseOptions extends ScriptLexOptions {
 
 // `TNode` narrows what the value may be: m-model's extract holds a ScriptIdentifier or ScriptMember,
 // and m-on's holds any node or a ScriptBody.
-export interface ScriptExtract<TNode extends ScriptBody | ScriptNode = ScriptNode> extends SourceSpan {
+export interface ScriptExtract<TNode extends ScriptValue = ScriptNode> extends SourceSpan {
   node: TNode;
   terminator: ScriptTerminator | null;
 }
@@ -491,7 +491,18 @@ export type ScriptSemicolon = ScriptPunctuator<"semicolon">;
 
 // What a script value is parsed as: one expression (the default), or "body": an expression if the
 // code is one, and function-body statements otherwise.
-export type ScriptSyntax = "body" | "expression";
+export type ScriptSyntax = "body" | "expression" | "iteration";
+
+// Anything a script value can be parsed as: an expression, body code, or m-for's `item in list`.
+export type ScriptValue = ScriptBody | ScriptIteration | ScriptNode;
+
+// m-for's value (R7): `item in list`, `(item, index) in list`, or `(value, key, index) in object`, with
+// `of` as well as `in`. The aliases are the names each row gets; `iterable` is what's looped over.
+export interface ScriptIteration extends SourceSpan {
+  type: "iteration";
+  aliases: ScriptIdentifier[];
+  iterable: ScriptNode;
+}
 
 export type ScriptReader<TToken extends ScriptToken = ScriptToken> = Reader<TToken, ScriptCursorMode>;
 
@@ -505,15 +516,20 @@ export interface ScriptRootFrame {
   value: ScriptNode | null;
   pending: ScriptPending[];
   statements: ScriptStatement[];   // only used by body code
+  aliases: ScriptIdentifier[];     // only used by m-for's `item in list`
 }
 
 // What the innermost frame expects next. "key" and "colon" only occur inside an object; "property" is
 // the name after a `.`. The rest walk through a function's header: "name" (a name or `(`), "parenthesis"
 // (`(`), "parameter" (a name or `)`), "separator" (`,` or `)`), "arrow" (an arrow function's `=>`) and
 // "brace" (the body's `{`).
-export type ScriptStageMode = "arrow"
+// m-for's root starts in "alias" (a name or `(`), reads a list in brackets with "parameter" and
+// "separator", then waits in "in" for `in` or `of`.
+export type ScriptStageMode = "alias"
+  | "arrow"
   | "brace"
   | "colon"
+  | "in"
   | "key"
   | "name"
   | "operand"
@@ -618,7 +634,7 @@ export interface TemplateDirectiveDraft extends SourceSpan {
   type: "directive";
   name: string;
   argument: string | null;
-  value: ScriptExtract<ScriptBody | ScriptNode> | null;
+  value: ScriptExtract<ScriptValue> | null;
   modifiers: TemplateDirectiveModifiers;
   isCustom: boolean;
 }
@@ -662,6 +678,8 @@ export type TemplateModelDirective = BuiltinDirective<"model">;
 export type TemplateOnDirective = BuiltinDirective<"on">;
 
 export type TemplateSlotDirective = BuiltinDirective<"slot">;
+
+export type TemplateForDirective = BuiltinDirective<"for">;
 
 export type TemplateParameter = TemplateAttribute | TemplateDirective;
 

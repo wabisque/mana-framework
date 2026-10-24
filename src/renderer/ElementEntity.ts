@@ -1,6 +1,6 @@
 import { applyAttribute } from "#internal/attribute";
 import type { AttributeMerger, DirectiveDefinition } from "#internal/directive";
-import { attributeMerger, DEFINITIONS } from "#internal/directive";
+import { attributeMerger, DEFINITIONS, isReservedAttribute } from "#internal/directive";
 import { batch, untrack } from "#internal/tracking";
 import type { TemplateBindDirective, TemplateModelDirective, TemplateOnDirective } from "#parser";
 import { Effect } from "#reactivity";
@@ -18,6 +18,7 @@ export default class ElementEntity extends Entity {
   private readonly children;
   private readonly effects: Effect[];
   private readonly listeners;
+  private readonly observers: MutationObserver[];
   private readonly root;
 
   // The element is complete before it's mounted: its attributes first (plain ones set, bound ones with
@@ -30,6 +31,7 @@ export default class ElementEntity extends Entity {
     this.root = document.createElement(name);
     this.effects = [];
     this.listeners = new AbortController();
+    this.observers = [];
 
     const groups = [{ parameters: usage.parameters, scope }, ...inherited];
 
@@ -75,6 +77,9 @@ export default class ElementEntity extends Entity {
     this.root.remove();
     this.listeners.abort();
 
+    for(const observer of this.observers)
+      observer.disconnect();
+
     for(const effect of this.effects)
       effect.dispose();
   }
@@ -89,6 +94,10 @@ export default class ElementEntity extends Entity {
 
     for(const { parameters, scope } of groups) {
       for(const parameter of parameters) {
+        // `key` and its kind belong to the framework (an m-for row's key), not to the element.
+        if(isReservedAttribute(parameter.type == "attribute" ? parameter.key : parameter.name == "bind" ? parameter.argument ?? "" : ""))
+          continue;
+
         if(parameter.type == "attribute")
           add(parameter.key, { kind: "written", value: parameter.value ?? "" });
         else if(!parameter.isCustom && parameter.name == "bind") {
@@ -220,6 +229,15 @@ export default class ElementEntity extends Entity {
 
       control()?.write(target);
     }));
+
+    // A select's options can change after its value was shown (an m-for over them, R7); the value is
+    // shown again once they have.
+    if(this.root instanceof HTMLSelectElement) {
+      const observer = new MutationObserver(() => control()?.write(untrack(() => Evaluator.attempt(value.node, environment, context))));
+
+      observer.observe(this.root, { childList: true, subtree: true });
+      this.observers.push(observer);
+    }
 
     const update = (type: string) => {
       const current = control();

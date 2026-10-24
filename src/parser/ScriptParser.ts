@@ -1,17 +1,19 @@
 import type {
   ScriptBody,
   ScriptExtract,
+  ScriptIteration,
   ScriptNode,
   ScriptParseOptions,
   ScriptRefinerMap,
   ScriptSyntax,
   ScriptToken,
+  ScriptValue,
 } from "#parser";
 import Parser from "#parser/Parser";
 import ScriptLexer from "#parser/ScriptLexer";
 import ScriptStage from "#parser/ScriptStage";
 
-export default class ScriptParser extends Parser<ScriptToken, ScriptStage, ScriptExtract<ScriptBody | ScriptNode>> {
+export default class ScriptParser extends Parser<ScriptToken, ScriptStage, ScriptExtract<ScriptValue>> {
   private static readonly refiners: ScriptRefinerMap = {
     arrow(stage, token) {
       stage.arrow(token);
@@ -76,7 +78,9 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
   // By default the value is one expression. With `syntax: "body"` it's that expression if the code is
   // one, and function-body statements (a ScriptBody) otherwise.
   static exec(source: string, options?: ScriptParseOptions & { syntax?: "expression" }): ScriptExtract;
-  static exec(source: string, options: ScriptParseOptions): ScriptExtract<ScriptBody | ScriptNode>;
+  static exec(source: string, options: ScriptParseOptions & { syntax: "body" }): ScriptExtract<ScriptBody | ScriptNode>;
+  static exec(source: string, options: ScriptParseOptions & { syntax: "iteration" }): ScriptExtract<ScriptIteration>;
+  static exec(source: string, options: ScriptParseOptions): ScriptExtract<ScriptValue>;
   static exec(source: string, options: ScriptParseOptions = {}) {
     return new ScriptParser(source, options.start ?? 0, options.terminator ?? null, options.syntax ?? "expression").execute();
   }

@@ -45,6 +45,7 @@ export interface InheritedParameters {
 // `.once` marks it to run only for the first emit.
 export interface ComponentListener {
   event: string;
+  dynamic: ScriptNode | null;      // `@[event]`: the expression that names the event, worked out at each emit
   directive: TemplateOnDirective;
   scope: RenderScope;
   once: boolean;

@@ -67,6 +67,9 @@ export interface ComponentPropDefinition {
   // Used when the prop isn't passed, or is undefined. A function gives the default instead, so each
   // instance gets its own object or array, unless the prop's type is Function.
   default?: unknown;
+  // A two-way prop (C4): m-model on the tag links it to the parent's value, and the component may write it,
+  // from setup() or its template. Without m-model, it keeps a value of its own. PropsOf types it writable.
+  model?: boolean;
 }
 
 // An instance's props: read-only, and reactive, so reading one inside an effect tracks it.
@@ -75,11 +78,21 @@ export type ComponentProps = Readonly<Record<string, unknown>>;
 // The props a declaration describes, as setup() receives them. A prop is always set when it's required,
 // has a default, or is a Boolean (absent means false); otherwise it may be undefined.
 // PropsOf<{ label: { type: StringConstructor; required: true }; error: { type: StringConstructor } }>
-// is { readonly label: string; readonly error?: string | undefined }.
-export type PropsOf<TDefinitions extends ComponentPropDefinitionMap> = Readonly<
-  { [TKey in keyof TDefinitions as IsPropSet<TDefinitions[TKey]> extends true ? TKey : never]: PropValue<TDefinitions[TKey]> }
-  & { [TKey in keyof TDefinitions as IsPropSet<TDefinitions[TKey]> extends true ? never : TKey]?: PropValue<TDefinitions[TKey]> | undefined }
->;
+// is { readonly label: string; readonly error?: string | undefined }. Props declared with `model: true`
+// aren't read-only.
+export type PropsOf<TDefinitions extends ComponentPropDefinitionMap> = Readonly<PropsShape<TDefinitions, Exclude<keyof TDefinitions, ModelProp<TDefinitions>>>>
+  & PropsShape<TDefinitions, ModelProp<TDefinitions>>;
+
+// The props among `TKeys`: set ones as they are, the rest optional. `-readonly`, because a declaration
+// read with defineComponent()'s `const` is read-only throughout; PropsOf decides what's read-only.
+type PropsShape<TDefinitions extends ComponentPropDefinitionMap, TKeys extends keyof TDefinitions> =
+  { -readonly [TKey in TKeys as IsPropSet<TDefinitions[TKey]> extends true ? TKey : never]: PropValue<TDefinitions[TKey]> }
+  & { -readonly [TKey in TKeys as IsPropSet<TDefinitions[TKey]> extends true ? never : TKey]?: PropValue<TDefinitions[TKey]> | undefined };
+
+// The props declared with `model: true`.
+type ModelProp<TDefinitions extends ComponentPropDefinitionMap> = {
+  [TKey in keyof TDefinitions]: TDefinitions[TKey] extends { model: true } ? TKey : never
+}[keyof TDefinitions];
 
 // A declared prop's value: its type's value, a union for several types, unknown for none.
 export type PropValue<TDefinition> = TDefinition extends { type: infer TType }

@@ -1,7 +1,16 @@
 import { mergeClass, mergeStyle } from "#internal/attribute";
 import type { FormControl } from "#internal/control";
 import { formControl, toNumber, trim } from "#internal/control";
-import { isOwnEvent, preventDefault, stopPropagation } from "#internal/event";
+import {
+  button,
+  exactly,
+  holding,
+  isOwnEvent,
+  key,
+  namedKey,
+  preventDefault,
+  stopPropagation,
+} from "#internal/event";
 import type {
   ScriptBody,
   ScriptExtract,
@@ -89,7 +98,25 @@ export const DEFINITIONS = {
       prevent: { guard: preventDefault },
       self: { guard: isOwnEvent },
       stop: { guard: stopPropagation },
+      // Keys (C8).
+      delete: { guard: key("Delete", "Backspace") },
+      down: { guard: key("ArrowDown") },
+      enter: { guard: key("Enter") },
+      esc: { guard: key("Escape") },
+      space: { guard: key(" ") },
+      tab: { guard: key("Tab") },
+      up: { guard: key("ArrowUp") },
+      // System keys, and mouse buttons (the arrow keys too, for `.left` and `.right`).
+      alt: { guard: holding("alt") },
+      ctrl: { guard: holding("ctrl") },
+      meta: { guard: holding("meta") },
+      shift: { guard: holding("shift") },
+      exact: { guard: exactly },
+      left: { guard: button(0, "ArrowLeft") },
+      middle: { guard: button(1, null) },
+      right: { guard: button(2, "ArrowRight") },
     },
+    anyModifier: namedKey,
     syntax: "body",
     distinct: "modifiers",
     handler: {
@@ -180,6 +207,7 @@ export type BuiltinDirective<TName extends DirectiveName = DirectiveName> = {
     type: "directive";
     name: TKey;
     argument: DirectiveSlot<(typeof DEFINITIONS)[TKey]["argument"], string>;
+    dynamic: DirectiveSlot<(typeof DEFINITIONS)[TKey]["argument"], ScriptExtract>;
     value: DirectiveSlot<(typeof DEFINITIONS)[TKey]["value"], DirectiveValue<(typeof DEFINITIONS)[TKey]>>;
     modifiers: TemplateDirectiveModifiers;
     isCustom: false;
@@ -196,6 +224,8 @@ export interface DirectiveDefinition {
   syntax?: ScriptSyntax;
   // The modifiers allowed, and what each does.
   modifiers: Readonly<Record<string, DirectiveModifier>>;
+  // What a modifier the table doesn't list means, if anything (m-on: any key, in kebab-case, C8).
+  anyModifier?: (name: string) => DirectiveModifier | null;
   // Where the directive may be used, per tag kind; a kind left out isn't allowed.
   // Left out entirely, the directive works on any tag.
   hosts?: DirectiveHosts;
@@ -218,8 +248,9 @@ export interface DirectiveDefinition {
 export interface DirectiveModifier {
   // Passed to addEventListener as the option of that name.
   option?: "capture" | "once" | "passive";
-  // Runs before the handler, in the order the modifiers are written; false stops the handler.
-  guard?: (event: Event) => boolean;
+  // Runs before the handler, in the order the modifiers are written; false stops the handler. It's given
+  // the modifiers written, for `.exact`.
+  guard?: (event: Event, modifiers: readonly string[]) => boolean;
   // The event a text control listens to instead of `input` (m-model's `.lazy`).
   event?: string;
   // Turns the text a control gives into the model's value, in the order written (m-model's `.trim`).
@@ -277,7 +308,7 @@ export function assertDirectiveHost(directive: BuiltinDirective, startTag: Templ
   if(!host || (host.tags && !host.tags.includes(startTag.tagName)))
     throw new Error(`${directiveLabel(directive.name)} isn't supported on <${startTag.tagName}> (at ${directive.start}).`);
 
-  if(host.argument && !fits(host.argument, directive.argument))
+  if(host.argument && !fits(host.argument, directive.argument ?? directive.dynamic))
     throw new Error(`${directiveLabel(directive.name)} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tagName}> (at ${directive.start}).`);
 }
 
@@ -305,8 +336,8 @@ export function isReservedAttribute(name: string) {
 //   attribute together with the directive that binds it (`title="a" :title="b"`). An attribute the
 //   directive merges (`class="a" :class="b"`) is the exception, and so are different modifiers on a
 //   directive whose definition counts them (`@keyup.enter` and `@keyup.esc`).
-// A dynamic argument (`:[name]`, not read yet) won't count as a repeat: it'll only apply when nothing
-// else on the tag sets that name.
+// A dynamic argument (`:[name]`) doesn't count as a repeat: it only applies when nothing else on the tag
+// sets that name.
 export function assertTagParameters(parameters: readonly TemplateParameter[]) {
   const groups = new Map<string, BuiltinDirective>();
   const seen = new Map<string, TemplateParameter>();
@@ -322,6 +353,10 @@ export function assertTagParameters(parameters: readonly TemplateParameter[]) {
       if(group != null)
         groups.set(group, parameter);
     }
+
+    // A dynamic argument is a fallback, so it never counts as a repeat.
+    if(parameter.type == "directive" && parameter.dynamic)
+      continue;
 
     const key = repeatKey(parameter);
     const other = seen.get(key);
@@ -363,17 +398,19 @@ function parameterLabel(parameter: TemplateParameter) {
 // that a draft which passes *is* that directive's token, so no per-directive code is needed.
 export function conformsToDirective<TName extends DirectiveName>(name: TName, draft: TemplateDirectiveDraft): draft is BuiltinDirective<TName> {
   const definition: DirectiveDefinition = DEFINITIONS[name];
-  const empty = draft.argument == null && draft.value == null;
+  // A dynamic argument (`:[name]`) counts as an argument.
+  const argument = draft.argument ?? draft.dynamic;
+  const empty = argument == null && draft.value == null;
 
   return draft.name == name
-    && fits(definition.argument, draft.argument)
+    && fits(definition.argument, argument)
     && fits(definition.value, draft.value)
     && fitsValue(definition, draft.value)
     && !(definition.argument == "optional" && definition.value == "optional" && empty)
     && (!definition.modifiers
       || Object
         .keys(draft.modifiers)
-        .every(modifier => Object.hasOwn(definition.modifiers, modifier)));
+        .every(modifier => Object.hasOwn(definition.modifiers, modifier) || definition.anyModifier?.(modifier) != null));
 }
 
 export function directiveDynamicRegex() {

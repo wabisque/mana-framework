@@ -634,6 +634,7 @@ export interface TemplateDirectiveDraft extends SourceSpan {
   type: "directive";
   name: string;
   argument: string | null;
+  dynamic: ScriptExtract | null;   // a dynamic argument, `:[name]`: the expression between the brackets
   value: ScriptExtract<ScriptValue> | null;
   modifiers: TemplateDirectiveModifiers;
   isCustom: boolean;

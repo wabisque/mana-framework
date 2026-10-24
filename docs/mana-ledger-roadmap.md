@@ -46,7 +46,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - `src/utilities/` only exposes things to code outside the package, with one file per main folder: `core.ts`, `parser.ts`, `renderer.ts` and `reactivity.ts`. Each re-exports selected names from `internal/`, and nothing inside the package imports from `#utilities`.
   - `#internal/*` is an import path only, not one of the package's public exports.
   - DOM helpers are split by subject (2026-10-24): `internal/element.ts` (tags), `internal/attribute.ts` (applying, merging and normalising attributes) and `internal/event.ts` (m-on's guards).
-- **Console tools** (`internal/debug.ts`, 2026-10-24) — once an app mounts, `__MANA__` is on the page: `__MANA__.tree()` logs every app's components as a tree with their props and state (refs unwrapped, read without tracking); `__MANA__.inspect(target)` logs and returns the component that rendered an element (a node, `$0` in the browser's devtools, or a selector), whose `bindings` are the refs themselves, so setting `.value` from the console updates the page; `__MANA__.apps` lists the mount targets. Components are named by an optional `name`, then the tag they're used at. `Entity` has `entities` and `owns(node)` for this; `ComponentEntity.inspect()` gives the snapshot. Always on until there's a production build.
+- **Console tools** (`internal/debug.ts`, 2026-10-24) — once an app mounts, `__MANA__` is on the page: `__MANA__.tree()` logs every app's components as a tree with their props and state; `__MANA__.inspect(target)` logs and returns the component that rendered an element (a node, `$0` in the browser's devtools, or a selector); `__MANA__.apps` lists the mount targets. What they log is bound both ways: each component keeps a pair of views (`state`, `props`), proxies over plain copies an effect keeps current, so they follow the page, and writing a key writes the component (`temp1.email = "x"` after "Store as global variable"); a binding that isn't a ref, or a prop other than an m-model one, warns instead. Components are named by an optional `name`, then the tag they're used at. `Entity` has `entities` and `owns(node)` for this; `ComponentEntity.inspect()` gives the snapshot. Always on until there's a production build.
 - **Options objects** (2026-10-24) — several optional parameters are gathered into an options type: `ScriptParser.exec(source, { start, terminator, syntax })`, `ScriptLexer.exec(source, { start, terminator })`, `new Environment(bindings, { props, locals, parent })`, `new ComponentEntity(definition, scope, { usage, inherited })`.
 - **Package layout** — `#`-prefixed internal imports and public subpath exports, compiled from `src/` to `build/` by `tsc` under `strict` and `noUncheckedIndexedAccess`.
 
@@ -68,9 +68,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-10-24):** the sign-in page works end to end: typing fills `email` and `password` through TextField (`m-model`, R8 and C4), validation shows field errors, the password toggle keeps what was typed, and submitting signs in or shows the server alert.
 
-**Before the dashboard and routing (2026-10-24):** the remaining framework issues, in four groups: expressions (done), component plumbing (C10, C3, C9), lists (R7), and loose ends (spread `m-bind`, `m-on` with an object, dynamic arguments, key modifiers, `:true-value`, a writable model prop type).
+**Milestone (2026-10-24): the open framework problems before the dashboard and routing are solved.** Four groups: expressions (R10), component plumbing (C10, C3, C9), lists (R7), and the loose ends (spread `m-bind`, `$attrs`, `m-on` with an object, dynamic arguments, key and mouse modifiers, checkbox and option values, a writable model prop).
 
-**Next:** slots (C9), then lists (R7), then the loose ends. Wesley wants to be told when a milestone is reached or the open problems are all solved, to go through the codebase.
+**Next:** Wesley goes through the codebase to familiarise himself with it. Then the dashboard and routing: routing and guards (C5), shared state (C6), rendering outside a component (C7), and the Auth questions A1–A8. Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -99,9 +99,9 @@ No proposed answers — just the questions themselves, and which module first ra
 | R4 | How are text and attributes bound to state (a button label that changes while submitting, `aria-invalid`, `disabled`)? **Decided** for elements — see log; on component tags, `:prop` passes props (C2), and the rest waits for C10. | Auth |
 | R5 | How are DOM events wired to component code (form submit, show/hide password)? **Decided** for elements — see log; events on component tags wait for C3. | Auth |
 | R6 | How does a template show or hide a branch (field errors, the server alert, the verification banner)? What may sit between an `m-if` and its `m-else` — whitespace, comments? **Decided** — see log. | Auth |
-| R7 | How does a template repeat content for a list (the error list in a toast)? | Auth |
+| R7 | How does a template repeat content for a list (the error list in a toast)? **Decided** — see log. | Auth |
 | R8 | How do native inputs stay in sync with state? **Decided** — see log. | Auth |
-| R9 | When a component or branch goes away, what cleans up its effects and listeners? **Partly decided** (scopes own and dispose effects; `m-if` branches have scopes of their own) — see R3 and R6 in the log. | Auth |
+| R9 | When a component or branch goes away, what cleans up its effects and listeners? **Decided** — scopes own and dispose effects; `m-if` branches and `m-for` rows have scopes of their own; listeners go with an `AbortController` per element, observers are disconnected — see R3, R6 and R7 in the log. | Auth |
 | R10 | How are template expressions (interpolations, directive values) understood and evaluated — handed to `new Function` as raw source, or parsed into a tree first? Which syntax is supported in the no-build-step stage: JavaScript only, or TypeScript too? `m-for`'s `item in list` isn't a JavaScript expression at all. **Decided** (parsed into a tree first, evaluated by walking the tree; a JavaScript subset) — see log. | Auth |
 
 #### Components and app structure
@@ -114,8 +114,8 @@ No proposed answers — just the questions themselves, and which module first ra
 | C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? | Auth |
 | C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? | Auth |
 | C7 | How does content render outside its component's position in the DOM (modals, toasts)? | Auth |
-| C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? **Partly decided** (Vue's `.capture`, `.once`, `.passive`, `.prevent`, `.self` and `.stop` are built in) — see R5 in the log; key and mouse-button modifiers are open. | Auth |
-| C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? | Auth |
+| C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? **Decided** — in the framework, described by `m-on`'s definition: Vue's event, key, system-key and mouse-button modifiers, and any key in kebab-case — see R5 and the loose ends in the log. | Auth |
+| C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? **Decided** (slots) — see log. | Auth |
 | C10 | What happens to attributes passed to a component that it doesn't declare (`id`, `autocomplete`, `aria-*`) — do they land on its root element, an inner element, or nowhere? **Decided** (Vue's fallthrough) — see log. | Auth |
 
 ### Explicitly out of framework scope
@@ -130,7 +130,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}`, `:attr` and `m-if` bindings are live, `@event` works on elements, and `m-model` works on inputs and on TextField: the page works end to end.
+**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}`, `:attr` and `m-if` bindings are live, `@event` works on elements, and `m-model` works on inputs and on TextField: the page works end to end. "Forgot password?" sits in the password field's label row, through TextField's `action` slot (C9).
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -406,7 +406,7 @@ Vue 3's rules. Everything on a component's tag that isn't a declared prop passes
 - **Where:** the single root (whitespace and comments aside); with an `m-if` root, whichever branch is shown; a component root passes them on again, so a chain of roots works, and what an outer tag passes on can fill an inner root's props (the outer tag wins). With several roots nothing is passed on, with a warning (`<Two> has no single root, so id, @click on its tag can't be passed on (C10).`), unless the component sets `inheritAttrs: false`, which turns fallthrough off.
 - **Scope:** what passes on keeps the scope it was written in (`InheritedParameters { parameters, scope }`), so a binding on the tag is evaluated in the parent and stays live. `Renderer.root()` builds a component's template and hands the groups to its root; every entity builder takes an `inherited` argument.
 - **Merging,** in `ElementEntity`: each attribute's sources are gathered by name, the element's own tag first, then each component it's the root of. For most attributes the last source wins, so a component's tag overrides its template; where `m-bind`'s definition merges an attribute (`class`, `style`), every source counts, in order, in one effect. Listeners from every source run.
-- **Not yet:** `$attrs` (binding what's passed on yourself), which needs spread `m-bind` and the setup context.
+- **`$attrs`** (and `attrs` in setup's context) arrived with the loose ends, below.
 - Verified with 17 checks.
 
 ### C3 — Component events
@@ -419,6 +419,37 @@ As in Vue: a component declares `emits: ["close", "itemPicked"]`, and `setup(pro
 - **Typing:** `defineComponent()` has a second const type parameter for `emits`, so `emit()` only takes declared names (`SetupContext<TEvent>`), and a component that declares none can't emit.
 - **Not yet:** names with a colon (`@update:title`), the object form of `emits` with validators, `attrs` in the setup context.
 - Verified with 12 checks and a type test.
+
+### C9 — Slots
+*Decided 2026-10-24.*
+
+As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTEFACT_TAGS`): `<slot name="…">` is where a component's template shows the content its tag gave it ("default" when unnamed), with its own children as the fallback; `<template>` is a group with no element of its own (so `<template m-if>` and `<template m-for>` work).
+- **Giving content:** `<template #name>` (`m-slot:name`, `#` is an alias in the table) directly inside a component's tag fills that slot; everything else (whitespace and comments aside) fills the default one. Content is built where its `<slot>` stands, in the scope it was written in, and stays live.
+- **Scoped slots:** a slot's other attributes are its props (`<slot :value="row">`, then `<template #item="slot">{{ slot.value }}</template>`), a reactive object kept in step; `m-slot="box"` on the component's own tag names the default slot's props. `$slots` and `slots` in setup say which slots have content. `RenderScope.slots` carries a component's slot content.
+- **Errors:** `<template #a>` not directly inside a component's tag, `#a` on an element, `#a="p"` on a component's own tag, props that aren't a name. Warnings: a slot given content twice, loose content beside `<template #default>`.
+- **Not yet:** destructured slot props; a bare `<template m-slot>` (use `#default`).
+- Verified with 22 checks; TextField's `action` slot holds "Forgot password?".
+
+### R7 — Lists
+*Decided 2026-10-24.*
+
+- **Reactive arrays, Maps and Sets** (`internal/reactive.ts`). Arrays use per-key signals like objects; writing methods (`push`, `splice`, `sort`…) run untracked, in one batch (an effect that pushes doesn't depend on `length`); a write that changes the length notifies `length` and the removed indices; `includes`/`indexOf` also find raw objects. Maps and Sets have every method replaced by a tracking one (`get`/`has` by key, `size` and loops by collection), with values coming out reactive. Raw values are stored, never proxies (`toRaw`).
+- **`m-for="item in list"`**, `(item, index)`, `(value, key, index)`, `in` or `of`: `syntax: "iteration"` in the table, read by the stage into a `ScriptIteration`. It loops over arrays, Maps, Sets and other iterables, strings, numbers (1 to n) and plain objects (`iterationEntries`).
+- **Rows** (`ForEntity`): one effect reads the list and brings the rows in line, matched by `:key` (or index). A row whose key remains with the same named values keeps its DOM and state and is moved; others are built fresh in a scope of their own. `key` is reserved in `m-bind`'s definition (never on an element, a prop or a root). Duplicate keys warn. A row that names the index is rebuilt when its index changes (row names are plain values).
+- **With other features:** `m-if` with `m-for` decides the branch first (as in Vue 3); `<template m-for>`; components in a loop; an `m-for` root counts as several roots; a select shows its value again when an `m-for` over its options changes (a MutationObserver).
+- Verified with 50 checks.
+
+### Loose ends
+*Decided 2026-10-24.*
+
+- **Spread `m-bind="object"`:** on an element, the keys become attributes, in the order written (the last value wins, `class`/`style` add up), names that drop out are removed, and `onClick`-style function keys are listeners; one effect handles an element with a spread. On a component, a spread fills declared props (the last source wins) and its other keys fall through, minus the props (`omit`).
+- **`$attrs`** and `attrs` in setup's context: everything the tag passes on (attributes, bindings, spread keys, listeners as `onFocus` functions), kept current, so `inheritAttrs: false` with `<input m-bind="$attrs">` works.
+- **`m-on="{ click: open }"`** on an element: listeners kept in step with the object; modifiers don't apply (as in Vue). `Evaluator.safely()` runs listeners given as functions.
+- **Dynamic arguments** `:[name]`, `@[event]`, `#[slot]`: the lexer reads the bracketed expression (up to its `]`); a dynamic argument counts as an argument for the table's rules and never as a repeat. On an element, `:[name]` is a fallback (only sets a name nothing else sets); `@[event]` moves its listener; on a component they fill props, are matched when emitting, pick a slot (worked out once).
+- **Modifiers (C8),** in `m-on`'s definition: keys (`.enter`, `.tab`, `.delete`, `.esc`, `.space`, `.up`, `.down`), system keys (`.ctrl`, `.alt`, `.shift`, `.meta`, `.exact`), mouse buttons (`.left`, `.middle`, `.right`, which are arrow keys for key events), and any key in kebab-case through `anyModifier`. Guards get the modifiers written.
+- **Control values (R8):** `:true-value`/`:false-value` (not shown on the element), and a bound `:value` kept as it is for checkboxes, radios and options, compared with `looseEqual`, so they can stand for numbers or objects.
+- **`model: true`** on a prop makes it writable in `PropsOf`; without m-model it keeps its own value, like `defineModel()`.
+- Verified with 20 + 31 checks and type tests.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*
@@ -443,8 +474,8 @@ Constraints live at three levels: the parameter's own text (lexer), the whole el
 | `m-else` | none | none | none |
 | `m-for` | none | required: `item in list` or `(item, index) in list` | none |
 | `m-model` | optional on components, forbidden on elements | required: an identifier or member expression | open: `.trim` / `.number`, or none yet |
-| `m-bind` / `:` | required (attribute name) | required | none |
-| `m-on` / `@` | optional (object syntax, later) | optional, so `@submit.prevent` works alone | `.capture`, `.once`, `.passive`, `.prevent`, `.self`, `.stop` (C8) |
+| `m-bind` / `:` | optional: a name, `:[name]` (dynamic, a fallback), or none to spread an object | required | none |
+| `m-on` / `@` | optional: an event, `@[event]` (dynamic), or none with an object of listeners | optional, so `@submit.prevent` works alone | event, key, system-key and mouse modifiers, and any key in kebab-case (C8) |
 | `m-cloak` | none | none | none |
 
 Still open: whether an unknown `m-…` name is a lexer error or parses as a directive with a warning, as the parse-tree rules first said.

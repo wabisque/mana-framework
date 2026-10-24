@@ -51,7 +51,7 @@ export default class ComponentEntity extends Entity {
   private static props(definition: Component, groups: readonly InheritedParameters[]): ComponentProps {
     const props: Record<string, unknown> = {};
     const passed = new Map<string, { parameter: TemplateAttribute | TemplateBindDirective | TemplateModelDirective; environment: Environment; order: number }>();
-    const spreads: { node: ScriptNode; environment: Environment; context: string; order: number }[] = [];
+    const spreads: { node: ScriptNode; environment: Environment; context: string; order: number; name: ScriptNode | null }[] = [];
     let order = 0;
 
     for(const { parameters, scope: { environment } } of groups) {
@@ -60,9 +60,15 @@ export default class ComponentEntity extends Entity {
 
         order++;
 
-        // `m-bind="object"` can fill any prop its object has a key for, unless a later parameter does.
+        // `m-bind="object"` can fill any prop its object has a key for, unless a later parameter does. A
+        // dynamic `:[name]` can fill the prop it names, only if nothing else does.
         if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == null)
-          spreads.push({ node: parameter.value.node, environment, context: parameter.source.trim(), order });
+          spreads.push({ node: parameter.value.node, environment, context: parameter.source.trim(), order, name: parameter.dynamic?.node ?? null });
+
+        if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model" && parameter.dynamic) {
+          console.warn(`[mana] ${parameter.source.trim()}: m-model with a dynamic argument isn't supported (at ${parameter.start}).`);
+          continue;
+        }
 
         if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model" && name != null && !Object.hasOwn(definition.props ?? {}, name))
           console.warn(`[mana] ${parameter.source.trim()} needs the component to declare a "${name}" prop (at ${parameter.start}).`);
@@ -89,9 +95,10 @@ export default class ComponentEntity extends Entity {
       };
 
       // In the order written, the last parameter that gives the prop a value wins: its own, or a spread's key.
-      const spreading = spreads.filter(spread => spread.order > (source?.order ?? 0));
+      const spreading = spreads.filter(spread => spread.name == null && spread.order > (source?.order ?? 0));
+      const fallbacks = spreads.filter(spread => spread.name != null);
 
-      if(source?.parameter.type == "directive" || spreading.length) {
+      if(source?.parameter.type == "directive" || spreading.length || fallbacks.length) {
         new Effect(() => {
           let value: unknown = undefined;
           let given = source != null;
@@ -112,6 +119,13 @@ export default class ComponentEntity extends Entity {
             }
           }
 
+          for(const { context, environment, name: key, node } of fallbacks) {
+            if(!given && key && normaliseDirectiveSegment(String(Evaluator.attempt(key, environment, context))) == name) {
+              value = Evaluator.attempt(node, environment, context);
+              given = true;
+            }
+          }
+
           settle(value, given);
         });
       } else
@@ -124,6 +138,15 @@ export default class ComponentEntity extends Entity {
           enumerable: true,
           get: () => signal.value,
           set: (next: unknown) => batch(() => untrack(() => Evaluator.assign(value.node, environment, () => next))),
+        });
+      } else if(prop.model) {
+        // A two-way prop the tag didn't link keeps its own value, as Vue's defineModel() does.
+        Object.defineProperty(props, name, {
+          enumerable: true,
+          get: () => signal.value,
+          set: (next: unknown) => {
+            signal.value = next;
+          },
         });
       } else
         Object.defineProperty(props, name, {
@@ -177,8 +200,12 @@ export default class ComponentEntity extends Entity {
 
           if(parameter.name == "bind") {
             const value = Evaluator.attempt(parameter.value.node, environment, context);
+            const name = parameter.dynamic ? Evaluator.attempt(parameter.dynamic.node, environment, context) : null;
 
-            if(parameter.argument != null)
+            if(name != null) {
+              if(!next.has(String(name)) && !omit?.has(normaliseDirectiveSegment(String(name))))
+                next.set(String(name), value);
+            } else if(parameter.argument != null)
               next.set(parameter.argument, value);
             else if(typeof value == "object" && value != null) {
               for(const [key, item] of Object.entries(value)) {
@@ -186,9 +213,12 @@ export default class ComponentEntity extends Entity {
                   next.set(key, item);
               }
             }
-          } else if(parameter.name == "on" && parameter.argument != null && parameter.value) {
+          } else if(parameter.name == "on" && (parameter.argument != null || parameter.dynamic) && parameter.value) {
             const { value } = parameter;
-            const event = normaliseDirectiveSegment(parameter.argument);
+            const event = normaliseDirectiveSegment(parameter.argument ?? String(parameter.dynamic ? Evaluator.attempt(parameter.dynamic.node, environment, context) : ""));
+
+            if(omit?.has(event))
+              continue;
             const caller = callers.get(parameter) ?? ((...args: unknown[]) => Evaluator.handle(value.node, args, environment, context));
 
             callers.set(parameter, caller);
@@ -225,12 +255,13 @@ export default class ComponentEntity extends Entity {
 
     for(const { parameters, scope } of groups) {
       for(const parameter of parameters) {
-        if(parameter.type != "directive" || parameter.isCustom || parameter.name != "on" || parameter.argument == null)
+        if(parameter.type != "directive" || parameter.isCustom || parameter.name != "on")
           continue;
 
-        const event = normaliseDirectiveSegment(parameter.argument);
+        // `@[event]` is matched when the component emits; an event it doesn't declare reaches the root too.
+        const event = parameter.argument == null ? "" : normaliseDirectiveSegment(parameter.argument);
 
-        if(!events.has(event))
+        if(!parameter.dynamic && !events.has(event))
           continue;
 
         const other = Object.keys(parameter.modifiers).filter(modifier => modifier != "once");
@@ -238,7 +269,7 @@ export default class ComponentEntity extends Entity {
         if(other.length)
           console.warn(`[mana] ${parameter.source.trim()}: only .once applies to a component's events, not .${other.join(", .")} (at ${parameter.start}).`);
 
-        listeners.push({ event, directive: parameter, scope, once: Object.hasOwn(parameter.modifiers, "once") });
+        listeners.push({ event, dynamic: parameter.dynamic?.node ?? null, directive: parameter, scope, once: Object.hasOwn(parameter.modifiers, "once") });
       }
     }
 
@@ -251,7 +282,7 @@ export default class ComponentEntity extends Entity {
   // always belongs to the component, and custom directives aren't passed on yet.
   private static passOn(definition: Component, groups: readonly InheritedParameters[]): InheritedParameters[] {
     const declared = definition.props ?? {};
-    const omit = new Set(Object.keys(declared));
+    const omit = new Set([...Object.keys(declared), ...ComponentEntity.events(definition)]);
     const events = ComponentEntity.events(definition);
 
     return groups
@@ -303,7 +334,10 @@ export default class ComponentEntity extends Entity {
         continue;
       }
 
-      const name = slot.argument ?? "default";
+      // `#[name]`: worked out once, where the tag was written.
+      const name = slot.dynamic
+        ? String(Evaluator.attempt(slot.dynamic.node, scope.environment, slot.source.trim()) ?? "default")
+        : slot.argument ?? "default";
 
       if(slots.has(name))
         console.warn(`[mana] The "${name}" slot is given content twice; the last <template> wins (at ${slot.start}).`);
@@ -429,7 +463,11 @@ export default class ComponentEntity extends Entity {
         console.warn(`[mana] <${tag}> emitted "${event}", which isn't in its emits (C3).`);
 
       for(const listener of [...this.listeners]) {
-        if(listener.event != name)
+        const target = listener.dynamic
+          ? normaliseDirectiveSegment(String(Evaluator.attempt(listener.dynamic, listener.scope.environment, listener.directive.source.trim())))
+          : listener.event;
+
+        if(target != name)
           continue;
 
         if(listener.once)

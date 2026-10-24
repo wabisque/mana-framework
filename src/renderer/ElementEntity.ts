@@ -1,4 +1,5 @@
 import { applyAttribute } from "#internal/attribute";
+import { CONTROL_VALUE_NAMES, setControlValue } from "#internal/control";
 import type { AttributeMerger, DirectiveDefinition } from "#internal/directive";
 import {
   attributeMerger,
@@ -47,7 +48,7 @@ export default class ElementEntity extends Entity {
     for(const group of groups) {
       for(const parameter of group.parameters) {
         if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "on")
-          this.listen(parameter, group.scope);
+          this.listen(parameter, group.scope, group.omit);
       }
     }
 
@@ -94,7 +95,7 @@ export default class ElementEntity extends Entity {
   // component's tag overrides what its template wrote, as in Vue. Where m-bind's definition merges an
   // attribute (`class`, `style`), every source counts, in that order.
   private attributes(groups: readonly InheritedParameters[]) {
-    // `m-bind="object"` means the names themselves can change; see spread().
+    // `m-bind="object"` and `:[name]` mean the names themselves can change; see spread().
     if(groups.some(({ parameters }) => parameters.some(parameter => parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == null))) {
       this.spread(groups);
 
@@ -126,13 +127,13 @@ export default class ElementEntity extends Entity {
       if(merge)
         this.merge(name, list, merge);
       else if(last?.kind == "written")
-        this.root.setAttribute(name, last.value);
+        this.apply(name, last.value, true);
       else if(last)
         this.bind(name, last.directive, last.scope);
     }
   }
 
-  // With `m-bind="object"` among the sources, attributes can come and go, so one effect works them all
+  // With `m-bind="object"` or a dynamic `:[name]` among the sources, attributes can come and go, so one effect works them all
   // out, in the order written: plain and bound attributes as attributes() does, and each key of a spread
   // object (except the keys a group omits: a component's props). The last value for a name wins, and
   // merged attributes (`class`, `style`) add up, as in Vue. A key like `onClick` holding a function is a
@@ -145,6 +146,7 @@ export default class ElementEntity extends Entity {
     this.effects.push(new Effect(() => {
       const values = new Map<string, unknown>();
       const handlers = new Map<string, unknown>();
+      const fallbacks: { name: unknown; value: unknown; omit: ReadonlySet<string> | undefined }[] = [];
       const set = (name: string, value: unknown) => {
         const merge = attributeMerger(definition, name);
         const previous = values.get(name);
@@ -165,6 +167,11 @@ export default class ElementEntity extends Entity {
 
           const context = parameter.source.trim();
           const value = Evaluator.attempt(parameter.value.node, environment, context);
+
+          if(parameter.dynamic) {
+            fallbacks.push({ name: Evaluator.attempt(parameter.dynamic.node, environment, context), value, omit });
+            continue;
+          }
 
           if(parameter.argument != null) {
             set(parameter.argument, value);
@@ -190,13 +197,22 @@ export default class ElementEntity extends Entity {
         }
       }
 
+      // Dynamic arguments (`:[name]`) are fallbacks: they only set a name nothing else did, though merged
+      // attributes still add up. null or undefined as the name sets nothing.
+      for(const { name, value, omit } of fallbacks) {
+        const key = name == null ? null : String(name);
+
+        if(key != null && !omit?.has(normaliseDirectiveSegment(key)) && (attributeMerger(definition, key) || !values.has(key)))
+          set(key, value);
+      }
+
       untrack(() => {
         for(const [name, value] of values)
-          applyAttribute(this.root, name, value);
+          this.apply(name, value);
 
         for(const name of applied) {
           if(!values.has(name))
-            applyAttribute(this.root, name, null);
+            this.apply(name, null);
         }
 
         applied = new Set(values.keys());
@@ -235,12 +251,29 @@ export default class ElementEntity extends Entity {
     };
   }
 
+  // Puts an attribute's value on the element. `value`, `true-value` and `false-value` are also kept as they
+  // are for m-model (R8), so a checkbox, radio or option can stand for a number or an object; true-value
+  // and false-value are only for m-model, so they don't show on the element.
+  // A written value stays an attribute, as written.
+  private apply(name: string, value: unknown, written = false) {
+    if(CONTROL_VALUE_NAMES.has(name))
+      setControlValue(this.root, name, value);
+
+    if(name == "true-value" || name == "false-value")
+      return;
+
+    if(written)
+      this.root.setAttribute(name, String(value));
+    else
+      applyAttribute(this.root, name, value);
+  }
+
   // `:name="value"`: an effect keeps the attribute in step with the value.
   private bind(name: string, directive: TemplateBindDirective, scope: RenderScope) {
     const context = directive.source.trim();
 
     this.effects.push(new Effect(() => {
-      applyAttribute(this.root, name, Evaluator.attempt(directive.value.node, scope.environment, context));
+      this.apply(name, Evaluator.attempt(directive.value.node, scope.environment, context));
     }));
   }
 
@@ -258,7 +291,7 @@ export default class ElementEntity extends Entity {
         result = merge(result ?? "", value);
       }
 
-      applyAttribute(this.root, name, result);
+      this.apply(name, result);
     };
 
     if(sources.some(source => source.kind == "bound"))
@@ -270,13 +303,15 @@ export default class ElementEntity extends Entity {
   // `@name="handler"`: a listener for the event. What each modifier does comes from m-on's definition:
   // options go to addEventListener, and guards run first, in the order written. A value is optional, so
   // `@submit.prevent` alone only prevents.
-  private listen(directive: TemplateOnDirective, scope: RenderScope) {
-    const { argument, modifiers, value } = directive;
+  // `@[event]` listens to an event worked out by an expression, moving the listener when it changes;
+  // an event the component it passes through declares (`omit`) is that component's, not the element's.
+  private listen(directive: TemplateOnDirective, scope: RenderScope, omit?: ReadonlySet<string>) {
+    const { argument, dynamic, modifiers, value } = directive;
     const context = directive.source.trim();
 
     // `m-on="{ click: open, keyup: check }"`: an object of listeners, kept in step as it changes. As in
     // Vue, modifiers don't apply to it.
-    if(argument == null) {
+    if(argument == null && !dynamic) {
       if(Object.keys(modifiers).length)
         console.warn(`[mana] ${context}: modifiers don't apply to m-on with an object (at ${directive.start}).`);
 
@@ -294,10 +329,11 @@ export default class ElementEntity extends Entity {
 
     const definition: DirectiveDefinition = DEFINITIONS.on;
     const options: AddEventListenerOptions = { signal: this.listeners.signal };
-    const guards: ((event: Event) => boolean)[] = [];
+    const guards: ((event: Event, modifiers: readonly string[]) => boolean)[] = [];
+    const names = Object.keys(modifiers);
 
-    for(const name of Object.keys(modifiers)) {
-      const modifier = definition.modifiers[name];
+    for(const name of names) {
+      const modifier = definition.modifiers[name] ?? definition.anyModifier?.(name);
 
       if(modifier?.option)
         options[modifier.option] = true;
@@ -306,10 +342,37 @@ export default class ElementEntity extends Entity {
         guards.push(modifier.guard);
     }
 
-    this.root.addEventListener(argument, event => {
-      if(guards.every(guard => guard(event)) && value)
+    const run = (event: Event) => {
+      if(guards.every(guard => guard(event, names)) && value)
         Evaluator.handle(value.node, [event], scope.environment, context);
-    }, options);
+    };
+
+    if(dynamic) {
+      let current: string | null = null;
+
+      this.effects.push(new Effect(() => {
+        const name = Evaluator.attempt(dynamic.node, scope.environment, context);
+        const next = name == null || omit?.has(normaliseDirectiveSegment(String(name))) ? null : String(name);
+
+        if(next == current)
+          return;
+
+        untrack(() => {
+          if(current)
+            this.root.removeEventListener(current, run, { capture: options.capture ?? false });
+
+          if(next)
+            this.root.addEventListener(next, run, options);
+        });
+
+        current = next;
+      }));
+
+      return;
+    }
+
+    if(argument != null)
+      this.root.addEventListener(argument, run, options);
   }
 
   // `m-model="target"` (R8): an effect shows the target's value in the control, and the control's event

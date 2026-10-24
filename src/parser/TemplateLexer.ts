@@ -1,5 +1,7 @@
 import {
   conformsToDirective,
+  directiveDynamicRegex,
+  directiveEndRegex,
   directiveLabel,
   directiveStandardRegex,
   directiveSyntax,
@@ -7,7 +9,12 @@ import {
   normaliseDirectiveSegment,
   resolveDirectiveAlias,
 } from "#internal/directive";
-import { isArtefactTag, isHTMLTag, isVoidHTMLTag, normaliseTag } from "#internal/element";
+import {
+  isArtefactTag,
+  isHTMLTag,
+  isVoidHTMLTag,
+  normaliseTag,
+} from "#internal/element";
 import { regexGroup } from "#internal/regex";
 import type {
   TemplateCustomDirective,
@@ -136,26 +143,37 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       if(cursor.mode != "parameter")
         return null;
 
-      const match = cursor.check(directiveStandardRegex());
+      const start = cursor.index;
+      const dynamic = cursor.check(directiveDynamicRegex());
+      const standard = dynamic ? null : cursor.check(directiveStandardRegex());
+      const head = dynamic ?? standard;
 
-      if(!match)
+      if(!head)
         return null;
 
-      const start = cursor.index;
-      const name = match.groups?.name != null
-        ? normaliseDirectiveSegment(match.groups.name)
-        : resolveDirectiveAlias(regexGroup(match, "alias"));
+      const name = head.groups?.name != null
+        ? normaliseDirectiveSegment(head.groups.name)
+        : resolveDirectiveAlias(regexGroup(head, "alias"));
+      // `:[name]`: a dynamic argument, an expression up to its `]`; the modifiers and value follow it.
+      const expression = dynamic
+        ? ScriptParser.exec(cursor.source, { start: start + dynamic[0].length, terminator: "]" })
+        : null;
+      const tail = expression
+        ? directiveEndRegex().exec(cursor.source.slice(expression.end))
+        : standard;
       // The argument stays as written: `:aria-busy` binds aria-busy, and `:viewBox` can't be told apart
       // from a camelCased `:view-box` once normalised. Props can normalise when they're matched (C2).
-      const argument = match.groups?.argument ?? null;
+      const argument = standard?.groups?.argument ?? null;
       const modifiers: TemplateDirectiveModifiers = Object.fromEntries(
-        (match.groups?.modifiers ?? "")
+        (tail?.groups?.modifiers ?? "")
           .split(".")
           .filter(Boolean)
           .map(modifier => [modifier, true] as const),
       );
-      const quote = match.groups?.quote;
-      const offset = start + match[0].length;
+      const quote = tail?.groups?.quote;
+      const offset = expression
+        ? expression.end + (tail?.[0].length ?? 0)
+        : start + head[0].length;
 
       // An `=` without a quote: values must be quoted (inline templates always are, once the browser has read them).
       if(quote === "")
@@ -170,6 +188,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         type: "directive",
         name,
         argument,
+        dynamic: expression,
         value,
         modifiers,
         isCustom: false,

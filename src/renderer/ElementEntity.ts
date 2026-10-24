@@ -1,6 +1,11 @@
 import { applyAttribute } from "#internal/attribute";
 import type { AttributeMerger, DirectiveDefinition } from "#internal/directive";
-import { attributeMerger, DEFINITIONS, isReservedAttribute } from "#internal/directive";
+import {
+  attributeMerger,
+  DEFINITIONS,
+  isReservedAttribute,
+  normaliseDirectiveSegment,
+} from "#internal/directive";
 import { batch, untrack } from "#internal/tracking";
 import type { TemplateBindDirective, TemplateModelDirective, TemplateOnDirective } from "#parser";
 import { Effect } from "#reactivity";
@@ -89,6 +94,13 @@ export default class ElementEntity extends Entity {
   // component's tag overrides what its template wrote, as in Vue. Where m-bind's definition merges an
   // attribute (`class`, `style`), every source counts, in that order.
   private attributes(groups: readonly InheritedParameters[]) {
+    // `m-bind="object"` means the names themselves can change; see spread().
+    if(groups.some(({ parameters }) => parameters.some(parameter => parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == null))) {
+      this.spread(groups);
+
+      return;
+    }
+
     const sources = new Map<string, AttributeSource[]>();
     const add = (name: string, source: AttributeSource) => sources.set(name, [...sources.get(name) ?? [], source]);
 
@@ -100,13 +112,8 @@ export default class ElementEntity extends Entity {
 
         if(parameter.type == "attribute")
           add(parameter.key, { kind: "written", value: parameter.value ?? "" });
-        else if(!parameter.isCustom && parameter.name == "bind") {
-          // m-bind="object" (no name) spreads the object's keys as attributes; not yet.
-          if(parameter.argument == null)
-            console.warn(`[mana] ${parameter.source.trim()}: spreading an object with m-bind isn't supported yet (at ${parameter.start}).`);
-          else
-            add(parameter.argument, { kind: "bound", directive: parameter, scope });
-        }
+        else if(!parameter.isCustom && parameter.name == "bind" && parameter.argument != null)
+          add(parameter.argument, { kind: "bound", directive: parameter, scope });
       }
     }
 
@@ -123,6 +130,109 @@ export default class ElementEntity extends Entity {
       else if(last)
         this.bind(name, last.directive, last.scope);
     }
+  }
+
+  // With `m-bind="object"` among the sources, attributes can come and go, so one effect works them all
+  // out, in the order written: plain and bound attributes as attributes() does, and each key of a spread
+  // object (except the keys a group omits: a component's props). The last value for a name wins, and
+  // merged attributes (`class`, `style`) add up, as in Vue. A key like `onClick` holding a function is a
+  // listener (that's how `$attrs` passes a component's listeners on). Names that drop out are removed.
+  private spread(groups: readonly InheritedParameters[]) {
+    const definition: DirectiveDefinition = DEFINITIONS.bind;
+    const listen = this.dynamicListeners();
+    let applied = new Set<string>();
+
+    this.effects.push(new Effect(() => {
+      const values = new Map<string, unknown>();
+      const handlers = new Map<string, unknown>();
+      const set = (name: string, value: unknown) => {
+        const merge = attributeMerger(definition, name);
+        const previous = values.get(name);
+
+        if(!isReservedAttribute(name))
+          values.set(name, merge ? merge(typeof previous == "string" ? previous : "", value) : value);
+      };
+
+      for(const { parameters, scope: { environment }, omit } of groups) {
+        for(const parameter of parameters) {
+          if(parameter.type == "attribute") {
+            set(parameter.key, parameter.value ?? "");
+            continue;
+          }
+
+          if(parameter.isCustom || parameter.name != "bind")
+            continue;
+
+          const context = parameter.source.trim();
+          const value = Evaluator.attempt(parameter.value.node, environment, context);
+
+          if(parameter.argument != null) {
+            set(parameter.argument, value);
+            continue;
+          }
+
+          if(typeof value != "object" || value == null) {
+            if(value != null)
+              console.warn(`[mana] ${context} needs an object to spread, not ${typeof value} (at ${parameter.start}).`);
+
+            continue;
+          }
+
+          for(const [key, item] of Object.entries(value)) {
+            if(omit?.has(normaliseDirectiveSegment(key)))
+              continue;
+
+            if(/^on[A-Z]/.test(key) && typeof item == "function")
+              handlers.set(key.slice(2).replace(/(?<=.)[A-Z]/g, letter => `-${letter}`).toLowerCase(), item);
+            else
+              set(key, item);
+          }
+        }
+      }
+
+      untrack(() => {
+        for(const [name, value] of values)
+          applyAttribute(this.root, name, value);
+
+        for(const name of applied) {
+          if(!values.has(name))
+            applyAttribute(this.root, name, null);
+        }
+
+        applied = new Set(values.keys());
+        listen(handlers);
+      });
+    }));
+  }
+
+  // Listeners given as functions, whose events can change (`m-on="{ … }"`, `onClick` in a spread). The
+  // function it returns swaps the current set for a new one, removing and adding only what changed.
+  private dynamicListeners() {
+    const current = new Map<string, { handler: unknown; listener: (event: Event) => void }>();
+
+    return (handlers: ReadonlyMap<string, unknown>) => {
+      for(const [event, entry] of current) {
+        if(handlers.get(event) !== entry.handler) {
+          this.root.removeEventListener(event, entry.listener);
+          current.delete(event);
+        }
+      }
+
+      for(const [event, handler] of handlers) {
+        if(current.has(event))
+          continue;
+
+        if(typeof handler != "function") {
+          console.warn(`[mana] The listener for "${event}" isn't a function.`);
+          continue;
+        }
+
+        const listener = (value: Event) => Evaluator.safely(`the "${event}" listener`, () => Reflect.apply(handler, undefined, [value]));
+
+        this.root.addEventListener(event, listener, { signal: this.listeners.signal });
+        current.set(event, { handler, listener });
+      }
+    };
   }
 
   // `:name="value"`: an effect keeps the attribute in step with the value.
@@ -164,9 +274,20 @@ export default class ElementEntity extends Entity {
     const { argument, modifiers, value } = directive;
     const context = directive.source.trim();
 
-    // m-on="{ click: open }" (no name) would listen to several events; not yet.
+    // `m-on="{ click: open, keyup: check }"`: an object of listeners, kept in step as it changes. As in
+    // Vue, modifiers don't apply to it.
     if(argument == null) {
-      console.warn(`[mana] ${context}: listening with an object isn't supported yet (at ${directive.start}).`);
+      if(Object.keys(modifiers).length)
+        console.warn(`[mana] ${context}: modifiers don't apply to m-on with an object (at ${directive.start}).`);
+
+      const listen = this.dynamicListeners();
+
+      this.effects.push(new Effect(() => {
+        const object = value ? Evaluator.attempt(value.node, scope.environment, context) : null;
+        const handlers = new Map(typeof object == "object" && object != null ? Object.entries(object) : []);
+
+        untrack(() => listen(handlers));
+      }));
 
       return;
     }

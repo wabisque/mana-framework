@@ -166,18 +166,25 @@ export default class Evaluator {
   static handle(node: ScriptBody | ScriptNode, args: readonly unknown[], environment: Environment, context: string) {
     const { handler }: DirectiveDefinition = DEFINITIONS.on;
 
+    Evaluator.safely(context, () => {
+      if(!handler)
+        return undefined;
+
+      // `submit` or `() => open()` names the handler: it's called with everything the event gave.
+      if(node.type != "body" && handler.calls.includes(node.type))
+        return Evaluator.invoke(node, environment, () => args);
+
+      // Anything else is a statement, with the first thing the event gave in scope as `$event`.
+      return Evaluator.exec(node, environment.extend(new Map([[handler.event, args[0]]])));
+    });
+  }
+
+  // Runs what an event does: untracked, in one batch, with a failure (or a promise that rejects later)
+  // reported instead of thrown. handle() uses it, and so do listeners given as functions (`m-on="{ … }"`,
+  // `onClick` in a spread).
+  static safely(context: string, work: () => unknown) {
     try {
-      const result = batch(() => untrack(() => {
-        if(!handler)
-          return undefined;
-
-        // `submit` or `() => open()` names the handler: it's called with everything the event gave.
-        if(node.type != "body" && handler.calls.includes(node.type))
-          return Evaluator.invoke(node, environment, () => args);
-
-        // Anything else is a statement, with the first thing the event gave in scope as `$event`.
-        return Evaluator.exec(node, environment.extend(new Map([[handler.event, args[0]]])));
-      }));
+      const result = batch(() => untrack(work));
 
       if(result instanceof Promise)
         result.catch((error: unknown) => console.error(`[mana] ${context} failed:`, error));

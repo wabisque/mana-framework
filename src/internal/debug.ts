@@ -5,10 +5,11 @@ import { ComponentEntity } from "#renderer";
 const APPS = new Map<HTMLElement, ComponentEntity>();
 
 // The console tools, put on the page as `__MANA__` when an app mounts:
-// - `__MANA__.tree()` logs every app's components as a tree, each with its props and state now;
+// - `__MANA__.tree()` logs every app's components as a tree, each with its props and state;
 // - `__MANA__.inspect(target)` logs and returns the component that rendered an element (a node, `$0` in
-//   the browser's devtools, or a selector). Its `state` is live: `__MANA__.inspect("h1").state.email =
-//   "…"` updates the page, as does setting a ref's `.value` through `bindings`.
+//   the browser's devtools, or a selector).
+// What either logs is bound both ways: it follows the page, and `state.email = "…"` on a logged object
+// (kept with "Store as global variable", say) or on what inspect() returns updates the page.
 export const DEVTOOLS = {
   get apps() {
     return [...APPS.keys()];
@@ -87,9 +88,9 @@ function print(snapshot: ComponentSnapshot, open = false) {
   else
     console.groupCollapsed(`<${snapshot.name}>`);
 
-  // Copies, so the console shows the values as they are now; the snapshot itself stays live.
-  console.log("props", { ...snapshot.props });
-  console.log("state", { ...snapshot.state });
+  // The views themselves, not copies: they stay current, and writing to them writes the instance.
+  console.log("props", snapshot.props);
+  console.log("state", snapshot.state);
 
   for(const child of snapshot.children)
     print(child);

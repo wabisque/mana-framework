@@ -43,8 +43,12 @@ export interface DefinedComponent<TProps extends ComponentPropDefinitionMap, TEv
   setup?(props: PropsOf<TProps>, context: SetupContext<TEvents[number]>): ComponentBindings;
 }
 
-// What setup() gets besides its props. The template has them too, as `$emit` and `$slots`.
+// What setup() gets besides its props. The template has them too, as `$attrs`, `$emit` and `$slots`.
 export interface SetupContext<TEvent extends string = string> {
+  // What the component's tag passes on (C10): attributes, bindings and listeners (as `onClick` functions)
+  // that aren't props or declared events, kept current. `m-bind="$attrs"` puts them on an element, for a
+  // component that sets `inheritAttrs: false`.
+  attrs: Readonly<Record<string, unknown>>;
   // Calls the listeners the parent put on the component's tag for the event (`@close="…"`) with `args`.
   emit(event: TEvent, ...args: unknown[]): void;
   // Which slots the component's tag gave content for (C9): `slots.action` is true when it did.

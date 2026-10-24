@@ -38,6 +38,7 @@ export type EntityBuilder<TNode extends TemplateNode = TemplateNode> = (node: TN
 export interface InheritedParameters {
   parameters: readonly TemplateParameter[];
   scope: RenderScope;
+  omit?: ReadonlySet<string>;      // keys a spread (`m-bind="object"`) loses on the way: the component's props
 }
 
 // A listener on a component's tag for an event the component emits (C3), with the scope it was written in.

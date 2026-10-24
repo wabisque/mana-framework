@@ -7,10 +7,12 @@ import type {
 import { createComponentRegistry } from "#internal/component";
 import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
 import { checkProp, propDefault, resolveProp } from "#internal/prop";
+import { reactive } from "#internal/reactive";
 import { isRef } from "#internal/reactivity";
 import { batch, untrack } from "#internal/tracking";
 import type {
   ScriptIdentifier,
+  ScriptNode,
   TemplateAttribute,
   TemplateBindDirective,
   TemplateModelDirective,
@@ -48,17 +50,25 @@ export default class ComponentEntity extends Entity {
   // the tag's own, as later groups do.
   private static props(definition: Component, groups: readonly InheritedParameters[]): ComponentProps {
     const props: Record<string, unknown> = {};
-    const passed = new Map<string, { parameter: TemplateAttribute | TemplateBindDirective | TemplateModelDirective; environment: Environment }>();
+    const passed = new Map<string, { parameter: TemplateAttribute | TemplateBindDirective | TemplateModelDirective; environment: Environment; order: number }>();
+    const spreads: { node: ScriptNode; environment: Environment; context: string; order: number }[] = [];
+    let order = 0;
 
     for(const { parameters, scope: { environment } } of groups) {
       for(const parameter of parameters) {
         const name = ComponentEntity.propName(parameter);
 
+        order++;
+
+        // `m-bind="object"` can fill any prop its object has a key for, unless a later parameter does.
+        if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == null)
+          spreads.push({ node: parameter.value.node, environment, context: parameter.source.trim(), order });
+
         if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model" && name != null && !Object.hasOwn(definition.props ?? {}, name))
           console.warn(`[mana] ${parameter.source.trim()} needs the component to declare a "${name}" prop (at ${parameter.start}).`);
 
         if(name != null && (parameter.type == "attribute" || (!parameter.isCustom && (parameter.name == "bind" || parameter.name == "model"))))
-          passed.set(name, { parameter, environment });
+          passed.set(name, { parameter, environment, order });
       }
     }
 
@@ -68,8 +78,8 @@ export default class ComponentEntity extends Entity {
       let fallback: { value: unknown } | null = null;
 
       // The default is worked out once per instance, the first time it's needed.
-      const settle = (value: unknown) => {
-        const resolved = resolveProp(prop, value, source != null, () => (fallback ??= { value: propDefault(prop) }).value);
+      const settle = (value: unknown, given: boolean) => {
+        const resolved = resolveProp(prop, value, given, () => (fallback ??= { value: propDefault(prop) }).value);
         const problem = checkProp(name, prop, resolved);
 
         if(problem)
@@ -78,13 +88,34 @@ export default class ComponentEntity extends Entity {
         signal.value = resolved;
       };
 
-      if(source?.parameter.type == "directive") {
-        const { environment, parameter: { source: written, value } } = source;
-        const context = written.trim();
+      // In the order written, the last parameter that gives the prop a value wins: its own, or a spread's key.
+      const spreading = spreads.filter(spread => spread.order > (source?.order ?? 0));
 
-        new Effect(() => settle(Evaluator.attempt(value.node, environment, context)));
+      if(source?.parameter.type == "directive" || spreading.length) {
+        new Effect(() => {
+          let value: unknown = undefined;
+          let given = source != null;
+
+          if(source?.parameter.type == "directive")
+            value = Evaluator.attempt(source.parameter.value.node, source.environment, source.parameter.source.trim());
+          else if(source)
+            value = source.parameter.value ?? "";
+
+          for(const spread of spreading) {
+            const object = Evaluator.attempt(spread.node, spread.environment, spread.context);
+
+            for(const [key, item] of typeof object == "object" && object != null ? Object.entries(object) : []) {
+              if(normaliseDirectiveSegment(key) == name) {
+                value = item;
+                given = true;
+              }
+            }
+          }
+
+          settle(value, given);
+        });
       } else
-        settle(source ? source.parameter.value ?? "" : undefined);
+        settle(source ? source.parameter.value ?? "" : undefined, source != null);
 
       if(source?.parameter.type == "directive" && source.parameter.name == "model") {
         const { environment, parameter: { value } } = source;
@@ -122,6 +153,64 @@ export default class ComponentEntity extends Entity {
     return null;
   }
 
+  // What the component passes on, as one object (`$attrs` in the template, `attrs` in setup), kept current
+  // by an effect: plain attributes, bound ones, a spread's keys (props left out), and listeners as
+  // `onClick`-style functions that run the handler where it was written.
+  private static attrs(groups: readonly InheritedParameters[]) {
+    const attrs = reactive<Record<string, unknown>>({});
+    const callers = new Map<TemplateParameter, (...args: unknown[]) => void>();
+
+    new Effect(() => {
+      const next = new Map<string, unknown>();
+
+      for(const { parameters, scope: { environment }, omit } of groups) {
+        for(const parameter of parameters) {
+          if(parameter.type == "attribute") {
+            next.set(parameter.key, parameter.value ?? "");
+            continue;
+          }
+
+          if(parameter.isCustom)
+            continue;
+
+          const context = parameter.source.trim();
+
+          if(parameter.name == "bind") {
+            const value = Evaluator.attempt(parameter.value.node, environment, context);
+
+            if(parameter.argument != null)
+              next.set(parameter.argument, value);
+            else if(typeof value == "object" && value != null) {
+              for(const [key, item] of Object.entries(value)) {
+                if(!omit?.has(normaliseDirectiveSegment(key)))
+                  next.set(key, item);
+              }
+            }
+          } else if(parameter.name == "on" && parameter.argument != null && parameter.value) {
+            const { value } = parameter;
+            const event = normaliseDirectiveSegment(parameter.argument);
+            const caller = callers.get(parameter) ?? ((...args: unknown[]) => Evaluator.handle(value.node, args, environment, context));
+
+            callers.set(parameter, caller);
+            next.set(`on${event.charAt(0).toUpperCase()}${event.slice(1)}`, caller);
+          }
+        }
+      }
+
+      untrack(() => {
+        for(const key of Object.keys(attrs)) {
+          if(!next.has(key))
+            delete attrs[key];
+        }
+
+        for(const [key, value] of next)
+          attrs[key] = value;
+      });
+    });
+
+    return attrs;
+  }
+
   // The events a component declares, as listeners on its tag name them: `@item-picked` listens to
   // `itemPicked`, and emit("item-picked") reaches it too.
   private static events(definition: Component) {
@@ -157,14 +246,12 @@ export default class ComponentEntity extends Entity {
   }
 
   // What the component passes on to its root (C10): every parameter that isn't a declared prop, in each
-  // group, plain attributes, `:name` bindings and `@event` listeners alike, except listeners for events
-  // the component emits (C3). m-model always belongs to the component, and custom directives aren't
-  // passed on yet.
+  // group, plain attributes, `:name` bindings, spreads and `@event` listeners alike, except listeners for
+  // events the component emits (C3). A spread loses its keys for props on the way (`omit`). m-model
+  // always belongs to the component, and custom directives aren't passed on yet.
   private static passOn(definition: Component, groups: readonly InheritedParameters[]): InheritedParameters[] {
-    if(definition.inheritAttrs === false)
-      return [];
-
     const declared = definition.props ?? {};
+    const omit = new Set(Object.keys(declared));
     const events = ComponentEntity.events(definition);
 
     return groups
@@ -188,6 +275,7 @@ export default class ComponentEntity extends Entity {
           return name == null || !Object.hasOwn(declared, name);
         }),
         scope,
+        omit,
       }))
       .filter(group => group.parameters.length);
   }
@@ -237,6 +325,46 @@ export default class ComponentEntity extends Entity {
     return slots;
   }
 
+  // The console's views of an instance, bound both ways. Each is a proxy over a plain copy that an effect
+  // keeps up to date, so the console shows the current values (refs unwrapped), and writing a key writes
+  // the instance (`state.email = "…"` updates the page). A binding that isn't a ref can't be written
+  // (nothing would notice), and props belong to the parent, except one m-model links (C4).
+  private static views(bindings: ComponentBindings, props: ComponentProps): Pick<ComponentSnapshot, "props" | "state"> {
+    const state: Record<string, unknown> = {};
+    const shown: Record<string, unknown> = {};
+
+    new Effect(() => {
+      for(const [key, value] of Object.entries(bindings))
+        state[key] = isRef(value) ? value.value : value;
+
+      for(const key of Object.keys(props))
+        shown[key] = props[key];
+    });
+
+    return {
+      state: new Proxy(state, {
+        set(_target, key, next) {
+          const binding = typeof key == "string" && Object.hasOwn(bindings, key) ? bindings[key] : undefined;
+
+          if(binding instanceof Signal)
+            binding.value = next;
+          else
+            console.warn(`[mana] "${String(key)}" isn't a ref, so changing it wouldn't update the page.`);
+
+          return true;
+        },
+      }),
+      props: new Proxy(shown, {
+        set(_target, key, next) {
+          if(!Reflect.set(props, key, next))
+            console.warn(`[mana] "${String(key)}" is a prop: the parent decides it.`);
+
+          return true;
+        },
+      }),
+    };
+  }
+
   // Runs setup(). TypeScript already requires an object, but a plain-JavaScript component could return
   // anything, so this checks at runtime too.
   private static setup(component: Component, props: ComponentProps, context: SetupContext): ComponentBindings {
@@ -256,6 +384,7 @@ export default class ComponentEntity extends Entity {
   private readonly listeners: ComponentListener[];
   private readonly props: ComponentProps;
   private readonly scope: Scope;
+  private views: Pick<ComponentSnapshot, "props" | "state"> | null;
 
   // The template is the definition's, unless the usage brings one: the root passes its mount
   // target's HTML that way, so mount() never writes onto the developer's definition (R2). The root has
@@ -272,6 +401,7 @@ export default class ComponentEntity extends Entity {
       console.warn("[mana] A component has no template; it renders nothing.");
 
     this.usage = usage;
+    this.views = null;
 
     // Everything the props, setup() and the template's entities create (effects, computed values, child
     // components' scopes) belongs to this scope; a scope created inside another belongs to it too.
@@ -316,58 +446,34 @@ export default class ComponentEntity extends Entity {
     const slots = ComponentEntity.slots(usage, "environment" in scope ? scope : null);
     const given = Object.freeze(Object.fromEntries([...slots.keys()].map(name => [name, true])));
 
-    this.bindings = untrack(() => this.scope.run(() => ComponentEntity.setup(definition, this.props, { emit, slots: given })));
+    // What passes on to the root, unless the component sets `inheritAttrs: false`; `$attrs` has it either way.
+    const passed = ComponentEntity.passOn(definition, groups);
+    const attrs = untrack(() => this.scope.run(() => ComponentEntity.attrs(passed)));
+
+    this.bindings = untrack(() => this.scope.run(() => ComponentEntity.setup(definition, this.props, { attrs, emit, slots: given })));
     this.children = untrack(() => this.scope.run(() => Renderer.root(template ?? "", {
       components: createComponentRegistry(definition.components),
       environment: new Environment(this.bindings, {
         props: this.props,
-        locals: new Map<string, unknown>([["$emit", emit], ["$slots", given]]),
+        locals: new Map<string, unknown>([["$attrs", attrs], ["$emit", emit], ["$slots", given]]),
       }),
       globals: scope.globals,
       slots,
-    }, ComponentEntity.passOn(definition, groups), tag)));
+    }, definition.inheritAttrs === false ? [] : passed, tag)));
   }
 
   override get entities() {
     return this.children;
   }
 
-  // What the console tools show (`__MANA__`). `state` and `props` are live views onto the instance: each
-  // key reads the current value (refs unwrapped, without tracking), and writing a key writes the
-  // instance, so `state.email = "…"` updates the page. A binding that isn't a ref can't be written
-  // (nothing would notice), and props belong to the parent, except one m-model links (C4).
+  // What the console tools show (`__MANA__`). `state` and `props` are made once per instance, the first
+  // time they're asked for; see views().
   inspect(): Omit<ComponentSnapshot, "children"> {
-    const state: Record<string, unknown> = {};
-    const props: Record<string, unknown> = {};
-
-    for(const [key, value] of Object.entries(this.bindings)) {
-      Object.defineProperty(state, key, {
-        enumerable: true,
-        get: () => untrack(() => isRef(value) ? value.value : value),
-        set: (next: unknown) => {
-          if(value instanceof Signal)
-            value.value = next;
-          else
-            console.warn(`[mana] "${key}" isn't a ref, so changing it wouldn't update the page.`);
-        },
-      });
-    }
-
-    for(const key of Object.keys(this.props)) {
-      Object.defineProperty(props, key, {
-        enumerable: true,
-        get: () => untrack(() => this.props[key]),
-        set: (next: unknown) => {
-          if(!Reflect.set(this.props, key, next))
-            console.warn(`[mana] "${key}" is a prop: the parent decides it.`);
-        },
-      });
-    }
+    this.views ??= this.scope.run(() => ComponentEntity.views(this.bindings, this.props));
 
     return {
       name: this.name,
-      props,
-      state,
+      ...this.views,
       bindings: this.bindings,
     };
   }

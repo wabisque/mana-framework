@@ -1,5 +1,5 @@
 import type { Component } from "#!";
-import { normaliseTag } from "#internal/dom";
+import { normaliseTag } from "#internal/element";
 import type { RenderScope } from "#renderer";
 
 // A registry keyed by normalised name, so `<TextField>` and `<text-field>` both find "TextField".

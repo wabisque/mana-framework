@@ -7,7 +7,7 @@ import {
   normaliseDirectiveSegment,
   resolveDirectiveAlias,
 } from "#internal/directive";
-import { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#internal/dom";
+import { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#internal/element";
 import { regexGroup } from "#internal/regex";
 import type {
   TemplateCustomDirective,

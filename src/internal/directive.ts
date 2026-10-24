@@ -1,4 +1,5 @@
-import { mergeClass, mergeStyle } from "#internal/dom";
+import { mergeClass, mergeStyle } from "#internal/attribute";
+import { isOwnEvent, preventDefault, stopPropagation } from "#internal/event";
 import type {
   ScriptBody,
   ScriptExtract,
@@ -17,7 +18,7 @@ export const DEFINITIONS = {
   bind: {
     argument: "optional",
     value: "required",
-    modifiers: [],
+    modifiers: {},
     attribute: {
       merges: {
         class: mergeClass,
@@ -28,26 +29,26 @@ export const DEFINITIONS = {
   else: {
     argument: "forbidden",
     value: "forbidden",
-    modifiers: [],
+    modifiers: {},
     group: "selection",
   },
   elseIf: {
     argument: "forbidden",
     value: "required",
-    modifiers: [],
+    modifiers: {},
     group: "selection",
   },
   if: {
     argument: "forbidden",
     value: "required",
-    modifiers: [],
+    modifiers: {},
     group: "selection",
   },
   model: {
     argument: "optional",
     value: "required",
     accepts: ["identifier", "member"],
-    modifiers: [],
+    modifiers: {},
     hosts: {
       component: { argument: "optional" },
       element: {
@@ -63,16 +64,20 @@ export const DEFINITIONS = {
   on: {
     argument: "optional",
     value: "optional",
-    modifiers: [
-      "capture",
-      "once",
-      "passive",
-      "prevent",
-      "self",
-      "stop",
-    ],
+    modifiers: {
+      capture: { option: "capture" },
+      once: { option: "once" },
+      passive: { option: "passive" },
+      prevent: { guard: preventDefault },
+      self: { guard: isOwnEvent },
+      stop: { guard: stopPropagation },
+    },
     syntax: "body",
     distinct: "modifiers",
+    handler: {
+      calls: ["arrowFunction", "function", "identifier", "member"],
+      event: "$event",
+    },
   },
 } as const satisfies Record<string, DirectiveDefinition>;
 
@@ -152,7 +157,8 @@ export interface DirectiveDefinition {
   // How the value is parsed. Left out, it's one expression; "body" also allows function-body
   // statements when the value isn't a single expression.
   syntax?: ScriptSyntax;
-  modifiers: readonly string[];
+  // The modifiers allowed, and what each does.
+  modifiers: Readonly<Record<string, DirectiveModifier>>;
   // Where the directive may be used, per tag kind; a kind left out isn't allowed.
   // Left out entirely, the directive works on any tag.
   hosts?: DirectiveHosts;
@@ -164,6 +170,25 @@ export interface DirectiveDefinition {
   // What else tells two uses on one tag apart, besides the argument. "modifiers": `@keyup.enter` and
   // `@keyup.esc` may share a tag, since their modifiers differ; `@click` twice still can't.
   distinct?: "modifiers";
+  // How the value becomes an event handler (m-on).
+  handler?: DirectiveHandler;
+}
+
+// What a modifier does. m-on's are listener options (`.once`) or guards that run before the handler
+// (`.prevent`). A modifier with neither only has to be allowed.
+export interface DirectiveModifier {
+  // Passed to addEventListener as the option of that name.
+  option?: "capture" | "once" | "passive";
+  // Runs before the handler, in the order the modifiers are written; false stops the handler.
+  guard?: (event: Event) => boolean;
+}
+
+// A value whose node type is in `calls` names the handler (`@submit="submit"`, `@click="() => open()"`):
+// it's called with the event. Anything else runs as a statement (`@click="open = !open"`), with the
+// event in scope under the name `event` gives (`$event`).
+export interface DirectiveHandler {
+  calls: readonly ScriptNode["type"][];
+  event: string;
 }
 
 export interface DirectiveAttribute {
@@ -294,7 +319,7 @@ export function conformsToDirective<TName extends DirectiveName>(name: TName, dr
     && (!definition.modifiers
       || Object
         .keys(draft.modifiers)
-        .every(modifier => definition.modifiers.includes(modifier)));
+        .every(modifier => Object.hasOwn(definition.modifiers, modifier)));
 }
 
 export function directiveDynamicRegex() {

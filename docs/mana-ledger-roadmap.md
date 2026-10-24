@@ -38,13 +38,14 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - `TemplateTagHead` (the start tag and parameters) is what the stage holds until the tag's `>`.
   - The lexer doesn't produce `artefact` yet.
   - An `m-if` chain is grouped, once the template is parsed, into a `conditional` node whose `branches` each hold a tag and the directive that decides it (R6).
-- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes and keeps `:attr` bindings live, R4; `@event` and `m-model` wait for R5 and R8), `ConditionalEntity` (an `m-if` chain, R6) and `ComponentEntity`.
+- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes, keeps `:attr` bindings live (R4) and listens for `@event` (R5); `m-model` waits for R8), `ConditionalEntity` (an `m-if` chain, R6) and `ComponentEntity`.
   - A component node is looked up (local first, then app-wide). If it isn't registered, it falls back to an element.
   - Each `ComponentEntity` renders its definition's template in a new scope, and keeps the tag's parameters and children (`usage`) unused until C2, C9 and C10.
   - Artefacts throw "unimplemented".
 - **Where code lives.** Everything is defined either in a main folder (`parser/`, `renderer/`, `reactivity/`, and the core at the top of `src/`) or in `src/internal/`.
   - `src/utilities/` only exposes things to code outside the package, with one file per main folder: `core.ts`, `parser.ts`, `renderer.ts` and `reactivity.ts`. Each re-exports selected names from `internal/`, and nothing inside the package imports from `#utilities`.
   - `#internal/*` is an import path only, not one of the package's public exports.
+  - DOM helpers are split by subject (2026-10-24): `internal/element.ts` (tags), `internal/attribute.ts` (applying, merging and normalising attributes) and `internal/event.ts` (m-on's guards).
 - **Package layout** — `#`-prefixed internal imports and public subpath exports, compiled from `src/` to `build/` by `tsc` under `strict` and `noUncheckedIndexedAccess`.
 
 - **Reactivity** (`src/reactivity/`). See R3 in the log.
@@ -59,7 +60,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Progress (2026-10-24):** `{{ }}`, `:attr` and `m-if` chains are live. In the sign-in page, the form's `is-submitting` class and `aria-busy` follow `submitting`, and the server alert appears only when `serverError` is set.
 
-**Next:** `@event` (R5) with calls, assignments and functions in the evaluator, then `m-model` (R8). Still missing from the script parser: numbers, and the other arithmetic and logical operators.
+**Progress (2026-10-24):** `@event` is live: the sign-in form's `@submit.prevent="submit"` validates, sets `submitting` and shows the server alert on failure.
+
+**Next:** `m-model` (R8). Still missing from the script parser: numbers, and the other arithmetic and logical operators.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -86,7 +89,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | R2 | How is a template written and turned into DOM with no build step? **Decided** — see log. | Auth |
 | R3 | How does a change in state reach the DOM — what re-runs, and how much of the page is touched? **Partly decided** (the reactivity core) — see log. | Auth |
 | R4 | How are text and attributes bound to state (a button label that changes while submitting, `aria-invalid`, `disabled`)? **Decided** for elements — see log; component tags wait for C2 and C10. | Auth |
-| R5 | How are DOM events wired to component code (form submit, show/hide password)? **Partly decided** (handler values are function-body code) — see log. | Auth |
+| R5 | How are DOM events wired to component code (form submit, show/hide password)? **Decided** for elements — see log; events on component tags wait for C3. | Auth |
 | R6 | How does a template show or hide a branch (field errors, the server alert, the verification banner)? What may sit between an `m-if` and its `m-else` — whitespace, comments? **Decided** — see log. | Auth |
 | R7 | How does a template repeat content for a list (the error list in a toast)? | Auth |
 | R8 | How do native inputs stay in sync with state? | Auth |
@@ -103,7 +106,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? | Auth |
 | C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? | Auth |
 | C7 | How does content render outside its component's position in the DOM (modals, toasts)? | Auth |
-| C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? | Auth |
+| C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? **Partly decided** (Vue's `.capture`, `.once`, `.passive`, `.prevent`, `.self` and `.stop` are built in) — see R5 in the log; key and mouse-button modifiers are open. | Auth |
 | C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? | Auth |
 | C10 | What happens to attributes passed to a component that it doesn't declare (`id`, `autocomplete`, `aria-*`) — do they land on its root element, an inner element, or nowhere? | Auth |
 
@@ -119,7 +122,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}`, `:attr` and `m-if` bindings are live, and `@event` and `m-model` wait for R5 and R8.
+**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}`, `:attr` and `m-if` bindings are live, `@event` works on elements, and `m-model` waits for R8.
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -299,19 +302,19 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
 - **Evaluator** (2026-10-23): `Evaluator.exec(node, environment)` walks a script tree. It has one evaluator per node type, and `ScriptEvaluatorMap` makes the table exhaustive.
   - Names are looked up in the component's bindings first, then in a fixed list of globals; an unknown name is `undefined`, with a warning. Refs unwrap when read, and the read is tracked.
   - Operators follow JavaScript's rules for converting values. A conditional only evaluates the branch that's taken.
-  - Calls, assignments, functions and bodies wait for events (R5).
+  - Calls, assignments, functions and bodies run since R5 (see there).
   - String escapes are now decoded by the lexer.
 - **Interpolation** (2026-10-23): `{{ }}` is the first live binding. `InterpolationEntity` owns an effect that evaluates the expression and writes its text node. The component's scope owns the effect too, and the entity disposes it on `unmount()`.
   - Values show as in Vue: `null` and `undefined` as nothing; arrays and plain objects as JSON; anything else through `String()`.
   - An expression that throws is reported and shows nothing; the rest of the page keeps working.
   - `defineComponent` (typing bindings from `setup()`) was weighed and set aside; template expressions evaluate to `unknown`, and each use narrows the value itself.
-- **Still open:** the other per-feature bindings: `@event` (R5) and `m-model` (R8). `:attr` is R4 and `m-if` is R6, below.
+- **Still open:** `m-model` (R8). `:attr` is R4, `@event` R5 and `m-if` R6, below.
 
 ### R4 — Attribute bindings
 *Decided 2026-10-24.*
 
 `:name="value"` on an element is an effect, owned by the component's scope, that evaluates the value and applies it to the element. `ElementEntity` disposes its effects on `unmount()`. Static attributes are set first, in the constructor, so the element is complete before it's mounted.
-- **Values follow Vue 3's rules** (`applyAttribute` in `internal/dom.ts`):
+- **Values follow Vue 3's rules** (`applyAttribute` in `internal/attribute.ts`):
   - `null` and `undefined` remove the attribute.
   - Boolean attributes (`disabled`, `hidden`, `required`, … in `BOOLEAN_ATTRIBUTES`): `false` removes the attribute; any other value adds it as `""`.
   - Everything else goes through `String()`. So `aria-busy`, `aria-invalid` and `spellcheck` keep `"false"`, which they need, and `0` is `"0"`.
@@ -324,12 +327,21 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
 - **Not yet:** `:attr` on component tags is kept unused until props (C2) and fallthrough (C10). Spread (`m-bind="object"`) warns and does nothing. `m-bind` now requires a value, so `:name` alone is a parse error.
 - Verified with 32 checks against the real Ledger templates (jsdom).
 
-### R5 (partial) — Handler values
+### R5 — Event handling
 *Decided 2026-10-23.*
 
 An `m-on` value is an expression when it is one (`@submit="submit"`). Otherwise it's function-body code: statements separated by `;`, with a trailing `;` and empty statements allowed (`@click="revealed = !revealed;"`).
 - **Parsing.** The directive definition declares `syntax: "body"`. The parser reads the value as body code; if that's exactly one statement with no `;`, the value is that expression, and otherwise it's a `ScriptBody` holding one expression per statement.
-- **Still to come with reactivity:** declarations, `if`, `return` and blocks, which are the other parts of function-body code; how a body runs; and whether a bare name like `@submit="submit"` means "call this method", as it does in Vue. In real JavaScript, a `{` that opens a statement starts a block. The parser currently reads it as an object literal.
+- **Still to come:** declarations, `if`, `return` and blocks, the other parts of function-body code. In real JavaScript, a `{` that opens a statement starts a block; the parser currently reads it as an object literal.
+
+*Update 2026-10-24 — listeners (as built).* `ElementEntity` adds one listener per `@event`, removed on `unmount()` (an `AbortController` per element). What the handler does is described by `m-on`'s definition:
+- **`handler.calls`:** a value of one of these node types names the handler (`@submit="submit"`, `@focus="obj.method"`, `@click="e => …"`, a function expression), which is called with the event; a member keeps its object as `this`. Anything else runs as a statement (`@click="open = !open"`, or a body), with the event in scope as `handler.event`: `$event`.
+- **`modifiers`** is now a record in every definition, saying what each modifier does: `option` (`capture`, `once`, `passive`) goes to `addEventListener`, and a `guard` (`prevent`, `self`, `stop`, in `internal/event.ts`) runs before the handler, in the order written, so `.prevent.self` prevents a child's event and `.self.prevent` doesn't. A value is optional: `@submit.prevent` alone only prevents.
+- **Every handler runs untracked, inside `batch()`,** so its writes update the page once. A handler that throws is reported (`Couldn't run @click="boom()"`), and so is a promise it returns that rejects later (`@submit="submit" failed`).
+- **The evaluator runs everything the parser reads.** Calls (a member call keeps `this`; a non-function throws `submit isn't a function (at 1).`), and so calls work in bindings too, with what they read tracked. Assignments: a ref from `setup()` is written through `.value`, a member through its object (reactive or not); assigning to a non-ref binding (a computed value, a plain function) or an unknown name throws. Function and arrow function values become real closures; each call gets its parameters as local names. Bodies run their statements in order and give nothing (no `return` yet).
+- **`Environment` has local names** (`extend(locals)`): function parameters and `$event`, later `m-for`'s item. They shadow the component's bindings and never unwrap refs.
+- **Not yet:** `m-on="{ … }"` (warns), key modifiers (C8), `@event` on component tags (C3).
+- Verified with 27 checks in jsdom, including the sign-in form.
 
 ### R6 — Conditional rendering
 *Decided 2026-10-24.*
@@ -372,7 +384,7 @@ Constraints live at three levels: the parameter's own text (lexer), the whole el
 | `m-for` | none | required: `item in list` or `(item, index) in list` | none |
 | `m-model` | optional on components, forbidden on elements | required: an identifier or member expression | open: `.trim` / `.number`, or none yet |
 | `m-bind` / `:` | required (attribute name) | required | none |
-| `m-on` / `@` | required (event name) | open: required, or optional so `@submit.prevent` works alone | open (C8) |
+| `m-on` / `@` | optional (object syntax, later) | optional, so `@submit.prevent` works alone | `.capture`, `.once`, `.passive`, `.prevent`, `.self`, `.stop` (C8) |
 | `m-cloak` | none | none | none |
 
 Still open: whether an unknown `m-…` name is a lexer error or parses as a directive with a warning, as the parse-tree rules first said.

@@ -1,5 +1,5 @@
 import type { ApplicationMount, Component } from "#!";
-import { normaliseTag } from "#internal/dom";
+import { normaliseTag } from "#internal/element";
 import { ComponentEntity } from "#renderer";
 
 export default class Application {

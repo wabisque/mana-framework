@@ -1,5 +1,5 @@
 import { resolveComponent } from "#internal/component";
-import { isHTMLTag } from "#internal/dom";
+import { isHTMLTag } from "#internal/element";
 import type { TemplateNode, TemplateNodeMap } from "#parser";
 import { TemplateParser } from "#parser";
 import type { Entity, EntityBuilderMap, RenderScope } from "#renderer";

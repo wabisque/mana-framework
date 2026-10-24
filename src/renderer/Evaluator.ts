@@ -1,6 +1,6 @@
 import { unreachable } from "#internal/core";
 import { evaluateBinary } from "#internal/evaluation";
-import type { ScriptBody, ScriptNode, ScriptNodeMap } from "#parser";
+import type { ScriptBody, ScriptIdentifier, ScriptNode, ScriptNodeMap } from "#parser";
 import type { ScriptEvaluatorMap } from "#renderer";
 import type Environment from "#renderer/Environment";
 
@@ -8,20 +8,54 @@ import type Environment from "#renderer/Environment";
 // strict Content-Security-Policy is fine. It isn't a sandbox, though: templates are trusted code.
 export default class Evaluator {
   private static readonly evaluators: ScriptEvaluatorMap = {
-    arrowFunction(node) {
-      throw Evaluator.later("Arrow functions", node);
+    arrowFunction(node, environment) {
+      return Evaluator.closure(node.parameters, node.body, environment);
     },
-    assignment(node) {
-      throw Evaluator.later("Assignments", node);
+    // As in JavaScript, a member target's object is evaluated before the value. Writing through a
+    // reactive object or a ref triggers whatever read it.
+    assignment(node, environment) {
+      const { target } = node;
+
+      switch(node.operator) {
+        case "=":
+          break;
+        default:
+          return unreachable(node.operator);
+      }
+
+      if(target.type == "identifier") {
+        const value = Evaluator.exec(node.value, environment);
+
+        environment.assign(target, value);
+
+        return value;
+      }
+
+      const object = Evaluator.exec(target.object, environment);
+      const { name, start } = target.property;
+
+      if(object == null)
+        throw new TypeError(`Can't set "${name}" of ${object} (at ${start}).`);
+
+      const value = Evaluator.exec(node.value, environment);
+
+      if(!Reflect.set(Object(object), name, value))
+        throw new TypeError(`Can't set "${name}" (at ${start}).`);
+
+      return value;
     },
     binary(node, environment) {
       return evaluateBinary(node.operator, Evaluator.exec(node.left, environment), Evaluator.exec(node.right, environment));
     },
-    body(node) {
-      throw Evaluator.later("Statements", node);
+    // Statements run in order. There's no `return` yet, so a body gives nothing.
+    body(node, environment) {
+      for(const statement of node.statements)
+        Evaluator.exec(statement, environment);
+
+      return undefined;
     },
-    call(node) {
-      throw Evaluator.later("Calls", node);
+    call(node, environment) {
+      return Evaluator.invoke(node.callee, node.arguments.map(argument => Evaluator.exec(argument, environment)), environment);
     },
     // Only the branch that's taken is evaluated, so only its reads are tracked.
     conditional(node, environment) {
@@ -29,8 +63,8 @@ export default class Evaluator {
         ? Evaluator.exec(node.consequent, environment)
         : Evaluator.exec(node.alternate, environment);
     },
-    function(node) {
-      throw Evaluator.later("Functions", node);
+    function(node, environment) {
+      return Evaluator.closure(node.parameters, node.body, environment, node.name);
     },
     group(node, environment) {
       return Evaluator.exec(node.expression, environment);
@@ -43,13 +77,7 @@ export default class Evaluator {
     },
     // Reading through a reactive object tracks the key, since its proxy does the reading.
     member(node, environment) {
-      const object = Evaluator.exec(node.object, environment);
-      const { name, start } = node.property;
-
-      if(object == null)
-        throw new TypeError(`Can't read "${name}" of ${object} (at ${start}).`);
-
-      return Reflect.get(Object(object), name, object);
+      return Evaluator.property(Evaluator.exec(node.object, environment), node.property);
     },
     object(node, environment) {
       const result: Record<string, unknown> = {};
@@ -94,12 +122,52 @@ export default class Evaluator {
     }
   }
 
+  // Calls what `callee` evaluates to with `values`. A member callee (`form.reset()`) is called on its
+  // object, as in JavaScript. Event handlers use this too, with the event as the only value.
+  static invoke(callee: ScriptNode, values: readonly unknown[], environment: Environment): unknown {
+    const self = callee.type == "member"
+      ? Evaluator.exec(callee.object, environment)
+      : undefined;
+    const target = callee.type == "member"
+      ? Evaluator.property(self, callee.property)
+      : Evaluator.exec(callee, environment);
+
+    if(typeof target != "function")
+      throw new TypeError(`${callee.source.trim()} isn't a function (at ${callee.start}).`);
+
+    return Reflect.apply(target, self, values);
+  }
+
+  // A function written in a template becomes a real one, closing over the environment it was written
+  // in. Each call gets its own names: its parameters, and a function expression's own name so it can
+  // call itself. An arrow function's expression body gives its value; a block gives nothing yet.
+  private static closure(parameters: readonly ScriptIdentifier[], body: ScriptBody | ScriptNode, environment: Environment, name: ScriptIdentifier | null = null) {
+    const run = (...values: unknown[]): unknown => {
+      const locals = new Map<string, unknown>();
+
+      if(name)
+        locals.set(name.name, run);
+
+      parameters.forEach((parameter, index) => locals.set(parameter.name, values[index]));
+
+      return Evaluator.exec(body, environment.extend(locals));
+    };
+
+    return run;
+  }
+
+  // `object.name`, with JavaScript's error for null and undefined.
+  private static property(object: unknown, property: ScriptIdentifier) {
+    const { name, start } = property;
+
+    if(object == null)
+      throw new TypeError(`Can't read "${name}" of ${object} (at ${start}).`);
+
+    return Reflect.get(Object(object), name, object);
+  }
+
   // Same pattern as the parsers' dispatch: one shared TType proves the evaluator fits the node.
   private static evaluate<TType extends keyof ScriptNodeMap>(type: TType, node: ScriptNodeMap[TType], environment: Environment): unknown {
     return Evaluator.evaluators[type](node, environment);
-  }
-
-  private static later(what: string, node: ScriptBody | ScriptNode) {
-    return new Error(`${what} are evaluated once events need them (R5); found at ${node.start}.`);
   }
 }

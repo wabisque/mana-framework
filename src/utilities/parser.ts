@@ -19,7 +19,7 @@ export {
   isDirectiveName,
   resolveDirectiveAlias,
 } from "#internal/directive";
-export { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#internal/dom";
+export { isHTMLTag, isVoidHTMLTag, normaliseTag } from "#internal/element";
 export { regexGroup } from "#internal/regex";
 export type {
   ScriptAssignmentOperator,

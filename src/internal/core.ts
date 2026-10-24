@@ -1,8 +1,14 @@
-import type { Component } from "#!";
+import type { Component, ComponentPropDefinitionMap, DefinedComponent } from "#!";
 import Application from "#/Application";
 
 export function createApp(component: Component) {
   return new Application(component);
+}
+
+// Hands the component back as it is. It exists for TypeScript: a call is the only place it infers a type
+// from an argument, so here the props the definition declares become setup()'s parameter type.
+export function defineComponent<const TProps extends ComponentPropDefinitionMap = Record<never, never>>(component: DefinedComponent<TProps>) {
+  return component;
 }
 
 // Marks a branch that can't be reached. Passing anything but `never` is a compile error,

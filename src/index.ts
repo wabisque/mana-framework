@@ -18,10 +18,74 @@ export interface Component {
   // Components this template uses, by the name its tags refer to: `{ TextField }` serves both
   // `<TextField>` and `<text-field>`. Looked up before the app-wide ones.
   components?: Readonly<Record<string, Component>>;
-  // Runs once per instance and returns what the template can use (R1). Props arrive with C2.
-  setup?: () => ComponentBindings;
+  // The props a parent may pass, by camelCase name (C2): `<TextField placeholder-text="…">` passes
+  // `placeholderText`. Anything else on the tag waits for attribute fallthrough (C10).
+  props?: ComponentPropDefinitionMap;
+  // Runs once per instance, with its props, and returns what the template can use (R1). Written as a
+  // method so a component from defineComponent(), whose setup() takes its own props type, still fits.
+  setup?(props: ComponentProps): ComponentBindings;
   template?: string;
 }
+
+// What defineComponent() hands back: a component whose setup() is typed with the props it declares.
+export interface DefinedComponent<TProps extends ComponentPropDefinitionMap> extends Omit<Component, "props" | "setup"> {
+  props?: TProps;
+  setup?(props: PropsOf<TProps>): ComponentBindings;
+}
+
+export type ComponentPropDefinitionMap = Readonly<Record<string, ComponentPropDefinition>>;
+
+// One declared prop. Problems with what's passed are warnings, as in Vue, not errors.
+export interface ComponentPropDefinition {
+  // What the value may be: String, Number, Boolean, Array, Object, Function, Date, any class, or several.
+  type?: PropType | readonly PropType[];
+  required?: boolean;
+  // Used when the prop isn't passed, or is undefined. A function gives the default instead, so each
+  // instance gets its own object or array, unless the prop's type is Function.
+  default?: unknown;
+}
+
+// An instance's props: read-only, and reactive, so reading one inside an effect tracks it.
+export type ComponentProps = Readonly<Record<string, unknown>>;
+
+// The props a declaration describes, as setup() receives them. A prop is always set when it's required,
+// has a default, or is a Boolean (absent means false); otherwise it may be undefined.
+// PropsOf<{ label: { type: StringConstructor; required: true }; error: { type: StringConstructor } }>
+// is { readonly label: string; readonly error?: string | undefined }.
+export type PropsOf<TDefinitions extends ComponentPropDefinitionMap> = Readonly<
+  { [TKey in keyof TDefinitions as IsPropSet<TDefinitions[TKey]> extends true ? TKey : never]: PropValue<TDefinitions[TKey]> }
+  & { [TKey in keyof TDefinitions as IsPropSet<TDefinitions[TKey]> extends true ? never : TKey]?: PropValue<TDefinitions[TKey]> | undefined }
+>;
+
+// A declared prop's value: its type's value, a union for several types, unknown for none.
+export type PropValue<TDefinition> = TDefinition extends { type: infer TType }
+  ? TType extends readonly (infer TItem)[] ? PropTypeValue<TItem> : PropTypeValue<TType>
+  : unknown;
+
+// The value a prop type stands for: the primitives by name, plain arrays and objects loosely, and any
+// other class by its instances (`Date` is a Date).
+export type PropTypeValue<TType> = TType extends StringConstructor ? string
+  : TType extends NumberConstructor ? number
+  : TType extends BooleanConstructor ? boolean
+  : TType extends BigIntConstructor ? bigint
+  : TType extends SymbolConstructor ? symbol
+  : TType extends FunctionConstructor ? (...args: unknown[]) => unknown
+  : TType extends ArrayConstructor ? unknown[]
+  : TType extends ObjectConstructor ? Record<string, unknown>
+  : TType extends abstract new (...args: never[]) => infer TInstance ? TInstance
+  : unknown;
+
+type IsPropSet<TDefinition> = TDefinition extends { required: true } | { default: unknown } ? true : HasBooleanType<TDefinition>;
+
+type HasBooleanType<TDefinition> = TDefinition extends { type: infer TType }
+  ? TType extends readonly (infer TItem)[]
+    ? BooleanConstructor extends TItem ? true : false
+    : TType extends BooleanConstructor ? true : false
+  : false;
+
+// A type a prop may be checked against: a class (String and Number included), or Symbol and BigInt,
+// which can't be constructed with `new`.
+export type PropType = (abstract new (...args: never[]) => unknown) | BigIntConstructor | SymbolConstructor;
 
 // What setup() hands its template: refs, reactive objects, functions and plain values, by name.
 export type ComponentBindings = Readonly<Record<string, unknown>>;

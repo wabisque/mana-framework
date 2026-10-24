@@ -21,7 +21,7 @@ Ledger — a sellable, multi-tenant accounting app — is the baseline project d
 Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 - **`Application`** — `mount()` follows R1: resolves the target, warns on a missing target or a second mount, falls back to the target's HTML as the template, clears the target, mounts the root, and marks it (`data-m-app`, removes `m-cloak`). `unmount()` tears the root down and restores the target's original child elements.
 - **`createApp()`** — factory over `new Application()`
-- **`Component`** — `{ components?, setup?, template? }`. `setup()` runs once per instance and returns the template's bindings (`ComponentBindings`); props wait for C2.
+- **`Component`** — `{ components?, props?, setup?, template? }`. `setup(props)` runs once per instance and returns the template's bindings (`ComponentBindings`); props are C2. `defineComponent()` types `setup()`'s props from the declaration.
 - **Template parsing** (`src/parser/`) — `TemplateParser.exec(source, start?)` is the entry point. It returns a `TemplateExtract` (the nodes plus the source span they came from), and caches successful parses by source and start; a failed template isn't cached, so it can be fixed and parsed again.
   - `TemplateLexer` runs an ordered list of reader functions over a cursor with two modes (`default`, `parameter`). Text is the fallback. It reads comments, interpolations, start tags (with a void flag for exact lowercase void names), directives, attributes, `>` / `/>`, and end tags.
   - `TemplateStage` holds a stack of open elements (option B). There's one refiner per token type, and it reports mismatched, stray, unclosed and unfinished tags. Every open element's source range grows as tokens arrive, so a parent's range covers its children.
@@ -40,7 +40,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - An `m-if` chain is grouped, once the template is parsed, into a `conditional` node whose `branches` each hold a tag and the directive that decides it (R6).
 - **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes, keeps `:attr` bindings live (R4) and listens for `@event` (R5); `m-model` waits for R8), `ConditionalEntity` (an `m-if` chain, R6) and `ComponentEntity`.
   - A component node is looked up (local first, then app-wide). If it isn't registered, it falls back to an element.
-  - Each `ComponentEntity` renders its definition's template in a new scope, and keeps the tag's parameters and children (`usage`) unused until C2, C9 and C10.
+  - Each `ComponentEntity` renders its definition's template in a new scope, builds its props from the tag's parameters (C2), and keeps the rest of `usage` unused until C9 and C10.
   - Artefacts throw "unimplemented".
 - **Where code lives.** Everything is defined either in a main folder (`parser/`, `renderer/`, `reactivity/`, and the core at the top of `src/`) or in `src/internal/`.
   - `src/utilities/` only exposes things to code outside the package, with one file per main folder: `core.ts`, `parser.ts`, `renderer.ts` and `reactivity.ts`. Each re-exports selected names from `internal/`, and nothing inside the package imports from `#utilities`.
@@ -62,7 +62,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Progress (2026-10-24):** `@event` is live: the sign-in form's `@submit.prevent="submit"` validates, sets `submitting` and shows the server alert on failure.
 
-**Next:** `m-model` (R8). Still missing from the script parser: numbers, and the other arithmetic and logical operators.
+**Progress (2026-10-24):** props (C2). `Button` and `TextField` declare theirs with `defineComponent()`, so the sign-in page's labels, field errors, password toggle and button state all work.
+
+**Next:** native `m-model` (R8), then `m-model` on components (C4), which connects TextField to App's `email` and `password`. Still missing from the script parser: numbers, and the other arithmetic and logical operators.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -88,7 +90,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | R1 | What is a component definition, and what happens to it between `createApp()` and something on screen — what does `mount()` actually do? **Decided** — see log. | Auth |
 | R2 | How is a template written and turned into DOM with no build step? **Decided** — see log. | Auth |
 | R3 | How does a change in state reach the DOM — what re-runs, and how much of the page is touched? **Partly decided** (the reactivity core) — see log. | Auth |
-| R4 | How are text and attributes bound to state (a button label that changes while submitting, `aria-invalid`, `disabled`)? **Decided** for elements — see log; component tags wait for C2 and C10. | Auth |
+| R4 | How are text and attributes bound to state (a button label that changes while submitting, `aria-invalid`, `disabled`)? **Decided** for elements — see log; on component tags, `:prop` passes props (C2), and the rest waits for C10. | Auth |
 | R5 | How are DOM events wired to component code (form submit, show/hide password)? **Decided** for elements — see log; events on component tags wait for C3. | Auth |
 | R6 | How does a template show or hide a branch (field errors, the server alert, the verification banner)? What may sit between an `m-if` and its `m-else` — whitespace, comments? **Decided** — see log. | Auth |
 | R7 | How does a template repeat content for a list (the error list in a toast)? | Auth |
@@ -100,7 +102,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | ID | Problem | Surfaced by |
 |---|---|---|
 | C1 | How does the runtime tell a component tag apart from a native element? **Decided** — see log. | Auth |
-| C2 | How does a component declare and receive data from its parent? | Auth |
+| C2 | How does a component declare and receive data from its parent? **Decided** — see log. | Auth |
 | C3 | How does a component communicate upward to its parent? | Auth |
 | C4 | Should two-way binding work on custom components — and if so, by what mechanism? | Auth |
 | C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? | Auth |
@@ -307,7 +309,7 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
 - **Interpolation** (2026-10-23): `{{ }}` is the first live binding. `InterpolationEntity` owns an effect that evaluates the expression and writes its text node. The component's scope owns the effect too, and the entity disposes it on `unmount()`.
   - Values show as in Vue: `null` and `undefined` as nothing; arrays and plain objects as JSON; anything else through `String()`.
   - An expression that throws is reported and shows nothing; the rest of the page keeps working.
-  - `defineComponent` (typing bindings from `setup()`) was weighed and set aside; template expressions evaluate to `unknown`, and each use narrows the value itself.
+  - Template expressions evaluate to `unknown`, and each use narrows the value itself. `defineComponent` was first set aside here; it arrived with C2 to type `setup()`'s props, which doesn't change templates.
 - **Still open:** `m-model` (R8). `:attr` is R4, `@event` R5 and `m-if` R6, below.
 
 ### R4 — Attribute bindings
@@ -324,7 +326,7 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
   - `:style` may be a string (trailing `;` dropped), an array, or an object: camelCase names become kebab-case (`fontSize` → `font-size`), custom properties (`--gap`) stay as written, and `null`, `undefined`, `false` and `""` are left out. The written declarations come first, so the bound ones win.
   - An empty result with nothing written removes the attribute.
 - **Errors.** Interpolation and bindings share `Evaluator.attempt(node, environment, context)`. If an expression throws, `console.error` reports `Couldn't evaluate …`, the value is `undefined` (so the attribute is removed), and the binding recovers once the expression works again.
-- **Not yet:** `:attr` on component tags is kept unused until props (C2) and fallthrough (C10). Spread (`m-bind="object"`) warns and does nothing. `m-bind` now requires a value, so `:name` alone is a parse error.
+- **Not yet:** on component tags, `:attr` passes a prop when the component declares one (C2); anything else waits for fallthrough (C10). Spread (`m-bind="object"`) warns and does nothing. `m-bind` now requires a value, so `:name` alone is a parse error.
 - Verified with 32 checks against the real Ledger templates (jsdom).
 
 ### R5 — Event handling
@@ -359,6 +361,19 @@ An `m-on` value is an expression when it is one (`@submit="submit"`). Otherwise 
   - A `Scope` or `Effect` disposed on its own leaves its parent scope (`own()` now returns the scope that adopted the item), so toggling doesn't pile up dead scopes.
 - **Not yet:** `m-if` on `<template>` (artefacts aren't built yet), and `m-if` together with `m-for` (R7).
 - Verified with 39 checks (parsing, the Ledger templates, switching, scopes) in jsdom.
+
+### C2 — Props
+*Decided 2026-10-24.*
+
+Close to Vue. A component declares `props` with Vue's object form; the parent passes them on the tag.
+- **Declaration:** `props: { label: { type: String, required: true }, disabled: { type: Boolean, default: false } }`. `type` is a class (`String`, `Number`, `Boolean`, `Array`, `Object`, `Function`, `Date`, any class, `Symbol`, `BigInt`) or a list of them; checks live in `internal/prop.ts`.
+- **Matching:** declared names are camelCase; `placeholder-text` and `:placeholder-text` pass `placeholderText` (currently through `normaliseDirectiveSegment`).
+- **Values:** a plain attribute gives text; `:prop="expr"` is an effect that evaluates the expression in the parent's environment, so it stays live (it belongs to the child's scope and stops when the child unmounts); a prop that isn't passed (or is undefined) takes its default. A default given as a function is called, once per instance, unless the prop's type is `Function`. A Boolean prop is `true` for a bare attribute and `false` when absent; with `[String, Boolean]`, `""` stays a string.
+- **Problems are warnings, as in Vue:** `The prop "count" expects Number, but got the string "3".`, `The required prop "need" is missing.` null and undefined only fail a required prop.
+- **In the child:** each prop is a signal behind a getter on a frozen object, so reads are tracked and nothing can assign: `setup()` gets a `TypeError`, a template gets `Can't assign to "label": props are read-only`. `setup(props)` receives them, and the template sees them directly, after `setup()`'s bindings (a binding of the same name wins).
+- **Anything else on the tag** (undeclared attributes, `@event`, `m-model`) waits for C10, C3 and C4.
+- **Typing: `defineComponent()`.** TypeScript only infers a type from an argument at a call, so this identity function is how a declaration types `setup()`'s parameter: `PropsOf<TProps>` maps each prop to its value type (`String` → `string`, any class → its instances, several → a union), required only when it's required, has a default, or is Boolean; the rest may be `undefined`. Weighed: `satisfies Component<Props>` with the props type written by hand (written twice), and a separate props constant with `PropsOf<typeof props>` (two declarations). `Component.setup` is declared as a method, so a defined component (whose `setup()` takes its own props type) is still a `Component`.
+- Verified with 27 checks against the real `Button`, `TextField` and `AppLogo`, plus a type test of `PropsOf` under TypeScript 6 and 7.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*

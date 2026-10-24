@@ -1,19 +1,72 @@
-import type { Component, ComponentBindings } from "#!";
+import type { Component, ComponentBindings, ComponentProps } from "#!";
 import { createComponentRegistry } from "#internal/component";
+import { normaliseDirectiveSegment } from "#internal/directive";
+import { checkProp, propDefault, resolveProp } from "#internal/prop";
 import { untrack } from "#internal/tracking";
-import { Scope } from "#reactivity";
+import type { TemplateAttribute, TemplateBindDirective } from "#parser";
+import { Effect, Scope, Signal } from "#reactivity";
 import type { ComponentUsage, RenderScope } from "#renderer";
 import Entity from "#renderer/Entity";
 import Environment from "#renderer/Environment";
+import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
 
 // One use of a component: the instance R1 describes. It runs the definition's setup() once and renders
 // its template in a render scope of its own, so the template sees *its* bindings and components.
 export default class ComponentEntity extends Entity {
+  // The instance's props (C2). Each declared prop is a signal behind a getter, so reading one is
+  // tracked and nothing can assign to it. Its value comes from the tag: a plain attribute gives text, and
+  // `:prop` is an effect that evaluates the expression in the parent's environment, so it stays live.
+  // A prop the tag doesn't pass takes its default. Problems are warnings, as in Vue.
+  private static props(definition: Component, usage: ComponentUsage | null, environment: Environment | undefined): ComponentProps {
+    const props: Record<string, unknown> = {};
+    const passed = new Map<string, TemplateAttribute | TemplateBindDirective>();
+
+    // `placeholder-text` and `:placeholder-text` pass `placeholderText`.
+    for(const parameter of usage?.parameters ?? []) {
+      if(parameter.type == "attribute")
+        passed.set(normaliseDirectiveSegment(parameter.key), parameter);
+      else if(!parameter.isCustom && parameter.name == "bind" && parameter.argument != null)
+        passed.set(normaliseDirectiveSegment(parameter.argument), parameter);
+    }
+
+    for(const [name, prop] of Object.entries(definition.props ?? {})) {
+      const parameter = passed.get(name) ?? null;
+      const signal = new Signal<unknown>(undefined);
+      let fallback: { value: unknown } | null = null;
+
+      // The default is worked out once per instance, the first time it's needed.
+      const settle = (value: unknown) => {
+        const resolved = resolveProp(prop, value, parameter != null, () => (fallback ??= { value: propDefault(prop) }).value);
+        const problem = checkProp(name, prop, resolved);
+
+        if(problem)
+          console.warn(`[mana] ${problem}`);
+
+        signal.value = resolved;
+      };
+
+      if(parameter?.type == "directive") {
+        const { value } = parameter;
+        const context = parameter.source.trim();
+
+        new Effect(() => settle(environment ? Evaluator.attempt(value.node, environment, context) : undefined));
+      } else
+        settle(parameter ? parameter.value ?? "" : undefined);
+
+      Object.defineProperty(props, name, {
+        enumerable: true,
+        get: () => signal.value,
+      });
+    }
+
+    return Object.freeze(props);
+  }
+
   // Runs setup(). TypeScript already requires an object, but a plain-JavaScript component could return
   // anything, so this checks at runtime too.
-  private static setup(component: Component): ComponentBindings {
-    const bindings = component.setup?.() ?? {};
+  private static setup(component: Component, props: ComponentProps): ComponentBindings {
+    const bindings = component.setup?.(props) ?? {};
 
     if(typeof bindings != "object" || bindings == null)
       throw new Error("setup() must return an object of bindings.");
@@ -27,8 +80,9 @@ export default class ComponentEntity extends Entity {
   private readonly scope: Scope;
 
   // The template is the definition's, unless the usage brings one: the root passes its mount
-  // target's HTML that way, so mount() never writes onto the developer's definition (R2).
-  constructor(definition: Component, scope: Pick<RenderScope, "globals">, usage: ComponentUsage | null = null) {
+  // target's HTML that way, so mount() never writes onto the developer's definition (R2). The root has
+  // no parent, so no environment to evaluate `:prop` bindings in; it has no tag to carry them either.
+  constructor(definition: Component, scope: Pick<RenderScope, "globals"> & Partial<Pick<RenderScope, "environment">>, usage: ComponentUsage | null = null) {
     super();
 
     const template = usage?.template ?? definition.template;
@@ -38,15 +92,17 @@ export default class ComponentEntity extends Entity {
 
     this.usage = usage;
 
-    // Everything setup() and the template's entities create (effects, computed values, child
+    // Everything the props, setup() and the template's entities create (effects, computed values, child
     // components' scopes) belongs to this scope; a scope created inside another belongs to it too.
     this.scope = new Scope();
 
-    // Building is untracked: if this component is created inside an effect (an m-if branch, later),
-    // what setup() reads mustn't become that effect's dependencies.
+    // Building is untracked: if this component is created inside an effect (an m-if branch), what its
+    // props and setup() read mustn't become that effect's dependencies.
+    const props = untrack(() => this.scope.run(() => ComponentEntity.props(definition, usage, scope.environment)));
+
     this.children = untrack(() => this.scope.run(() => Renderer.exec(template ?? "", {
       components: createComponentRegistry(definition.components),
-      environment: new Environment(ComponentEntity.setup(definition)),
+      environment: new Environment(ComponentEntity.setup(definition, props), props),
       globals: scope.globals,
     })));
   }
@@ -56,7 +112,8 @@ export default class ComponentEntity extends Entity {
       child.mount(parent, anchor);
   }
 
-  // Takes the DOM out and disposes the scope, which stops every effect the instance owns (R9).
+  // Takes the DOM out and disposes the scope, which stops every effect the instance owns (R9), the
+  // effects keeping its props live included.
   unmount() {
     for(const child of this.children)
       child.unmount();

@@ -1,30 +1,33 @@
-import type { ComponentBindings } from "#!";
+import type { ComponentBindings, ComponentProps } from "#!";
 import { GLOBALS } from "#internal/evaluation";
 import { isRef } from "#internal/reactivity";
 import type { ScriptIdentifier } from "#parser";
 import { Signal } from "#reactivity";
 
 // Where a template's names are looked up: local names first (a template function's parameters, an
-// event handler's `$event`, later m-for's item), then the component's bindings, then a few safe globals.
+// event handler's `$event`, later m-for's item), then setup()'s bindings, then the component's props,
+// then a few safe globals.
 export default class Environment {
   private readonly bindings;
   private readonly locals;
   private readonly parent;
+  private readonly props;
 
-  constructor(bindings: ComponentBindings, locals = new Map<string, unknown>(), parent: Environment | null = null) {
+  constructor(bindings: ComponentBindings, props: ComponentProps = {}, locals = new Map<string, unknown>(), parent: Environment | null = null) {
     this.bindings = bindings;
     this.locals = locals;
     this.parent = parent;
+    this.props = props;
   }
 
   // An inner environment: its names shadow this one's, and everything else is looked up here.
   extend(locals: Map<string, unknown>) {
-    return new Environment(this.bindings, locals, this);
+    return new Environment(this.bindings, this.props, locals, this);
   }
 
-  // A ref among the component's bindings unwraps to its value, as in Vue, so `submitting` reads
-  // `submitting.value`. Local names are plain values and never unwrap. Reading inside an effect tracks
-  // it like any other read. A name nobody defines is undefined, with a warning.
+  // A ref among setup()'s bindings unwraps to its value, as in Vue, so `submitting` reads
+  // `submitting.value`. Local names and props are plain values and never unwrap. Reading inside an
+  // effect tracks it like any other read. A name nobody defines is undefined, with a warning.
   read(identifier: ScriptIdentifier): unknown {
     const { name } = identifier;
 
@@ -40,17 +43,20 @@ export default class Environment {
       return isRef(value) ? value.value : value;
     }
 
+    if(Object.hasOwn(this.props, name))
+      return this.props[name];
+
     if(Object.hasOwn(GLOBALS, name))
       return GLOBALS[name];
 
-    console.warn(`[mana] "${name}" isn't defined by setup() (at ${identifier.start}).`);
+    console.warn(`[mana] "${name}" isn't defined by setup() or props (at ${identifier.start}).`);
 
     return undefined;
   }
 
   // `name = value`. A local name is simply replaced. A binding must be a ref, which is written through
   // `.value` (as in Vue). Anything else setup() returned can't be replaced, since nothing would notice;
-  // a computed value is read-only.
+  // a computed value is read-only, and so are props: they belong to the parent.
   assign(identifier: ScriptIdentifier, value: unknown) {
     const { name, start } = identifier;
 
@@ -66,14 +72,20 @@ export default class Environment {
       return;
     }
 
-    if(!Object.hasOwn(this.bindings, name))
-      throw new ReferenceError(`"${name}" isn't defined by setup() (at ${start}).`);
+    if(Object.hasOwn(this.bindings, name)) {
+      const binding = this.bindings[name];
 
-    const binding = this.bindings[name];
+      if(!(binding instanceof Signal))
+        throw new TypeError(`Can't assign to "${name}": only a ref from setup() can be assigned (at ${start}).`);
 
-    if(!(binding instanceof Signal))
-      throw new TypeError(`Can't assign to "${name}": only a ref from setup() can be assigned (at ${start}).`);
+      binding.value = value;
 
-    binding.value = value;
+      return;
+    }
+
+    if(Object.hasOwn(this.props, name))
+      throw new TypeError(`Can't assign to "${name}": props are read-only (at ${start}).`);
+
+    throw new ReferenceError(`"${name}" isn't defined by setup() or props (at ${start}).`);
   }
 }

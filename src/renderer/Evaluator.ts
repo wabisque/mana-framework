@@ -1,6 +1,6 @@
 import { unreachable } from "#internal/core";
 import { evaluateBinary } from "#internal/evaluation";
-import type { ScriptBody, ScriptIdentifier, ScriptNode, ScriptNodeMap } from "#parser";
+import type { ScriptAssignmentTarget, ScriptBody, ScriptIdentifier, ScriptNode, ScriptNodeMap } from "#parser";
 import type { ScriptEvaluatorMap } from "#renderer";
 import type Environment from "#renderer/Environment";
 
@@ -11,38 +11,13 @@ export default class Evaluator {
     arrowFunction(node, environment) {
       return Evaluator.closure(node.parameters, node.body, environment);
     },
-    // As in JavaScript, a member target's object is evaluated before the value. Writing through a
-    // reactive object or a ref triggers whatever read it.
     assignment(node, environment) {
-      const { target } = node;
-
       switch(node.operator) {
         case "=":
-          break;
+          return Evaluator.assign(node.target, environment, () => Evaluator.exec(node.value, environment));
         default:
           return unreachable(node.operator);
       }
-
-      if(target.type == "identifier") {
-        const value = Evaluator.exec(node.value, environment);
-
-        environment.assign(target, value);
-
-        return value;
-      }
-
-      const object = Evaluator.exec(target.object, environment);
-      const { name, start } = target.property;
-
-      if(object == null)
-        throw new TypeError(`Can't set "${name}" of ${object} (at ${start}).`);
-
-      const value = Evaluator.exec(node.value, environment);
-
-      if(!Reflect.set(Object(object), name, value))
-        throw new TypeError(`Can't set "${name}" (at ${start}).`);
-
-      return value;
     },
     binary(node, environment) {
       return evaluateBinary(node.operator, Evaluator.exec(node.left, environment), Evaluator.exec(node.right, environment));
@@ -120,6 +95,32 @@ export default class Evaluator {
 
       return undefined;
     }
+  }
+
+  // `target = value`, for assignments and m-model. As in JavaScript, a member target's object is evaluated
+  // before the value, which is why the value comes from a callback. Writing through a ref or a reactive
+  // object triggers whatever read it.
+  static assign(target: ScriptAssignmentTarget, environment: Environment, produce: () => unknown) {
+    if(target.type == "identifier") {
+      const value = produce();
+
+      environment.assign(target, value);
+
+      return value;
+    }
+
+    const object = Evaluator.exec(target.object, environment);
+    const { name, start } = target.property;
+
+    if(object == null)
+      throw new TypeError(`Can't set "${name}" of ${object} (at ${start}).`);
+
+    const value = produce();
+
+    if(!Reflect.set(Object(object), name, value))
+      throw new TypeError(`Can't set "${name}" (at ${start}).`);
+
+    return value;
   }
 
   // Calls what `callee` evaluates to with `values`. A member callee (`form.reset()`) is called on its

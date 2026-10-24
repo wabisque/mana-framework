@@ -3,7 +3,7 @@ import { unreachable } from "#internal/core";
 import type { DirectiveDefinition } from "#internal/directive";
 import { attributeMerger, DEFINITIONS } from "#internal/directive";
 import { batch, untrack } from "#internal/tracking";
-import type { ScriptBody, ScriptNode, TemplateBindDirective, TemplateOnDirective } from "#parser";
+import type { ScriptBody, ScriptNode, TemplateBindDirective, TemplateModelDirective, TemplateOnDirective } from "#parser";
 import { Effect } from "#reactivity";
 import type { RenderScope, TagUsage } from "#renderer";
 import Entity from "#renderer/Entity";
@@ -43,7 +43,8 @@ export default class ElementEntity extends Entity {
   private readonly root;
 
   // The element is complete before it's mounted: its static attributes first, then one effect per bound
-  // attribute (each runs at once), then its children.
+  // attribute (each runs at once) and its listeners, then its children, and m-model last, once a select
+  // has its options and a bound `:type` has been applied.
   constructor(name: string, scope: RenderScope, usage: TagUsage) {
     super();
 
@@ -68,7 +69,7 @@ export default class ElementEntity extends Entity {
       }
     }
 
-    // m-if is handled by the chain around the element (R6); m-model arrives with R8.
+    // m-if is handled by the chain around the element (R6).
     for(const parameter of usage.parameters) {
       if(parameter.type != "directive" || parameter.isCustom)
         continue;
@@ -80,12 +81,17 @@ export default class ElementEntity extends Entity {
     }
 
     this.children = Renderer.exec(usage.children, scope);
-  }
 
-  mount(parent: ParentNode, anchor: Node | null = null) {
     for(const child of this.children)
       child.mount(this.root);
 
+    for(const parameter of usage.parameters) {
+      if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model")
+        this.model(parameter, scope);
+    }
+  }
+
+  mount(parent: ParentNode, anchor: Node | null = null) {
     parent.insertBefore(this.root, anchor);
   }
 
@@ -155,6 +161,72 @@ export default class ElementEntity extends Entity {
     this.root.addEventListener(argument, event => {
       if(guards.every(guard => guard(event)) && value)
         ElementEntity.handle(value.node, event, scope, context);
+    }, options);
+  }
+
+  // `m-model="target"` (R8): an effect shows the target's value in the control, and the control's event
+  // writes the new value back. How each kind of control does that (text, checkbox, radio, select) comes
+  // from m-model's definition, worked out again each time, since a bound `:type` can change the kind.
+  // Its modifiers come from there too: `.lazy` swaps `input` for `change`, `.trim` and `.number`
+  // transform the text. While an input method is composing (Japanese, Chinese…), typing waits until
+  // it's done, as in Vue.
+  private model(directive: TemplateModelDirective, scope: RenderScope) {
+    const { modifiers, value } = directive;
+    const { environment } = scope;
+    const context = directive.source.trim();
+    const definition: DirectiveDefinition = DEFINITIONS.model;
+    const control = () => definition.control?.(this.root) ?? null;
+    const transforms: ((text: string) => unknown)[] = [];
+    let event = "input";
+    let composing = false;
+
+    for(const name of Object.keys(modifiers)) {
+      const modifier = definition.modifiers[name];
+
+      if(modifier?.event)
+        event = modifier.event;
+
+      if(modifier?.transform)
+        transforms.push(modifier.transform);
+    }
+
+    // The control's text through each transform, in the order written; arrays (a multiple select) item by item.
+    const transform = (input: unknown): unknown => Array.isArray(input)
+      ? input.map(transform)
+      : typeof input == "string"
+        ? transforms.reduce<unknown>((result, step) => typeof result == "string" ? step(result) : result, input)
+        : input;
+
+    this.effects.push(new Effect(() => {
+      const target = Evaluator.attempt(value.node, environment, context);
+
+      control()?.write(target);
+    }));
+
+    const update = (type: string) => {
+      const current = control();
+
+      if(!current || composing || type != (current.textual && current.event == "input" ? event : current.event))
+        return;
+
+      try {
+        batch(() => untrack(() => {
+          const next = current.read(Evaluator.exec(value.node, environment));
+
+          Evaluator.assign(value.node, environment, () => current.textual ? transform(next) : next);
+        }));
+      } catch(error) {
+        console.error(`[mana] Couldn't update ${context}:`, error);
+      }
+    };
+    const options = { signal: this.listeners.signal };
+
+    this.root.addEventListener("input", () => update("input"), options);
+    this.root.addEventListener("change", () => update("change"), options);
+    this.root.addEventListener("compositionstart", () => composing = true, options);
+    this.root.addEventListener("compositionend", () => {
+      composing = false;
+      update("input");
     }, options);
   }
 }

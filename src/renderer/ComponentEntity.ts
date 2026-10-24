@@ -2,8 +2,8 @@ import type { Component, ComponentBindings, ComponentProps } from "#!";
 import { createComponentRegistry } from "#internal/component";
 import { normaliseDirectiveSegment } from "#internal/directive";
 import { checkProp, propDefault, resolveProp } from "#internal/prop";
-import { untrack } from "#internal/tracking";
-import type { TemplateAttribute, TemplateBindDirective } from "#parser";
+import { batch, untrack } from "#internal/tracking";
+import type { TemplateAttribute, TemplateBindDirective, TemplateModelDirective } from "#parser";
 import { Effect, Scope, Signal } from "#reactivity";
 import type { ComponentUsage, RenderScope } from "#renderer";
 import Entity from "#renderer/Entity";
@@ -18,9 +18,12 @@ export default class ComponentEntity extends Entity {
   // tracked and nothing can assign to it. Its value comes from the tag: a plain attribute gives text, and
   // `:prop` is an effect that evaluates the expression in the parent's environment, so it stays live.
   // A prop the tag doesn't pass takes its default. Problems are warnings, as in Vue.
+  // `m-model="target"` fills the `modelValue` prop (`m-model:title` fills `title`) and links it (C4): it
+  // reads the target like `:prop` does, and writing it, from the child's template or setup(), writes
+  // the target in the parent. That's the only prop that can be written.
   private static props(definition: Component, usage: ComponentUsage | null, environment: Environment | undefined): ComponentProps {
     const props: Record<string, unknown> = {};
-    const passed = new Map<string, TemplateAttribute | TemplateBindDirective>();
+    const passed = new Map<string, TemplateAttribute | TemplateBindDirective | TemplateModelDirective>();
 
     // `placeholder-text` and `:placeholder-text` pass `placeholderText`.
     for(const parameter of usage?.parameters ?? []) {
@@ -28,6 +31,14 @@ export default class ComponentEntity extends Entity {
         passed.set(normaliseDirectiveSegment(parameter.key), parameter);
       else if(!parameter.isCustom && parameter.name == "bind" && parameter.argument != null)
         passed.set(normaliseDirectiveSegment(parameter.argument), parameter);
+      else if(!parameter.isCustom && parameter.name == "model") {
+        const name = normaliseDirectiveSegment(parameter.argument ?? "modelValue");
+
+        if(!Object.hasOwn(definition.props ?? {}, name))
+          console.warn(`[mana] ${parameter.source.trim()} needs the component to declare a "${name}" prop (at ${parameter.start}).`);
+
+        passed.set(name, parameter);
+      }
     }
 
     for(const [name, prop] of Object.entries(definition.props ?? {})) {
@@ -54,10 +65,19 @@ export default class ComponentEntity extends Entity {
       } else
         settle(parameter ? parameter.value ?? "" : undefined);
 
-      Object.defineProperty(props, name, {
-        enumerable: true,
-        get: () => signal.value,
-      });
+      if(parameter?.type == "directive" && parameter.name == "model" && environment) {
+        const { value } = parameter;
+
+        Object.defineProperty(props, name, {
+          enumerable: true,
+          get: () => signal.value,
+          set: (next: unknown) => batch(() => untrack(() => Evaluator.assign(value.node, environment, () => next))),
+        });
+      } else
+        Object.defineProperty(props, name, {
+          enumerable: true,
+          get: () => signal.value,
+        });
     }
 
     return Object.freeze(props);

@@ -1,4 +1,6 @@
 import { mergeClass, mergeStyle } from "#internal/attribute";
+import type { FormControl } from "#internal/control";
+import { formControl, toNumber, trim } from "#internal/control";
 import { isOwnEvent, preventDefault, stopPropagation } from "#internal/event";
 import type {
   ScriptBody,
@@ -48,7 +50,12 @@ export const DEFINITIONS = {
     argument: "optional",
     value: "required",
     accepts: ["identifier", "member"],
-    modifiers: {},
+    modifiers: {
+      lazy: { event: "change" },
+      number: { transform: toNumber },
+      trim: { transform: trim },
+    },
+    control: formControl,
     hosts: {
       component: { argument: "optional" },
       element: {
@@ -172,6 +179,8 @@ export interface DirectiveDefinition {
   distinct?: "modifiers";
   // How the value becomes an event handler (m-on).
   handler?: DirectiveHandler;
+  // How the directive finds a form control's behaviour for an element (m-model).
+  control?: (element: Element) => FormControl | null;
 }
 
 // What a modifier does. m-on's are listener options (`.once`) or guards that run before the handler
@@ -181,6 +190,10 @@ export interface DirectiveModifier {
   option?: "capture" | "once" | "passive";
   // Runs before the handler, in the order the modifiers are written; false stops the handler.
   guard?: (event: Event) => boolean;
+  // The event a text control listens to instead of `input` (m-model's `.lazy`).
+  event?: string;
+  // Turns the text a control gives into the model's value, in the order written (m-model's `.trim`).
+  transform?: (value: string) => unknown;
 }
 
 // A value whose node type is in `calls` names the handler (`@submit="submit"`, `@click="() => open()"`):

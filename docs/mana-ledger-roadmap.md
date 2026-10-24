@@ -38,7 +38,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - `TemplateTagHead` (the start tag and parameters) is what the stage holds until the tag's `>`.
   - The lexer doesn't produce `artefact` yet.
   - An `m-if` chain is grouped, once the template is parsed, into a `conditional` node whose `branches` each hold a tag and the directive that decides it (R6).
-- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes, keeps `:attr` bindings live (R4) and listens for `@event` (R5); `m-model` waits for R8), `ConditionalEntity` (an `m-if` chain, R6) and `ComponentEntity`.
+- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes, keeps `:attr` bindings live (R4) and listens for `@event` (R5) and keeps a form control in step with `m-model` (R8)), `ConditionalEntity` (an `m-if` chain, R6) and `ComponentEntity`.
   - A component node is looked up (local first, then app-wide). If it isn't registered, it falls back to an element.
   - Each `ComponentEntity` renders its definition's template in a new scope, builds its props from the tag's parameters (C2), and keeps the rest of `usage` unused until C9 and C10.
   - Artefacts throw "unimplemented".
@@ -64,7 +64,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Progress (2026-10-24):** props (C2). `Button` and `TextField` declare theirs with `defineComponent()`, so the sign-in page's labels, field errors, password toggle and button state all work.
 
-**Next:** native `m-model` (R8), then `m-model` on components (C4), which connects TextField to App's `email` and `password`. Still missing from the script parser: numbers, and the other arithmetic and logical operators.
+**Milestone (2026-10-24):** the sign-in page works end to end: typing fills `email` and `password` through TextField (`m-model`, R8 and C4), validation shows field errors, the password toggle keeps what was typed, and submitting signs in or shows the server alert.
+
+**Next:** to choose from: attribute fallthrough (C10), component events (C3), lists (`m-for`, R7), markup passed into components (C9). Still missing from the script parser: numbers, and the other arithmetic and logical operators.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -94,7 +96,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | R5 | How are DOM events wired to component code (form submit, show/hide password)? **Decided** for elements — see log; events on component tags wait for C3. | Auth |
 | R6 | How does a template show or hide a branch (field errors, the server alert, the verification banner)? What may sit between an `m-if` and its `m-else` — whitespace, comments? **Decided** — see log. | Auth |
 | R7 | How does a template repeat content for a list (the error list in a toast)? | Auth |
-| R8 | How do native inputs stay in sync with state? | Auth |
+| R8 | How do native inputs stay in sync with state? **Decided** — see log. | Auth |
 | R9 | When a component or branch goes away, what cleans up its effects and listeners? **Partly decided** (scopes own and dispose effects; `m-if` branches have scopes of their own) — see R3 and R6 in the log. | Auth |
 | R10 | How are template expressions (interpolations, directive values) understood and evaluated — handed to `new Function` as raw source, or parsed into a tree first? Which syntax is supported in the no-build-step stage: JavaScript only, or TypeScript too? `m-for`'s `item in list` isn't a JavaScript expression at all. **Partly decided** (parsed into a tree first, evaluated by walking the tree) — see log. | Auth |
 
@@ -104,7 +106,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | C1 | How does the runtime tell a component tag apart from a native element? **Decided** — see log. | Auth |
 | C2 | How does a component declare and receive data from its parent? **Decided** — see log. | Auth |
 | C3 | How does a component communicate upward to its parent? | Auth |
-| C4 | Should two-way binding work on custom components — and if so, by what mechanism? | Auth |
+| C4 | Should two-way binding work on custom components — and if so, by what mechanism? **Decided** (a linked prop) — see log. | Auth |
 | C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? | Auth |
 | C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? | Auth |
 | C7 | How does content render outside its component's position in the DOM (modals, toasts)? | Auth |
@@ -124,7 +126,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}`, `:attr` and `m-if` bindings are live, `@event` works on elements, and `m-model` waits for R8.
+**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}`, `:attr` and `m-if` bindings are live, `@event` works on elements, and `m-model` works on inputs and on TextField: the page works end to end.
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -310,7 +312,7 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
   - Values show as in Vue: `null` and `undefined` as nothing; arrays and plain objects as JSON; anything else through `String()`.
   - An expression that throws is reported and shows nothing; the rest of the page keeps working.
   - Template expressions evaluate to `unknown`, and each use narrows the value itself. `defineComponent` was first set aside here; it arrived with C2 to type `setup()`'s props, which doesn't change templates.
-- **Still open:** `m-model` (R8). `:attr` is R4, `@event` R5 and `m-if` R6, below.
+- The per-feature bindings are logged separately: `:attr` (R4), `@event` (R5), `m-if` (R6), `m-model` (R8, C4).
 
 ### R4 — Attribute bindings
 *Decided 2026-10-24.*
@@ -371,9 +373,27 @@ Close to Vue. A component declares `props` with Vue's object form; the parent pa
 - **Values:** a plain attribute gives text; `:prop="expr"` is an effect that evaluates the expression in the parent's environment, so it stays live (it belongs to the child's scope and stops when the child unmounts); a prop that isn't passed (or is undefined) takes its default. A default given as a function is called, once per instance, unless the prop's type is `Function`. A Boolean prop is `true` for a bare attribute and `false` when absent; with `[String, Boolean]`, `""` stays a string.
 - **Problems are warnings, as in Vue:** `The prop "count" expects Number, but got the string "3".`, `The required prop "need" is missing.` null and undefined only fail a required prop.
 - **In the child:** each prop is a signal behind a getter on a frozen object, so reads are tracked and nothing can assign: `setup()` gets a `TypeError`, a template gets `Can't assign to "label": props are read-only`. `setup(props)` receives them, and the template sees them directly, after `setup()`'s bindings (a binding of the same name wins).
-- **Anything else on the tag** (undeclared attributes, `@event`, `m-model`) waits for C10, C3 and C4.
+- **Anything else on the tag** (undeclared attributes, `@event`) waits for C10 and C3. `m-model` fills a prop too (C4).
 - **Typing: `defineComponent()`.** TypeScript only infers a type from an argument at a call, so this identity function is how a declaration types `setup()`'s parameter: `PropsOf<TProps>` maps each prop to its value type (`String` → `string`, any class → its instances, several → a union), required only when it's required, has a default, or is Boolean; the rest may be `undefined`. Weighed: `satisfies Component<Props>` with the props type written by hand (written twice), and a separate props constant with `PropsOf<typeof props>` (two declarations). `Component.setup` is declared as a method, so a defined component (whose `setup()` takes its own props type) is still a `Component`.
 - Verified with 27 checks against the real `Button`, `TextField` and `AppLogo`, plus a type test of `PropsOf` under TypeScript 6 and 7.
+
+### R8 — Native form controls
+*Decided 2026-10-24.*
+
+`m-model="target"` on `<input>`, `<textarea>` or `<select>`: an effect shows the target's value in the control, and the control's event writes the new value back, untracked and inside `batch()` (`Evaluator.assign`, shared with assignments, so a member target writes through its object). A failure is reported: `Couldn't update m-model="plain": … only a ref from setup() can be assigned`.
+- **Described by the table.** `m-model`'s definition has `control: formControl` (`internal/control.ts`), which gives an element's behaviour: text inputs and textareas (`input`, the text), checkboxes (`change`; a boolean, or membership of their own value in an array or `Set`, written as a new one), radios (`change`; checked when the model equals their value) and selects (`change`; the value, or an array with `multiple`). It's worked out again on every update, so a bound `:type` can change the kind, as TextField's password toggle does.
+- **Modifiers**, also in the table: `.lazy` (`event: "change"` instead of `input`), `.trim` and `.number` (`transform`, applied in the order written to text and select values). `DirectiveModifier` gained `event` and `transform`.
+- **Text** is only written when it differs, so typing doesn't move the caret, and while an input method is composing, updates wait for `compositionend`, as in Vue.
+- **Order on an element:** children are now built and placed inside the element in its constructor, and `m-model` applies last, so a select has its options and a bound `:type` is set first. `mount()` only inserts the finished element.
+- **Not yet:** `:true-value` / `:false-value`, and non-string values for options, checkboxes and radios (they'd need `:value` to keep the original value); re-syncing a select when its options change (with `m-for`, R7).
+
+### C4 — `m-model` on components
+*Decided 2026-10-24.*
+
+A linked prop, like Vue 3.4's `defineModel`, without events (C3). `m-model="name"` fills the `modelValue` prop (`m-model:title` fills `title`): reading it reads `name` like `:prop` would, and writing it, from the child's template (`<input m-model="modelValue">`) or `setup()` (`props.modelValue = …`), writes `name` in the parent. It's the only prop with a setter; `Environment.assign` tries the setter, so other props still give `props are read-only`. A component that doesn't declare the prop gets a warning: `m-model="name" needs the component to declare a "modelValue" prop`.
+- Weighed: Vue's `modelValue` prop plus an `update:modelValue` event (needs C3, and a computed with a setter in every component).
+- **Typing:** `PropsOf` still makes every prop read-only, so writing the model prop in `setup()` is a type error; a `model: true` option on the prop could make it writable when needed.
+- Verified with 45 checks (every control, the modifiers, composition, components, and the sign-in page end to end).
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*

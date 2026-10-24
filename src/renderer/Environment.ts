@@ -55,8 +55,8 @@ export default class Environment {
   }
 
   // `name = value`. A local name is simply replaced. A binding must be a ref, which is written through
-  // `.value` (as in Vue). Anything else setup() returned can't be replaced, since nothing would notice;
-  // a computed value is read-only, and so are props: they belong to the parent.
+  // `.value` (as in Vue). Anything else setup() returned can't be replaced, since nothing would notice,
+  // and a computed value is read-only.
   assign(identifier: ScriptIdentifier, value: unknown) {
     const { name, start } = identifier;
 
@@ -83,8 +83,14 @@ export default class Environment {
       return;
     }
 
-    if(Object.hasOwn(this.props, name))
-      throw new TypeError(`Can't assign to "${name}": props are read-only (at ${start}).`);
+    // Props belong to the parent, so they're read-only, except one that m-model on the tag fills: writing
+    // it writes the parent's value (C4).
+    if(Object.hasOwn(this.props, name)) {
+      if(!Reflect.set(this.props, name, value))
+        throw new TypeError(`Can't assign to "${name}": props are read-only (at ${start}).`);
+
+      return;
+    }
 
     throw new ReferenceError(`"${name}" isn't defined by setup() or props (at ${start}).`);
   }

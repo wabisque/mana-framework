@@ -1,12 +1,22 @@
-import type { ApplicationMount, Component } from "#!";
+import type {
+  ApplicationMount,
+  ApplicationPlugin,
+  Component,
+  InjectionKey,
+} from "#!";
 import { registerApp, unregisterApp } from "#internal/debug";
 import { normaliseTag } from "#internal/element";
+import { provide } from "#internal/injection";
+import { within } from "#internal/tracking";
+import { Scope } from "#reactivity";
 import { ComponentEntity } from "#renderer";
 
 export default class Application {
   private readonly rootComponent: Component;
   private readonly components;
   private mounted: ApplicationMount | null;
+  private readonly plugins;
+  private readonly scope;
 
   get isMounted() {
     return !!this.mounted;
@@ -16,6 +26,12 @@ export default class Application {
     this.rootComponent = rootComponent;
     this.components = new Map<string, Component>();
     this.mounted = null;
+    this.plugins = new Set<ApplicationPlugin>();
+
+    // The app's own scope: what app.provide() gives lives here, and the root component is created in it,
+    // so inject() finds it from any component. It's made outside whatever scope is current, so an app
+    // created inside a component doesn't belong to that component.
+    this.scope = within(null, () => new Scope());
   }
 
   // Registers a component for every template in the app, after each template's local ones.
@@ -26,6 +42,28 @@ export default class Application {
       console.warn(`[mana] A component named "${name}" is already registered; replacing it.`);
 
     this.components.set(key, definition);
+
+    return this;
+  }
+
+  // Makes `value` available to every component in the app, through inject() (C6).
+  provide<T>(key: InjectionKey<T>, value: T) {
+    this.scope.run(() => provide(key, value));
+
+    return this;
+  }
+
+  // Lets a plugin set itself up on the app (the router provides itself and registers its components).
+  // A plugin is installed once; using it again only warns.
+  use(plugin: ApplicationPlugin) {
+    if(this.plugins.has(plugin)) {
+      console.warn("[mana] This plugin is already installed.");
+
+      return this;
+    }
+
+    this.plugins.add(plugin);
+    plugin.install(this);
 
     return this;
   }
@@ -44,7 +82,7 @@ export default class Application {
       return void console.warn(`[mana] Mount target "${target}" was not found.`);
 
     const template = this.rootComponent.template ?? targetElement.innerHTML;
-    const entity = new ComponentEntity(this.rootComponent, { globals: this.components }, { usage: { template } });
+    const entity = this.scope.run(() => new ComponentEntity(this.rootComponent, { globals: this.components }, { usage: { template } }));
     const entrails = [...targetElement.children];
 
     targetElement.textContent = "";

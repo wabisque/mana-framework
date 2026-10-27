@@ -3,7 +3,7 @@ import { reactive } from "#internal/reactive";
 import type { TemplateArtefact } from "#parser";
 import { Effect } from "#reactivity";
 import type { RenderScope } from "#renderer";
-import Entity from "#renderer/Entity";
+import ArtefactEntity from "#renderer/ArtefactEntity";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
 
@@ -11,8 +11,7 @@ import Renderer from "#renderer/Renderer";
 // slot ("default" when left out). The content is built in the scope it was written in, the parent's.
 // With no content for it, the slot shows its own children instead (the fallback), in the component's
 // scope. Like `<template>`, it has no element of its own: its entities go where it stands.
-export default class SlotEntity extends Entity {
-  private readonly children: Entity[];
+export default class SlotEntity extends ArtefactEntity {
   private readonly effects: Effect[];
 
   // A scoped slot passes its other attributes to the content as props (`<slot :item="row">`, then
@@ -63,19 +62,8 @@ export default class SlotEntity extends Entity {
     this.children = Renderer.exec(content.nodes, { ...content.scope, environment });
   }
 
-  override get entities() {
-    return this.children;
-  }
-
-  mount(parent: ParentNode, anchor: Node | null = null) {
-    for(const child of this.children)
-      child.mount(parent, anchor);
-  }
-
-  unmount() {
-    for(const child of this.children)
-      child.unmount();
-
+  // The props of a scoped slot stop following the component once the content is out.
+  protected override release() {
     for(const effect of this.effects)
       effect.dispose();
   }

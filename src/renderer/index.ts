@@ -16,17 +16,20 @@ import type {
 import type Entity from "#renderer/Entity";
 import type Environment from "#renderer/Environment";
 
+export { default as ArtefactEntity } from "#renderer/ArtefactEntity";
 export { default as CommentEntity } from "#renderer/CommentEntity";
 export { default as ComponentEntity } from "#renderer/ComponentEntity";
 export { default as ConditionalEntity } from "#renderer/ConditionalEntity";
+export { default as DynamicEntity } from "#renderer/DynamicEntity";
 export { default as ElementEntity } from "#renderer/ElementEntity";
-export { default as ForEntity } from "#renderer/ForEntity";
 export { default as Entity } from "#renderer/Entity";
 export { default as Environment } from "#renderer/Environment";
 export { default as Evaluator } from "#renderer/Evaluator";
 export { default as InterpolationEntity } from "#renderer/InterpolationEntity";
+export { default as ListEntity } from "#renderer/ListEntity";
 export { default as Renderer } from "#renderer/Renderer";
 export { default as SlotEntity } from "#renderer/SlotEntity";
+export { default as TagEntity } from "#renderer/TagEntity";
 export { default as TemplateEntity } from "#renderer/TemplateEntity";
 export { default as TextEntity } from "#renderer/TextEntity";
 

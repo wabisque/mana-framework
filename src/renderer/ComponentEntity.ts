@@ -31,14 +31,14 @@ import type {
   SlotContent,
   SlotMap,
 } from "#renderer";
-import Entity from "#renderer/Entity";
 import Environment from "#renderer/Environment";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
+import TagEntity from "#renderer/TagEntity";
 
 // One use of a component: the instance R1 describes. It runs the definition's setup() once and renders
 // its template in a render scope of its own, so the template sees *its* bindings and components.
-export default class ComponentEntity extends Entity {
+export default class ComponentEntity extends TagEntity {
   // The instance's props (C2). Each declared prop is a signal behind a getter, so reading one is
   // tracked and nothing can assign to it. Its value comes from the tag: a plain attribute gives text, and
   // `:prop` is an effect that evaluates the expression where the tag was written, so it stays live.
@@ -414,7 +414,6 @@ export default class ComponentEntity extends Entity {
   readonly usage;
 
   private readonly bindings: ComponentBindings;
-  private readonly children: Entity[];
   private readonly listeners: ComponentListener[];
   private readonly props: ComponentProps;
   private readonly scope: Scope;
@@ -500,10 +499,6 @@ export default class ComponentEntity extends Entity {
     }, definition.inheritAttrs === false ? [] : passed, tag)));
   }
 
-  override get entities() {
-    return this.children;
-  }
-
   // What the console tools show (`__MANA__`). `state` and `props` are made once per instance, the first
   // time they're asked for; see views().
   inspect(): Omit<ComponentSnapshot, "children"> {
@@ -521,12 +516,9 @@ export default class ComponentEntity extends Entity {
       child.mount(parent, anchor);
   }
 
-  // Takes the DOM out and disposes the scope, which stops every effect the instance owns (R9), the
+  // Once its DOM is out, the scope is disposed, which stops every effect the instance owns (R9), the
   // effects keeping its props live included. Its listeners go too, so a late emit() reaches nobody.
-  unmount() {
-    for(const child of this.children)
-      child.unmount();
-
+  protected override release() {
     this.scope.dispose();
     this.listeners.length = 0;
   }

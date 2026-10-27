@@ -1,3 +1,5 @@
+import type { default as Application } from "#/Application";
+import type { Scope } from "#reactivity";
 import type { Entity } from "#renderer";
 
 export { default as Application } from "#/Application";
@@ -6,6 +8,12 @@ export * from "#parser";
 export * from "#reactivity";
 export * from "#renderer";
 export * from "#utilities";
+
+// What app.use() takes: something that sets itself up on an app, such as the router, which provides itself
+// and registers <router-view> and <router-link>.
+export interface ApplicationPlugin {
+  install(app: Application): void;
+}
 
 // Everything that only exists while the app is mounted, kept together so one check covers all of it.
 export interface ApplicationMount {
@@ -126,3 +134,10 @@ export type PropType = (abstract new (...args: never[]) => unknown) | BigIntCons
 
 // What setup() hands its template: refs, reactive objects, functions and plain values, by name.
 export type ComponentBindings = Readonly<Record<string, unknown>>;
+
+// A key for provide() and inject(), made by injectionKey(). `T` is the type of what's provided under it.
+// `values` holds what each providing scope gave it; it's the key's own storage, not for use elsewhere.
+export interface InjectionKey<T> {
+  readonly description: string;
+  readonly values: WeakMap<Scope, T>;
+}

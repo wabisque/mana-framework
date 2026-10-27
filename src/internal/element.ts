@@ -1,3 +1,5 @@
+import { isMember, setOf } from "#internal/core";
+
 // The tags HTML treats as void: they have no closing tag and no children.
 export const VOID_HTML_TAGS = new Set([
   "area",
@@ -18,15 +20,17 @@ export const VOID_HTML_TAGS = new Set([
   "frame",
 ]);
 
-// The built-in components (artefacts): `<template>` (a group of nodes with no element of its own) and
-// `<slot>` (where a component shows the content its tag was given, C9). Only these exact lowercase names.
-export const ARTEFACT_TAGS: ReadonlySet<string> = new Set([
+// The built-in components (artefacts): `<component>` (renders whichever component its `is` names),
+// `<template>` (a group of nodes with no element of its own) and `<slot>` (where a component shows the
+// content its tag was given, C9). Only these exact lowercase names.
+export const ARTEFACT_TAGS = setOf([
+  "component",
   "slot",
   "template",
 ]);
 
 export function isArtefactTag(name: string) {
-  return ARTEFACT_TAGS.has(name);
+  return isMember(ARTEFACT_TAGS, name);
 }
 
 export function isHTMLTag(name: string) {

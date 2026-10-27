@@ -16,12 +16,11 @@ import type {
   RenderScope,
   TagUsage,
 } from "#renderer";
-import Entity from "#renderer/Entity";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
+import TagEntity from "#renderer/TagEntity";
 
-export default class ElementEntity extends Entity {
-  private readonly children;
+export default class ElementEntity extends TagEntity {
   private readonly effects: Effect[];
   private readonly listeners;
   private readonly observers: MutationObserver[];
@@ -63,10 +62,6 @@ export default class ElementEntity extends Entity {
     }
   }
 
-  override get entities() {
-    return this.children;
-  }
-
   mount(parent: ParentNode, anchor: Node | null = null) {
     parent.insertBefore(this.root, anchor);
   }
@@ -76,10 +71,7 @@ export default class ElementEntity extends Entity {
   }
 
   // Once taken out, the element is done: its bindings stop and its listeners are removed at once.
-  unmount() {
-    for(const child of this.children)
-      child.unmount();
-
+  protected override release() {
     this.root.remove();
     this.listeners.abort();
 

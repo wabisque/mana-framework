@@ -6,7 +6,9 @@ import type { Disposable } from "#reactivity";
 export default class Scope implements Disposable {
   private disposed;
   private readonly owned;
-  private readonly parent;
+
+  // The scope it was created in, if any. inject() climbs these to find a provider (C6).
+  readonly parent;
 
   constructor() {
     this.disposed = false;

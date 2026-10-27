@@ -1,5 +1,6 @@
+import { isMember, unreachable } from "#internal/core";
 import { resolveComponent } from "#internal/component";
-import { isHTMLTag } from "#internal/element";
+import { ARTEFACT_TAGS, isHTMLTag } from "#internal/element";
 import type { TemplateNode, TemplateNodeMap, TemplateTag } from "#parser";
 import { TemplateParser } from "#parser";
 import type {
@@ -11,20 +12,34 @@ import type {
 import CommentEntity from "#renderer/CommentEntity";
 import ComponentEntity from "#renderer/ComponentEntity";
 import ConditionalEntity from "#renderer/ConditionalEntity";
+import DynamicEntity from "#renderer/DynamicEntity";
 import ElementEntity from "#renderer/ElementEntity";
-import ForEntity from "#renderer/ForEntity";
 import InterpolationEntity from "#renderer/InterpolationEntity";
+import ListEntity from "#renderer/ListEntity";
 import SlotEntity from "#renderer/SlotEntity";
 import TemplateEntity from "#renderer/TemplateEntity";
 import TextEntity from "#renderer/TextEntity";
 
 export default class Renderer {
   private static readonly builders: EntityBuilderMap = {
-    // The built-in components: `<slot>` (C9) and `<template>`.
-    artefact(node, scope) {
-      return node.startTag.tagName == "slot"
-        ? new SlotEntity(node, scope)
-        : new TemplateEntity(node, scope);
+    // The built-in components: `<component :is>`, `<slot>` (C9) and `<template>`. Only `<component>`
+    // takes what a component passes on, since it renders a component or an element in its place.
+    artefact(node, scope, inherited) {
+      const { tagName } = node.startTag;
+
+      if(!isMember(ARTEFACT_TAGS, tagName))
+        throw new Error(`<${tagName}> isn't a built-in component.`);
+
+      switch(tagName) {
+        case "component":
+          return new DynamicEntity(node, scope, inherited);
+        case "slot":
+          return new SlotEntity(node, scope);
+        case "template":
+          return new TemplateEntity(node, scope);
+        default:
+          return unreachable(tagName);
+      }
     },
     comment(node) {
       return new CommentEntity(node.content);
@@ -74,7 +89,7 @@ export default class Renderer {
   // m-for becomes a list of rows (R7); inside an m-if chain, the branch is decided first, as in Vue.
   static node(node: TemplateNode, scope: RenderScope, inherited: readonly InheritedParameters[]): Entity {
     if((node.type == "artefact" || node.type == "component" || node.type == "element") && Renderer.loops(node))
-      return new ForEntity(node, scope, inherited);
+      return new ListEntity(node, scope, inherited);
 
     return Renderer.build(node.type, node, scope, inherited);
   }
@@ -96,8 +111,9 @@ export default class Renderer {
     const { nodes } = TemplateParser.exec(template);
     const roots = nodes.filter(node => node.type != "comment" && (node.type != "text" || node.content.trim()));
     const [root] = roots;
-    // An m-for root is several rows, so it doesn't count as a single root.
-    const element = root?.type == "element" || root?.type == "component" ? root : null;
+    // An m-for root is several rows, so it doesn't count as a single root. `<component :is>` stands for
+    // the component or element it renders, so it counts as one.
+    const element = root?.type == "element" || root?.type == "component" || (root?.type == "artefact" && root.startTag.tagName == "component") ? root : null;
     const single = roots.length == 1 && (root?.type == "conditional" || (element != null && !Renderer.loops(element)));
 
     if(!single && inherited.some(group => group.parameters.length)) {

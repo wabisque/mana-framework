@@ -38,10 +38,10 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
   - `TemplateTagHead` (the start tag and parameters) is what the stage holds until the tag's `>`.
   - The lexer doesn't produce `artefact` yet.
   - An `m-if` chain is grouped, once the template is parsed, into a `conditional` node whose `branches` each hold a tag and the directive that decides it (R6).
-- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes, keeps `:attr` bindings live (R4) and listens for `@event` (R5) and keeps a form control in step with `m-model` (R8)), `ConditionalEntity` (an `m-if` chain, R6) and `ComponentEntity`.
+- **Renderer** (`src/renderer/`) — `Renderer.exec(templateOrNodes, scope)` builds entities against a `RenderScope`: the owning component's local registry plus the app-wide one, and later the `setup()` bindings. The entities are `TextEntity`, `CommentEntity`, `InterpolationEntity`, `ElementEntity` (sets static attributes, keeps `:attr` bindings live (R4) and listens for `@event` (R5) and keeps a form control in step with `m-model` (R8)), `ConditionalEntity` (an `m-if` chain, R6), `ListEntity` (an `m-for` list, R7), `ComponentEntity`, and the artefacts `SlotEntity` (C9), `TemplateEntity` and `DynamicEntity` (`<component :is>`).
+  - **Hierarchy (2026-10-27):** `TagEntity` is the base of everything written as a tag (`ElementEntity`, `ComponentEntity`, `ArtefactEntity`); it holds `children`, and its `unmount()` takes them out, then calls `release()` for what the tag holds itself. `ArtefactEntity` is the base of the built-in components; having no element of its own, it mounts its children where it stands.
   - A component node is looked up (local first, then app-wide). If it isn't registered, it falls back to an element.
-  - Each `ComponentEntity` renders its definition's template in a new scope, builds its props from the tag's parameters (C2), passes the rest on to its root (C10), and keeps its children unused until C9.
-  - Artefacts throw "unimplemented".
+  - Each `ComponentEntity` renders its definition's template in a new scope, builds its props from the tag's parameters (C2), passes the rest on to its root (C10), and gives its children to its slots (C9).
 - **Where code lives.** Everything is defined either in a main folder (`parser/`, `renderer/`, `reactivity/`, and the core at the top of `src/`) or in `src/internal/`.
   - `src/utilities/` only exposes things to code outside the package, with one file per main folder: `core.ts`, `parser.ts`, `renderer.ts` and `reactivity.ts`. Each re-exports selected names from `internal/`, and nothing inside the package imports from `#utilities`.
   - `#internal/*` is an import path only, not one of the package's public exports.
@@ -70,7 +70,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-10-24): the open framework problems before the dashboard and routing are solved.** Four groups: expressions (R10), component plumbing (C10, C3, C9), lists (R7), and the loose ends (spread `m-bind`, `$attrs`, `m-on` with an object, dynamic arguments, key and mouse modifiers, checkbox and option values, a writable model prop).
 
-**Next:** Wesley goes through the codebase to familiarise himself with it. Then the dashboard and routing: routing and guards (C5), shared state (C6), rendering outside a component (C7), and the Auth questions A1–A8. Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
+**Progress (2026-10-27):** routing (C5) has started. Decided: the router lives in mana's core (`src/router/`, exported next to `createApp`; it can move to its own package later), uses the History API, reaches components through provide/inject, and renders through `<component :is>`. Step 1 is done: `provide()`/`inject()`/`injectionKey()`, `app.provide()`, `app.use(plugin)`, and `<component :is>`.
+
+**Next:** the router itself (step 2: `createRouter`, `<router-view>`, `<router-link>`, `useRouter()`/`useRoute()`), then guards and the current user with Create account and the landing page (step 3). After that, the dashboard and the rest of: routing and guards (C5), shared state (C6), rendering outside a component (C7), and the Auth questions A1–A8. Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -113,7 +115,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | C3 | How does a component communicate upward to its parent? **Decided** (`emits` and `emit()`) — see log. | Auth |
 | C4 | Should two-way binding work on custom components — and if so, by what mechanism? **Decided** (a linked prop) — see log. | Auth |
 | C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? | Auth |
-| C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? | Auth |
+| C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? **Partly decided** — `provide()`/`inject()` with typed keys (`injectionKey<T>()`), in setup and on the app; see C5/C6 in the log. | Auth |
 | C7 | How does content render outside its component's position in the DOM (modals, toasts)? | Auth |
 | C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? **Decided** — in the framework, described by `m-on`'s definition: Vue's event, key, system-key and mouse-button modifiers, and any key in kebab-case — see R5 and the loose ends in the log. | Auth |
 | C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? **Decided** (slots) — see log. | Auth |
@@ -438,7 +440,7 @@ As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTE
 
 - **Reactive arrays, Maps and Sets** (`internal/reactive.ts`). Arrays use per-key signals like objects; writing methods (`push`, `splice`, `sort`…) run untracked, in one batch (an effect that pushes doesn't depend on `length`); a write that changes the length notifies `length` and the removed indices; `includes`/`indexOf` also find raw objects. Maps and Sets have every method replaced by a tracking one (`get`/`has` by key, `size` and loops by collection), with values coming out reactive. Raw values are stored, never proxies (`toRaw`).
 - **`m-for="item in list"`**, `(item, index)`, `(value, key, index)`, `in` or `of`: `syntax: "iteration"` in the table, read by the stage into a `ScriptIteration`. It loops over arrays, Maps, Sets and other iterables, strings, numbers (1 to n) and plain objects (`iterationEntries`).
-- **Rows** (`ForEntity`): one effect reads the list and brings the rows in line, matched by `:key` (or index). A row whose key remains with the same named values keeps its DOM and state and is moved; others are built fresh in a scope of their own. `key` is reserved in `m-bind`'s definition (never on an element, a prop or a root). Duplicate keys warn. A row that names the index is rebuilt when its index changes (row names are plain values).
+- **Rows** (`ListEntity`, named `ForEntity` until 2026-10-27): one effect reads the list and brings the rows in line, matched by `:key` (or index). A row whose key remains with the same named values keeps its DOM and state and is moved; others are built fresh in a scope of their own. `key` is reserved in `m-bind`'s definition (never on an element, a prop or a root). Duplicate keys warn. A row that names the index is rebuilt when its index changes (row names are plain values).
 - **With other features:** `m-if` with `m-for` decides the branch first (as in Vue 3); `<template m-for>`; components in a loop; an `m-for` root counts as several roots; a select shows its value again when an `m-for` over its options changes (a MutationObserver).
 - Verified with 50 checks.
 
@@ -453,6 +455,16 @@ As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTE
 - **Control values (R8):** `:true-value`/`:false-value` (not shown on the element), and a bound `:value` kept as it is for checkboxes, radios and options, compared with `looseEqual`, so they can stand for numbers or objects.
 - **`model: true`** on a prop makes it writable in `PropsOf`; without m-model it keeps its own value, like `defineModel()`.
 - Verified with 20 + 31 checks and type tests.
+
+### C5 / C6 — Routing, step 1: provide/inject and dynamic components
+*Decided 2026-10-27.*
+
+- **Where the router lives:** in mana's core, in a `src/router/` main folder, exported next to `createApp`; it can be extracted to its own package later. **URLs:** the History API (`/register`); Vite already falls back to `index.html`, and a production host needs the same rule. **Access:** provide/inject. **Rendering:** `<router-view>` is built on `<component :is>`.
+- **provide/inject** (`internal/injection.ts`): `injectionKey<T>(description)` makes a typed key that stores its own values (a `WeakMap<Scope, T>`), so `inject()` returns a `T` without a cast; string keys aren't supported. `provide(key, value)` stores under the current scope; `inject(key, fallback?)` looks from the current scope up through `Scope.parent` to the app, so components built later (m-if, m-for) and slot content find their providers. A component sees what it provided itself (unlike Vue). Missing keys give the fallback, or `undefined` with a warning; both warn outside `setup()`.
+- **The app** has a scope of its own, made outside any current scope: `app.provide()` stores there and the root component is created in it. `app.use(plugin)` calls `plugin.install(app)` once (`ApplicationPlugin`).
+- **`<component :is>`** (`DynamicEntity`, an artefact): `is` follows C1's rules — an HTML tag's name is that element, any other name a component (local, then app-wide), a definition is used as it is, `null` renders nothing, an unknown name renders an element with a warning. It rebuilds only when `is` names something else, keeps an anchor comment, and builds each target in a scope of its own. Its other parameters and children go to the target (props, listeners, fallthrough, slots, `<template #name>` inside it). As a component's single root, it passes the component's attributes on.
+- **Typed artefacts:** `ARTEFACT_TAGS` is built with `setOf()`, and the renderer's artefact builder switches over it (`isMember`, `unreachable`).
+- Verified with 25 checks (`dynamic.mjs`) and every earlier suite.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*

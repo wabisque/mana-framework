@@ -2,12 +2,12 @@ import { mergeClass, mergeStyle } from "#internal/attribute";
 import type { FormControl } from "#internal/control";
 import { formControl, toNumber, trim } from "#internal/control";
 import {
-  button,
-  exactly,
-  holding,
+  eventButton,
+  eventExactly,
+  eventHolding,
   isOwnEvent,
-  key,
-  namedKey,
+  eventKey,
+  eventNamedKey,
   preventDefault,
   stopPropagation,
 } from "#internal/event";
@@ -27,7 +27,7 @@ import type {
 } from "#parser";
 
 // The single source of truth: add a directive here and its token type follows.
-export const DEFINITIONS = {
+export const DIRECTIVE_DEFINITIONS = {
   bind: {
     argument: "optional",
     value: "required",
@@ -99,24 +99,24 @@ export const DEFINITIONS = {
       self: { guard: isOwnEvent },
       stop: { guard: stopPropagation },
       // Keys (C8).
-      delete: { guard: key("Delete", "Backspace") },
-      down: { guard: key("ArrowDown") },
-      enter: { guard: key("Enter") },
-      esc: { guard: key("Escape") },
-      space: { guard: key(" ") },
-      tab: { guard: key("Tab") },
-      up: { guard: key("ArrowUp") },
+      delete: { guard: eventKey("Delete", "Backspace") },
+      down: { guard: eventKey("ArrowDown") },
+      enter: { guard: eventKey("Enter") },
+      esc: { guard: eventKey("Escape") },
+      space: { guard: eventKey(" ") },
+      tab: { guard: eventKey("Tab") },
+      up: { guard: eventKey("ArrowUp") },
       // System keys, and mouse buttons (the arrow keys too, for `.left` and `.right`).
-      alt: { guard: holding("alt") },
-      ctrl: { guard: holding("ctrl") },
-      meta: { guard: holding("meta") },
-      shift: { guard: holding("shift") },
-      exact: { guard: exactly },
-      left: { guard: button(0, "ArrowLeft") },
-      middle: { guard: button(1, null) },
-      right: { guard: button(2, "ArrowRight") },
+      alt: { guard: eventHolding("alt") },
+      ctrl: { guard: eventHolding("ctrl") },
+      meta: { guard: eventHolding("meta") },
+      shift: { guard: eventHolding("shift") },
+      exact: { guard: eventExactly },
+      left: { guard: eventButton(0, "ArrowLeft") },
+      middle: { guard: eventButton(1, null) },
+      right: { guard: eventButton(2, "ArrowRight") },
     },
-    anyModifier: namedKey,
+    anyModifier: eventNamedKey,
     syntax: "body",
     distinct: "modifiers",
     handler: {
@@ -139,66 +139,39 @@ export const DEFINITIONS = {
   },
 } as const satisfies Record<string, DirectiveDefinition>;
 
-export const ALIASES = {
+export const DIRECTIVE_ALIASES = {
   ":": "bind",
   "@": "on",
   "#": "slot",
 } as const satisfies Record<string, DirectiveName>;
 
-export const ALIAS_PATTERN = `(?:${Object
-  .keys(ALIASES)
+export const DIRECTIVE_ALIAS_PATTERN = `(?:${Object
+  .keys(DIRECTIVE_ALIASES)
   .map(alias => RegExp.escape(alias))
   .join("|")})`;
 // A name or argument: kebab-case or camelCase. It must end where the segment does, or `:viewBox` would
 // stop at "view" (the kebab-case alternative) and leave "Box" behind.
-export const SEGMENT_PATTERN = String.raw`(?:[a-z$][a-z\d$]*(?:-[a-z\d$]+)*|[A-Za-z$_][\w$]+)(?![\w$-])`;
-export const END_PATTERN = String.raw`(?<modifiers>(?:\.[^\s"'\`=/>.]+)*)(?:\s*=\s*(?<quote>["'\`]?))?`;
-export const STANDARD_PATTERN = String.raw`^\s+(?:(?<alias>${ALIAS_PATTERN})(?<argument>${SEGMENT_PATTERN})|m-(?<name>${SEGMENT_PATTERN})(?::(?<argument>${SEGMENT_PATTERN}))?)${END_PATTERN}`;
-export const DYNAMIC_PATTERN = String.raw`^\s+(?:(?<alias>${ALIAS_PATTERN})|m-(?<name>${SEGMENT_PATTERN}):)\[`;
+export const DIRECTIVE_SEGMENT_PATTERN = String.raw`(?:[a-z$][a-z\d$]*(?:-[a-z\d$]+)*|[A-Za-z$_][\w$]+)(?![\w$-])`;
+export const DIRECTIVE_END_PATTERN = String.raw`(?<modifiers>(?:\.[^\s"'\`=/>.]+)*)(?:\s*=\s*(?<quote>["'\`]?))?`;
+export const DIRECTIVE_STANDARD_PATTERN = String.raw`^\s+(?:(?<alias>${DIRECTIVE_ALIAS_PATTERN})(?<argument>${DIRECTIVE_SEGMENT_PATTERN})|m-(?<name>${DIRECTIVE_SEGMENT_PATTERN})(?::(?<argument>${DIRECTIVE_SEGMENT_PATTERN}))?)${DIRECTIVE_END_PATTERN}`;
+export const DIRECTIVE_DYNAMIC_PATTERN = String.raw`^\s+(?:(?<alias>${DIRECTIVE_ALIAS_PATTERN})|m-(?<name>${DIRECTIVE_SEGMENT_PATTERN}):)\[`;
 
 // What a criterion lets a slot hold: required → always there, forbidden → always null, optional → either.
 // The extract a value slot holds: narrowed to the accepted node types when the definition lists them.
 export type DirectiveValue<TDefinition> = TDefinition extends { syntax: "body" }
   ? ScriptExtract<ScriptBody | ScriptNode>
-  : TDefinition extends { syntax: "iteration" }
+  : (TDefinition extends { syntax: "iteration" }
     ? ScriptExtract<ScriptIteration>
-    : TDefinition extends { accepts: readonly (infer TType)[] }
-      ? ScriptExtract<Extract<ScriptNode, { type: TType }>>
-      : ScriptExtract;
+    : (TDefinition extends { accepts: readonly (infer TType)[] }
+      ? ScriptExtract<Extract<ScriptNode, { type: TType }>> : ScriptExtract));
 
 export type DirectiveSlot<TCriterion extends DirectiveCriterion, TContent> =
   TCriterion extends "required" ? TContent
-  : TCriterion extends "forbidden" ? null
-  : TContent | null;
+    : (TCriterion extends "forbidden" ? null : TContent | null);
 
-// Only a "body" directive may hold a body; an expression must be one of the accepted types.
-export function fitsValue(definition: DirectiveDefinition, value: ScriptExtract<ScriptValue> | null) {
-  if(!value)
-    return true;
+export type DirectiveAlias = keyof typeof DIRECTIVE_ALIASES;
 
-  if(value.node.type == "body")
-    return definition.syntax == "body";
-
-  if(value.node.type == "iteration")
-    return definition.syntax == "iteration";
-
-  return !definition.accepts || definition.accepts.includes(value.node.type);
-}
-
-export function fits(criterion: DirectiveCriterion, slot: unknown) {
-  switch(criterion) {
-    case "required":
-      return slot != null;
-    case "forbidden":
-      return slot == null;
-    case "optional":
-      return true;
-  }
-}
-
-export type DirectiveAlias = keyof typeof ALIASES;
-
-export type DirectiveName = keyof typeof DEFINITIONS;
+export type DirectiveName = keyof typeof DIRECTIVE_DEFINITIONS;
 
 // One token type per built-in directive, worked out from its definition.
 // TemplateBuiltinDirective<"if"> has `argument: null` and `value: ScriptExtract`, because DEFINITIONS says so.
@@ -206,9 +179,9 @@ export type BuiltinDirective<TName extends DirectiveName = DirectiveName> = {
   [TKey in TName]: SourceSpan & {
     type: "directive";
     name: TKey;
-    argument: DirectiveSlot<(typeof DEFINITIONS)[TKey]["argument"], string>;
-    dynamic: DirectiveSlot<(typeof DEFINITIONS)[TKey]["argument"], ScriptExtract>;
-    value: DirectiveSlot<(typeof DEFINITIONS)[TKey]["value"], DirectiveValue<(typeof DEFINITIONS)[TKey]>>;
+    argument: DirectiveSlot<(typeof DIRECTIVE_DEFINITIONS)[TKey]["argument"], string>;
+    dynamic: DirectiveSlot<(typeof DIRECTIVE_DEFINITIONS)[TKey]["argument"], ScriptExtract>;
+    value: DirectiveSlot<(typeof DIRECTIVE_DEFINITIONS)[TKey]["value"], DirectiveValue<(typeof DIRECTIVE_DEFINITIONS)[TKey]>>;
     modifiers: TemplateDirectiveModifiers;
     isCustom: false;
   }
@@ -272,17 +245,18 @@ export interface DirectiveAttribute {
   reserved?: readonly string[];
 }
 
-// Combines a plain attribute's written value with the bound value into what the element gets;
-// null removes the attribute.
-export type AttributeMerger = (written: string, bound: unknown) => string | null;
+// Puts an attribute every source adds to (`class`, `style`) on one element. It's made once per element;
+// the function it returns is given every source's value, in order, whenever one of them changes, and
+// changes only what differs from its last call, so what anything else put on the element stays.
+export type AttributeMerger = (element: Element & ElementCSSInlineStyle) => (values: readonly unknown[]) => void;
 
 export type DirectiveGroup = {
-  [TKey in DirectiveName]: (typeof DEFINITIONS)[TKey] extends { group: infer TGroup extends string } ? TGroup : never
+  [TKey in DirectiveName]: (typeof DIRECTIVE_DEFINITIONS)[TKey] extends { group: infer TGroup extends string } ? TGroup : never
 }[DirectiveName];
 
 // The directives in one group: GroupedDirectiveName<"selection"> is "else" | "elseIf" | "if".
 export type GroupedDirectiveName<TGroup extends DirectiveGroup> = {
-  [TKey in DirectiveName]: (typeof DEFINITIONS)[TKey] extends { group: TGroup } ? TKey : never
+  [TKey in DirectiveName]: (typeof DIRECTIVE_DEFINITIONS)[TKey] extends { group: TGroup } ? TKey : never
 }[DirectiveName];
 
 // A host can narrow the directive's argument criterion, and (for elements) limit the tags.
@@ -295,10 +269,35 @@ export type DirectiveHosts = { readonly [TKind in TemplateTagKind]?: DirectiveHo
 
 export type DirectiveCriterion = "forbidden" | "optional" | "required";
 
+// Only a "body" directive may hold a body; an expression must be one of the accepted types.
+export function directiveValueFits(definition: DirectiveDefinition, value: ScriptExtract<ScriptValue> | null) {
+  if(!value)
+    return true;
+
+  if(value.node.type == "body")
+    return definition.syntax == "body";
+
+  if(value.node.type == "iteration")
+    return definition.syntax == "iteration";
+
+  return !definition.accepts || definition.accepts.includes(value.node.type);
+}
+
+export function directiveSlotFits(criterion: DirectiveCriterion, slot: unknown) {
+  switch(criterion) {
+    case "required":
+      return slot != null;
+    case "forbidden":
+      return slot == null;
+    case "optional":
+      return true;
+  }
+}
+
 // Checks a directive against the tag it sits on. Lexing can't do this: a directive is read on its own,
 // so the stage calls it once the whole tag is known.
 export function assertDirectiveHost(directive: BuiltinDirective, startTag: TemplateStartTag) {
-  const definition: DirectiveDefinition = DEFINITIONS[directive.name];
+  const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS[directive.name];
 
   if(!definition.hosts)
     return;
@@ -308,7 +307,7 @@ export function assertDirectiveHost(directive: BuiltinDirective, startTag: Templ
   if(!host || (host.tags && !host.tags.includes(startTag.tagName)))
     throw new Error(`${directiveLabel(directive.name)} isn't supported on <${startTag.tagName}> (at ${directive.start}).`);
 
-  if(host.argument && !fits(host.argument, directive.argument ?? directive.dynamic))
+  if(host.argument && !directiveSlotFits(host.argument, directive.argument ?? directive.dynamic))
     throw new Error(`${directiveLabel(directive.name)} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tagName}> (at ${directive.start}).`);
 }
 
@@ -318,14 +317,13 @@ export function attributeMerger(definition: DirectiveDefinition, argument: strin
   const merges = definition.attribute?.merges;
 
   return merges && Object.hasOwn(merges, argument)
-    ? merges[argument] ?? null
-    : null;
+    ? (merges[argument] ?? null) : null;
 }
 
 // Whether an attribute name is one the framework keeps for itself (`key`): never put on an element, passed
 // on to a component's root or made a prop.
 export function isReservedAttribute(name: string) {
-  const { attribute }: DirectiveDefinition = DEFINITIONS.bind;
+  const { attribute }: DirectiveDefinition = DIRECTIVE_DEFINITIONS.bind;
 
   return attribute?.reserved?.includes(name) ?? false;
 }
@@ -344,7 +342,7 @@ export function assertTagParameters(parameters: readonly TemplateParameter[]) {
 
   for(const parameter of parameters) {
     if(parameter.type == "directive" && !parameter.isCustom) {
-      const { group }: DirectiveDefinition = DEFINITIONS[parameter.name];
+      const { group }: DirectiveDefinition = DIRECTIVE_DEFINITIONS[parameter.name];
       const other = group == null ? null : groups.get(group);
 
       if(other)
@@ -374,7 +372,7 @@ function repeatKey(parameter: TemplateParameter) {
   if(parameter.type == "attribute")
     return `attribute:${parameter.key}`;
 
-  const definition: DirectiveDefinition | null = parameter.isCustom ? null : DEFINITIONS[parameter.name];
+  const definition: DirectiveDefinition | null = parameter.isCustom ? null : DIRECTIVE_DEFINITIONS[parameter.name];
   const { argument } = parameter;
 
   if(definition?.attribute && argument != null && !attributeMerger(definition, argument))
@@ -397,15 +395,15 @@ function parameterLabel(parameter: TemplateParameter) {
 // Checks a draft against its directive's definition. The return type tells TypeScript
 // that a draft which passes *is* that directive's token, so no per-directive code is needed.
 export function conformsToDirective<TName extends DirectiveName>(name: TName, draft: TemplateDirectiveDraft): draft is BuiltinDirective<TName> {
-  const definition: DirectiveDefinition = DEFINITIONS[name];
+  const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS[name];
   // A dynamic argument (`:[name]`) counts as an argument.
   const argument = draft.argument ?? draft.dynamic;
   const empty = argument == null && draft.value == null;
 
   return draft.name == name
-    && fits(definition.argument, argument)
-    && fits(definition.value, draft.value)
-    && fitsValue(definition, draft.value)
+    && directiveSlotFits(definition.argument, argument)
+    && directiveSlotFits(definition.value, draft.value)
+    && directiveValueFits(definition, draft.value)
     && !(definition.argument == "optional" && definition.value == "optional" && empty)
     && (!definition.modifiers
       || Object
@@ -414,15 +412,15 @@ export function conformsToDirective<TName extends DirectiveName>(name: TName, dr
 }
 
 export function directiveDynamicRegex() {
-  return new RegExp(DYNAMIC_PATTERN);
+  return new RegExp(DIRECTIVE_DYNAMIC_PATTERN);
 }
 
 export function directiveEndRegex() {
-  return new RegExp(END_PATTERN);
+  return new RegExp(DIRECTIVE_END_PATTERN);
 }
 
 export function directiveStandardRegex() {
-  return new RegExp(STANDARD_PATTERN);
+  return new RegExp(DIRECTIVE_STANDARD_PATTERN);
 }
 
 // How a directive's value is parsed. Custom directives take an expression.
@@ -430,7 +428,7 @@ export function directiveSyntax(name: string): ScriptSyntax {
   if(!isDirectiveName(name))
     return "expression";
 
-  const definition: DirectiveDefinition = DEFINITIONS[name];
+  const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS[name];
 
   return definition.syntax ?? "expression";
 }
@@ -440,17 +438,17 @@ export function isGroupedDirective<TGroup extends DirectiveGroup>(parameter: Tem
   if(parameter.type != "directive" || parameter.isCustom)
     return false;
 
-  const definition: DirectiveDefinition = DEFINITIONS[parameter.name];
+  const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS[parameter.name];
 
   return definition.group == group;
 }
 
 export function isDirectiveAlias(alias: string): alias is DirectiveAlias {
-  return Object.hasOwn(ALIASES, alias);
+  return Object.hasOwn(DIRECTIVE_ALIASES, alias);
 }
 
 export function isDirectiveName(name: string): name is DirectiveName {
-  return Object.hasOwn(DEFINITIONS, name);
+  return Object.hasOwn(DIRECTIVE_DEFINITIONS, name);
 }
 
 // A directive as it's written, for messages: "elseIf" is m-else-if.
@@ -471,5 +469,5 @@ export function resolveDirectiveAlias(alias: string): DirectiveName {
   if(!isDirectiveAlias(alias))
     throw new Error(`Unknown directive alias: ${alias}`);
 
-  return ALIASES[alias];
+  return DIRECTIVE_ALIASES[alias];
 }

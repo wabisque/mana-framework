@@ -1,6 +1,6 @@
 import { unreachable } from "#internal/core";
 import type { DirectiveDefinition } from "#internal/directive";
-import { DEFINITIONS } from "#internal/directive";
+import { DIRECTIVE_DEFINITIONS } from "#internal/directive";
 import { evaluateBinary, evaluateUnary } from "#internal/evaluation";
 import { batch, untrack } from "#internal/tracking";
 import type {
@@ -164,7 +164,7 @@ export default class Evaluator {
   // after it's done. A failure is reported rather than thrown, including a promise the handler returns that
   // rejects later (`async submit()`).
   static handle(node: ScriptBody | ScriptNode, args: readonly unknown[], environment: Environment, context: string) {
-    const { handler }: DirectiveDefinition = DEFINITIONS.on;
+    const { handler }: DirectiveDefinition = DIRECTIVE_DEFINITIONS.on;
 
     Evaluator.safely(context, () => {
       if(!handler)

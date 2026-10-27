@@ -103,6 +103,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | R8 | How do native inputs stay in sync with state? **Decided** — see log. | Auth |
 | R9 | When a component or branch goes away, what cleans up its effects and listeners? **Decided** — scopes own and dispose effects; `m-if` branches and `m-for` rows have scopes of their own; listeners go with an `AbortController` per element, observers are disconnected — see R3, R6 and R7 in the log. | Auth |
 | R10 | How are template expressions (interpolations, directive values) understood and evaluated — handed to `new Function` as raw source, or parsed into a tree first? Which syntax is supported in the no-build-step stage: JavaScript only, or TypeScript too? `m-for`'s `item in list` isn't a JavaScript expression at all. **Decided** (parsed into a tree first, evaluated by walking the tree; a JavaScript subset) — see log. | Auth |
+| R11 | Should attribute values and text in templates decode HTML entities (`&quot;`, `&amp;`, `&lt;`)? Today they stay literal, so `:style="'url(&quot;…&quot;)'"` keeps the `&quot;`. | Framework (found 2026-10-26) |
 
 #### Components and app structure
 | ID | Problem | Surfaced by |
@@ -328,9 +329,11 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
   - Everything else goes through `String()`. So `aria-busy`, `aria-invalid` and `spellcheck` keep `"false"`, which they need, and `0` is `"0"`.
 - **Live properties.** `value`, `checked`, `selected`, `muted` and `indeterminate` are set as DOM properties, because once a user interacts, the attribute only holds the default. `value` turns `null` into `""`; the others become booleans. `m-model` (R8) builds on this.
 - **`:class` and `:style`** merge with the written `class` and `style`. Which attributes merge, and how, is in `m-bind`'s definition (`attribute.merges`), not in the renderer (2026-10-24).
-  - `:class` may be a string (trimmed), an array (each item normalised, nested arrays included) or an object (the keys with truthy values). The written classes come first.
-  - `:style` may be a string (trailing `;` dropped), an array, or an object: camelCase names become kebab-case (`fontSize` → `font-size`), custom properties (`--gap`) stay as written, and `null`, `undefined`, `false` and `""` are left out. The written declarations come first, so the bound ones win.
-  - An empty result with nothing written removes the attribute.
+  - `:class` may be a string (split at spaces), an array (each item normalised, nested arrays included) or an object (the keys with truthy values). Written and bound classes add up.
+  - `:style` may be a string (CSS text), an array (later items win), or an object: camelCase names become kebab-case (`fontSize` → `font-size`), custom properties (`--gap`) stay as written, a value may end in `!important`, and `null`, `undefined`, `false` and `""` are left out. The written declarations come first, so the bound ones win.
+  - **Applied through the DOM APIs (2026-10-26).** Each merger is made once per element and changes only what differs from its last call: `classList.add/remove` for classes, `style.setProperty/removeProperty` for declarations. So classes and styles set by anything else stay (needed for transitions and `m-show` later), a written class stays when a binding turns it off, and a written declaration comes back when a binding stops setting it. The browser parses the CSS (through a throwaway element's style), so the attribute text is the browser's (`margin: 0px;`) and declarations it rejects are dropped.
+  - Nothing left removes the attribute.
+- **Typed sets (2026-10-25).** `BOOLEAN_ATTRIBUTES` and `LIVE_PROPERTIES` are built with `setOf()`, and `isMember()` narrows a name to their members, so the switch over live properties checks its cases and must cover every name (`unreachable`).
 - **Errors.** Interpolation and bindings share `Evaluator.attempt(node, environment, context)`. If an expression throws, `console.error` reports `Couldn't evaluate …`, the value is `undefined` (so the attribute is removed), and the binding recovers once the expression works again.
 - **Not yet:** on component tags, `:attr` passes a prop when the component declares one (C2); anything else waits for fallthrough (C10). Spread (`m-bind="object"`) warns and does nothing. `m-bind` now requires a value, so `:name` alone is a parse error.
 - Verified with 32 checks against the real Ledger templates (jsdom).

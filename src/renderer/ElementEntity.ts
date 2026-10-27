@@ -3,7 +3,7 @@ import { CONTROL_VALUE_NAMES, setControlValue } from "#internal/control";
 import type { AttributeMerger, DirectiveDefinition } from "#internal/directive";
 import {
   attributeMerger,
-  DEFINITIONS,
+  DIRECTIVE_DEFINITIONS,
   isReservedAttribute,
   normaliseDirectiveSegment,
 } from "#internal/directive";
@@ -118,14 +118,14 @@ export default class ElementEntity extends Entity {
       }
     }
 
-    const definition: DirectiveDefinition = DEFINITIONS.bind;
+    const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS.bind;
 
     for(const [name, list] of sources) {
       const merge = attributeMerger(definition, name);
       const last = list.at(-1);
 
       if(merge)
-        this.merge(name, list, merge);
+        this.merge(list, merge);
       else if(last?.kind == "written")
         this.apply(name, last.value, true);
       else if(last)
@@ -136,23 +136,30 @@ export default class ElementEntity extends Entity {
   // With `m-bind="object"` or a dynamic `:[name]` among the sources, attributes can come and go, so one effect works them all
   // out, in the order written: plain and bound attributes as attributes() does, and each key of a spread
   // object (except the keys a group omits: a component's props). The last value for a name wins, and
-  // merged attributes (`class`, `style`) add up, as in Vue. A key like `onClick` holding a function is a
-  // listener (that's how `$attrs` passes a component's listeners on). Names that drop out are removed.
+  // merged attributes (`class`, `style`) add up, as in Vue: each gets its values, in order, through its
+  // merger, which lives as long as the element. A key like `onClick` holding a function is a listener
+  // (that's how `$attrs` passes a component's listeners on). Names that drop out are removed.
   private spread(groups: readonly InheritedParameters[]) {
-    const definition: DirectiveDefinition = DEFINITIONS.bind;
+    const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS.bind;
     const listen = this.dynamicListeners();
+    const patches = new Map<string, (values: readonly unknown[]) => void>();
     let applied = new Set<string>();
 
     this.effects.push(new Effect(() => {
       const values = new Map<string, unknown>();
+      const merged = new Map<string, { merge: AttributeMerger; values: unknown[] }>();
       const handlers = new Map<string, unknown>();
       const fallbacks: { name: unknown; value: unknown; omit: ReadonlySet<string> | undefined }[] = [];
       const set = (name: string, value: unknown) => {
         const merge = attributeMerger(definition, name);
-        const previous = values.get(name);
 
-        if(!isReservedAttribute(name))
-          values.set(name, merge ? merge(typeof previous == "string" ? previous : "", value) : value);
+        if(isReservedAttribute(name))
+          return;
+
+        if(merge)
+          merged.set(name, { merge, values: [...merged.get(name)?.values ?? [], value] });
+        else
+          values.set(name, value);
       };
 
       for(const { parameters, scope: { environment }, omit } of groups) {
@@ -213,6 +220,18 @@ export default class ElementEntity extends Entity {
         for(const name of applied) {
           if(!values.has(name))
             this.apply(name, null);
+        }
+
+        for(const [name, patch] of patches) {
+          if(!merged.has(name))
+            patch([]);
+        }
+
+        for(const [name, { merge, values: list }] of merged) {
+          const patch = patches.get(name) ?? merge(this.root);
+
+          patches.set(name, patch);
+          patch(list);
         }
 
         applied = new Set(values.keys());
@@ -277,22 +296,13 @@ export default class ElementEntity extends Entity {
     }));
   }
 
-  // An attribute every source adds to (`class`, `style`): written values and bound ones, combined in order.
-  // With a binding among them, an effect keeps it in step.
-  private merge(name: string, sources: readonly AttributeSource[], merge: AttributeMerger) {
-    const apply = () => {
-      let result: string | null = "";
-
-      for(const source of sources) {
-        const value = source.kind == "written"
-          ? source.value
-          : Evaluator.attempt(source.directive.value.node, source.scope.environment, source.directive.source.trim());
-
-        result = merge(result ?? "", value);
-      }
-
-      this.apply(name, result);
-    };
+  // An attribute every source adds to (`class`, `style`): written values and bound ones, given to its
+  // merger in order. With a binding among them, an effect keeps it in step.
+  private merge(sources: readonly AttributeSource[], merge: AttributeMerger) {
+    const patch = merge(this.root);
+    const apply = () => patch(sources.map(source => source.kind == "written"
+      ? source.value
+      : Evaluator.attempt(source.directive.value.node, source.scope.environment, source.directive.source.trim())));
 
     if(sources.some(source => source.kind == "bound"))
       this.effects.push(new Effect(apply));
@@ -327,7 +337,7 @@ export default class ElementEntity extends Entity {
       return;
     }
 
-    const definition: DirectiveDefinition = DEFINITIONS.on;
+    const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS.on;
     const options: AddEventListenerOptions = { signal: this.listeners.signal };
     const guards: ((event: Event, modifiers: readonly string[]) => boolean)[] = [];
     const names = Object.keys(modifiers);
@@ -385,7 +395,7 @@ export default class ElementEntity extends Entity {
     const { modifiers, value } = directive;
     const { environment } = scope;
     const context = directive.source.trim();
-    const definition: DirectiveDefinition = DEFINITIONS.model;
+    const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS.model;
     const control = () => definition.control?.(this.root) ?? null;
     const transforms: ((text: string) => unknown)[] = [];
     let event = "input";

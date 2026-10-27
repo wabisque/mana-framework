@@ -26,7 +26,7 @@ const SYSTEM_KEYS = {
 
 // Key modifiers (C8): the listener only runs for a key event whose key is one of these. `KeyboardEvent.key`
 // is compared, so the layout's own keys count.
-export function key(...names: readonly string[]) {
+export function eventKey(...names: readonly string[]) {
   return (event: Event) => {
     const pressed: unknown = Reflect.get(event, "key");
 
@@ -35,12 +35,12 @@ export function key(...names: readonly string[]) {
 }
 
 // `.ctrl`, `.alt`, `.shift`, `.meta`: the system key must be held, for key and mouse events alike.
-export function holding(name: keyof typeof SYSTEM_KEYS) {
+export function eventHolding(name: keyof typeof SYSTEM_KEYS) {
   return (event: Event) => Reflect.get(event, SYSTEM_KEYS[name]) === true;
 }
 
 // `.exact`: no system key may be held other than those the modifiers name (`@click.ctrl.exact`).
-export function exactly(event: Event, modifiers: readonly string[]) {
+export function eventExactly(event: Event, modifiers: readonly string[]) {
   return Object
     .entries(SYSTEM_KEYS)
     .every(([name, property]) => modifiers.includes(name) || Reflect.get(event, property) !== true);
@@ -48,7 +48,7 @@ export function exactly(event: Event, modifiers: readonly string[]) {
 
 // `.left`, `.middle`, `.right`: a mouse button for mouse events (0, 1, 2), and for `.left` and `.right`
 // the arrow key for key events, as in Vue.
-export function button(index: number, arrow: string | null) {
+export function eventButton(index: number, arrow: string | null) {
   return (event: Event) => {
     const pressed: unknown = Reflect.get(event, "key");
 
@@ -59,7 +59,7 @@ export function button(index: number, arrow: string | null) {
 }
 
 // Any other modifier names a key in kebab-case: `.page-down` runs for PageDown, `.f2` for F2.
-export function namedKey(name: string) {
+export function eventNamedKey(name: string) {
   if(!/^[a-z\d]+(?:-[a-z\d]+)*$/.test(name))
     return null;
 

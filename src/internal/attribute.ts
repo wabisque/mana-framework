@@ -1,6 +1,14 @@
+import { isMember, setOf, unreachable } from "#internal/core";
+
+// One inline style declaration, as the browser reads it: its value and its priority ("important" or "").
+export type StyleDeclaration = {
+  priority: string;
+  value: string;
+};
+
 // Attributes whose presence is the value: a button is disabled or it isn't. `false`, null and undefined
 // remove them; anything else adds them, empty.
-export const BOOLEAN_ATTRIBUTES: ReadonlySet<string> = new Set([
+export const BOOLEAN_ATTRIBUTES = setOf([
   "allowfullscreen",
   "async",
   "autofocus",
@@ -29,7 +37,7 @@ export const BOOLEAN_ATTRIBUTES: ReadonlySet<string> = new Set([
 
 // State an element keeps in properties rather than attributes. Once someone types in a field, its
 // `value` attribute no longer says what's in it, so these are set as properties.
-export const LIVE_PROPERTIES: ReadonlySet<string> = new Set([
+export const LIVE_PROPERTIES = setOf([
   "checked",
   "indeterminate",
   "muted",
@@ -37,89 +45,151 @@ export const LIVE_PROPERTIES: ReadonlySet<string> = new Set([
   "value",
 ]);
 
+// The style no element wears that normaliseStyle() reads CSS through, made on first use.
+let scratch: CSSStyleDeclaration | null = null;
+
 // Puts a bound value on an element, as Vue 3 does:
 // - live state (`value`, `checked`, …) goes to the property;
 // - null and undefined remove the attribute;
 // - a boolean attribute is present or absent;
 // - anything else becomes text, so `:aria-busy="false"` gives aria-busy="false", which ARIA expects.
 export function applyAttribute(element: Element, name: string, value: unknown) {
-  if(LIVE_PROPERTIES.has(name) && name in element) {
-    Reflect.set(
-      element,
-      name,
-      name == "value"
-        ? (value == null ? "" : String(value))
-        : Boolean(value)
-    );
+  if(isMember(LIVE_PROPERTIES, name) && name in element) {
+    switch(name) {
+      case "value":
+        value = value == null ? "" : String(value);
+        break;
+      case "checked":
+      case "indeterminate":
+      case "muted":
+      case "selected":
+        value = Boolean(value);
+        break;
+      default:
+        return unreachable(name);
+    }
 
-    return;
+    return void Reflect.set(element, name, value);
   }
 
-  if(value == null || (BOOLEAN_ATTRIBUTES.has(name) && value === false)) {
+  const flagged = isMember(BOOLEAN_ATTRIBUTES, name);
+
+  if(value == null || (flagged && value === false)) {
     element.removeAttribute(name);
 
     return;
   }
 
-  element.setAttribute(name, BOOLEAN_ATTRIBUTES.has(name) ? "" : String(value));
+  element.setAttribute(name, flagged ? "" : String(value));
 }
 
-// `class="…"` and `:class` together: the written classes, then the bound ones.
-export function mergeClass(written: string, bound: unknown) {
-  return [normaliseClass(written), normaliseClass(bound)]
-    .filter(Boolean)
-    .join(" ") || null;
+// `class="…"` and `:class` together, on one element. The function it returns is given every source's
+// value, in order (the written classes, then the bound ones), and adds or removes only the classes that
+// changed since its last call, through `classList`. So classes anything else puts on the element stay,
+// and a class that's written stays when a binding turns it off (`class="a" :class="{ a: false }"`).
+export function mergeClass(element: Element) {
+  let applied: ReadonlySet<string> = new Set();
+
+  return (values: readonly unknown[]) => {
+    const next = new Set(values.flatMap(value => normaliseClass(value)));
+
+    element.classList.remove(...applied.difference(next));
+    element.classList.add(...next.difference(applied));
+    applied = next;
+
+    if(!element.classList.length)
+      element.removeAttribute("class");
+  };
 }
 
-// `style="…"` and `:style` together: the written declarations, then the bound ones, which win where
-// both set the same property.
-export function mergeStyle(written: string, bound: unknown) {
-  return [normaliseStyle(written), normaliseStyle(bound)]
-    .filter(Boolean)
-    .join("; ") || null;
+// `style="…"` and `:style` together, on one element. The function it returns is given every source's
+// value, in order, so a later one wins where two set the same property, and sets or removes only the
+// declarations that changed since its last call, through `style.setProperty()`. So styles anything else
+// puts on the element stay, and a written declaration comes back when a binding stops setting it.
+export function mergeStyle(element: Element & ElementCSSInlineStyle) {
+  let applied: ReadonlyMap<string, StyleDeclaration> = new Map();
+
+  return (values: readonly unknown[]) => {
+    const next = new Map(values.flatMap(value => [...normaliseStyle(value)]));
+
+    for(const property of applied.keys()) {
+      if(!next.has(property))
+        element.style.removeProperty(property);
+    }
+
+    for(const [property, { priority, value }] of next) {
+      const previous = applied.get(property);
+
+      if(previous?.value !== value || previous.priority !== priority)
+        element.style.setProperty(property, value, priority);
+    }
+
+    applied = next;
+
+    if(!element.style.length)
+      element.removeAttribute("style");
+  };
 }
 
-// What `:class` accepts, as one class string: a string as it is, an array item by item, and an object
-// by the keys whose values are truthy (`{ pw: isPassword }`).
-export function normaliseClass(value: unknown): string {
+// What `:class` accepts, as class names: a string split at its spaces, an array item by item, and an
+// object by the keys whose values are truthy (`{ pw: isPassword }`).
+export function normaliseClass(value: unknown): string[] {
   if(typeof value == "string")
-    return value.trim();
+    return value.split(/\s+/).filter(Boolean);
 
   if(Array.isArray(value))
-    return value
-      .map((item: unknown) => normaliseClass(item))
-      .filter(Boolean)
-      .join(" ");
+    return value.flatMap((item: unknown) => normaliseClass(item));
 
-  if(typeof value == "object" && value != null)
+  if(typeof value == "object" && value != null) {
     return Object
       .entries(value)
       .filter(([, enabled]) => enabled)
-      .map(([name]) => name)
-      .join(" ");
+      .flatMap(([name]) => normaliseClass(name));
+  }
 
-  return "";
+  return [];
 }
 
-// What `:style` accepts, as one declaration list: a string as it is (without a trailing `;`), an array
-// item by item, and an object by its properties. camelCase names become kebab-case (`fontSize` is
-// `font-size`), custom properties (`--gap`) stay as written, and null, undefined, false and "" are left out.
-export function normaliseStyle(value: unknown): string {
-  if(typeof value == "string")
-    return value.trim().replace(/;\s*$/, "");
-
+// What `:style` accepts, as the declarations it makes: a string as CSS text, an array item by item (a
+// later item wins), and an object by its properties. In an object, camelCase names become kebab-case
+// (`fontSize` is `font-size`), custom properties (`--gap`) stay as written, a value may end in
+// `!important`, and null, undefined, false and "" are left out.
+// The browser reads the CSS, so a shorthand comes back as the properties it sets (`margin` as
+// `margin-top`, …) and a value it doesn't accept is dropped, as it would be on the element.
+export function normaliseStyle(value: unknown): ReadonlyMap<string, StyleDeclaration> {
   if(Array.isArray(value))
-    return value
-      .map((item: unknown) => normaliseStyle(item))
-      .filter(Boolean)
-      .join("; ");
+    return new Map(value.flatMap((item: unknown) => [...normaliseStyle(item)]));
 
-  if(typeof value == "object" && value != null)
-    return Object
-      .entries(value)
-      .filter(([, setting]) => setting != null && setting !== false && setting !== "")
-      .map(([property, setting]) => `${property.startsWith("--") ? property : property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}: ${String(setting)}`)
-      .join("; ");
+  const style = scratch ??= document.createElement("div").style;
+  const declarations = new Map<string, StyleDeclaration>();
 
-  return "";
+  style.cssText = typeof value == "string" ? value : "";
+
+  if(typeof value == "object" && value != null) {
+    for(const [property, setting] of Object.entries(value)) {
+      if(setting == null || setting === false || setting === "")
+        continue;
+
+      const text = String(setting).trim();
+      const important = /\s*!important$/i;
+
+      style.setProperty(styleProperty(property), text.replace(important, ""), important.test(text) ? "important" : "");
+    }
+  }
+
+  for(let index = 0; index < style.length; index++) {
+    const property = style.item(index);
+
+    declarations.set(property, { priority: style.getPropertyPriority(property), value: style.getPropertyValue(property) });
+  }
+
+  return declarations;
+}
+
+// A style property as CSS names it: `fontSize` is `font-size`; kebab-case names and custom properties
+// (`--gap`) stay as written.
+function styleProperty(name: string) {
+  return name.startsWith("--")
+    ? name
+    : name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
 }

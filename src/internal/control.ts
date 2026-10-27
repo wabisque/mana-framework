@@ -19,11 +19,129 @@ export const CONTROL_VALUE_NAMES: ReadonlySet<string> = new Set([
   "value",
 ]);
 
+// A checkbox is a boolean (or its `:true-value` and `:false-value`), or, bound to an array or a Set,
+// membership of its own value in it.
+function checkboxControl(element: HTMLInputElement): FormControl {
+  return {
+    event: "change",
+    textual: false,
+    read(current) {
+      const { checked } = element;
+      const value = controlValue(element, "value", element.value);
+
+      if(Array.isArray(current)) {
+        return checked
+          ? (current.some(item => looseEqual(item, value))
+            ? current : [...current, value])
+          : current.filter(item => !looseEqual(item, value));
+      }
+
+      if(current instanceof Set) {
+        const next = new Set<unknown>([...current].filter(item => !looseEqual(item, value)));
+
+        if(checked)
+          next.add(value);
+
+        return next;
+      }
+
+      return checked
+        ? controlValue(element, "true-value", true)
+        : controlValue(element, "false-value", false);
+    },
+    write(value) {
+      const own = controlValue(element, "value", element.value);
+
+      if(Array.isArray(value) || value instanceof Set)
+        element.checked = [...value].some(item => looseEqual(item, own));
+      else {
+        element.checked = CONTROL_VALUES.get(element)?.has("true-value")
+          ? looseEqual(value, controlValue(element, "true-value", true))
+          : Boolean(value);
+      }
+    },
+  };
+}
+
+// What a control's `:value`, `:true-value` or `:false-value` was bound to, or the fallback.
+function controlValue(element: Element, name: string, fallback: unknown) {
+  const values = CONTROL_VALUES.get(element);
+
+  return values?.has(name) ? values.get(name) : fallback;
+}
+
+// A radio button is checked when the model equals its value.
+function radioControl(element: HTMLInputElement): FormControl {
+  return {
+    event: "change",
+    textual: false,
+    read() {
+      return controlValue(element, "value", element.value);
+    },
+    write(value) {
+      element.checked = value != null
+        && looseEqual(value, controlValue(element, "value", element.value));
+    },
+  };
+}
+
+// A select gives the chosen option's value, or, with `multiple`, an array of them. An option's value is
+// what its `:value` was bound to, so it can be a number or an object, not only text.
+function selectControl(element: HTMLSelectElement): FormControl {
+  const valueOf = (option: HTMLOptionElement) => controlValue(option, "value", option.value);
+
+  return {
+    event: "change",
+    textual: true,
+    read() {
+      const [chosen] = element.selectedOptions;
+
+      if(element.multiple)
+        return Array.from(element.selectedOptions, valueOf);
+
+      return chosen ? valueOf(chosen) : "";
+    },
+    write(value) {
+      if(!element.multiple) {
+        const match = Array.from(element.options).find(option => looseEqual(valueOf(option), value));
+
+        if(match)
+          match.selected = true;
+        else
+          element.selectedIndex = -1;
+
+        return;
+      }
+
+      for(const option of element.options) {
+        option.selected = (Array.isArray(value) || value instanceof Set)
+          && [...value].some(item => looseEqual(item, valueOf(option)));
+      }
+    },
+  };
+}
+
+// Text inputs and textareas. The value is only written when it differs, so typing doesn't move the caret.
+function textControl(element: HTMLInputElement | HTMLTextAreaElement): FormControl {
+  return {
+    event: "input",
+    textual: true,
+    read: () => element.value,
+    write(value) {
+      const text = value == null ? "" : String(value);
+
+      if(element.value != text)
+        element.value = text;
+    },
+  };
+}
+
 export function setControlValue(element: Element, name: string, value: unknown) {
   let values = CONTROL_VALUES.get(element);
 
   if(!values) {
     values = new Map();
+
     CONTROL_VALUES.set(element, values);
   }
 
@@ -47,8 +165,12 @@ export function looseEqual(a: unknown, b: unknown): boolean {
   if(a instanceof Date && b instanceof Date)
     return a.getTime() == b.getTime();
 
-  if(Array.isArray(a) || Array.isArray(b))
-    return Array.isArray(a) && Array.isArray(b) && a.length == b.length && a.every((item: unknown, index) => looseEqual(item, b[index]));
+  if(Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a)
+      && Array.isArray(b)
+      && a.length == b.length
+      && a.every((item, index) => looseEqual(item, b[index]));
+  }
 
   if(typeof a != "object" || a == null || typeof b != "object" || b == null)
     return false;
@@ -56,7 +178,8 @@ export function looseEqual(a: unknown, b: unknown): boolean {
   const keys = Object.keys(a);
 
   return keys.length == Object.keys(b).length
-    && keys.every(key => Object.hasOwn(b, key) && looseEqual(Reflect.get(a, key), Reflect.get(b, key)));
+    && keys.every(key => Object.hasOwn(b, key)
+      && looseEqual(Reflect.get(a, key), Reflect.get(b, key)));
 }
 
 // The control for an element, worked out each time it's used: a bound `:type` can turn a text input into
@@ -91,114 +214,4 @@ export function toNumber(value: string): unknown {
 
 export function trim(value: string): unknown {
   return value.trim();
-}
-
-// Text inputs and textareas. The value is only written when it differs, so typing doesn't move the caret.
-function textControl(element: HTMLInputElement | HTMLTextAreaElement): FormControl {
-  return {
-    event: "input",
-    textual: true,
-    read: () => element.value,
-    write(value) {
-      const text = value == null ? "" : String(value);
-
-      if(element.value != text)
-        element.value = text;
-    },
-  };
-}
-
-// A checkbox is a boolean (or its `:true-value` and `:false-value`), or, bound to an array or a Set,
-// membership of its own value in it.
-function checkboxControl(element: HTMLInputElement): FormControl {
-  return {
-    event: "change",
-    textual: false,
-    read(current) {
-      const { checked } = element;
-      const value = controlValue(element, "value", element.value);
-
-      if(Array.isArray(current)) {
-        return checked
-          ? (current.some((item: unknown) => looseEqual(item, value)) ? current : [...current, value])
-          : current.filter((item: unknown) => !looseEqual(item, value));
-      }
-
-      if(current instanceof Set) {
-        const next = new Set<unknown>([...current].filter(item => !looseEqual(item, value)));
-
-        if(checked)
-          next.add(value);
-
-        return next;
-      }
-
-      return checked
-        ? controlValue(element, "true-value", true)
-        : controlValue(element, "false-value", false);
-    },
-    write(value) {
-      const own = controlValue(element, "value", element.value);
-
-      if(Array.isArray(value) || value instanceof Set)
-        element.checked = [...value].some(item => looseEqual(item, own));
-      else
-        element.checked = CONTROL_VALUES.get(element)?.has("true-value")
-          ? looseEqual(value, controlValue(element, "true-value", true))
-          : Boolean(value);
-    },
-  };
-}
-
-// A radio button is checked when the model equals its value.
-function radioControl(element: HTMLInputElement): FormControl {
-  return {
-    event: "change",
-    textual: false,
-    read: () => controlValue(element, "value", element.value),
-    write(value) {
-      element.checked = value != null && looseEqual(value, controlValue(element, "value", element.value));
-    },
-  };
-}
-
-// A select gives the chosen option's value, or, with `multiple`, an array of them. An option's value is
-// what its `:value` was bound to, so it can be a number or an object, not only text.
-function selectControl(element: HTMLSelectElement): FormControl {
-  const valueOf = (option: HTMLOptionElement) => controlValue(option, "value", option.value);
-
-  return {
-    event: "change",
-    textual: true,
-    read() {
-      const [chosen] = element.selectedOptions;
-
-      if(element.multiple)
-        return Array.from(element.selectedOptions, valueOf);
-
-      return chosen ? valueOf(chosen) : "";
-    },
-    write(value) {
-      if(!element.multiple) {
-        const match = Array.from(element.options).find(option => looseEqual(valueOf(option), value));
-
-        if(match)
-          match.selected = true;
-        else
-          element.selectedIndex = -1;
-
-        return;
-      }
-
-      for(const option of element.options)
-        option.selected = (Array.isArray(value) || value instanceof Set) && [...value].some(item => looseEqual(item, valueOf(option)));
-    },
-  };
-}
-
-// What a control's `:value`, `:true-value` or `:false-value` was bound to, or the fallback.
-function controlValue(element: Element, name: string, fallback: unknown) {
-  const values = CONTROL_VALUES.get(element);
-
-  return values?.has(name) ? values.get(name) : fallback;
 }

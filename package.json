@@ -21,6 +21,9 @@
     "#router": "./build/router/index.js",
     "#router/index": null,
     "#router/*": "./build/router/*.js",
+    "#store": "./build/store/index.js",
+    "#store/index": null,
+    "#store/*": "./build/store/*.js",
     "#utilities": "./build/utilities/index.js",
     "#utilities/index": null,
     "#utilities/*": "./build/utilities/*.js"
@@ -70,6 +73,15 @@
     "./router/*": {
       "types": "./build/router/*.d.ts",
       "default": "./build/router/*.js"
+    },
+    "./store": {
+      "types": "./build/store/index.d.ts",
+      "default": "./build/store/index.js"
+    },
+    "./store/index": null,
+    "./store/*": {
+      "types": "./build/store/*.d.ts",
+      "default": "./build/store/*.js"
     },
     "./utilities": {
       "types": "./build/utilities/index.d.ts",

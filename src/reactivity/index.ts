@@ -4,6 +4,19 @@ export { default as Ref } from "#reactivity/Ref";
 export { default as Scope } from "#reactivity/Scope";
 export { default as Signal } from "#reactivity/Signal";
 
+// What readonly() hands out: the same shape, read-only all the way down. Functions stay as they are, and
+// Maps, Sets and arrays become their read-only kinds.
+export type DeepReadonly<TValue> = TValue extends (...args: never[]) => unknown
+  ? TValue
+  : (TValue extends ReadonlyMap<infer IKey, infer IItem>
+    ? ReadonlyMap<DeepReadonly<IKey>, DeepReadonly<IItem>>
+    : (TValue extends ReadonlySet<infer IItem>
+      ? ReadonlySet<DeepReadonly<IItem>>
+      : (TValue extends readonly (infer IItem)[]
+        ? readonly DeepReadonly<IItem>[]
+        : (TValue extends object
+            ? { readonly [TKey in keyof TValue]: DeepReadonly<TValue[TKey]> } : TValue))));
+
 // Something that can be disposed of: an effect, a computed value, or a scope holding them.
 export interface Disposable {
   dispose(): void;

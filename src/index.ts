@@ -8,6 +8,7 @@ export * from "#parser";
 export * from "#reactivity";
 export * from "#renderer";
 export * from "#router";
+export * from "#store";
 export * from "#utilities";
 
 // What app.use() takes: something that sets itself up on an app, such as the router, which provides itself
@@ -104,8 +105,8 @@ type ModelProp<TDefinitions extends ComponentPropDefinitionMap> = {
 }[keyof TDefinitions];
 
 // A declared prop's value: its type's value, a union for several types, unknown for none.
-export type PropValue<TDefinition> = TDefinition extends { type: infer TType }
-  ? TType extends readonly (infer TItem)[] ? PropTypeValue<TItem> : PropTypeValue<TType>
+export type PropValue<TDefinition> = TDefinition extends { type: infer IType }
+  ? IType extends readonly (infer IItem)[] ? PropTypeValue<IItem> : PropTypeValue<IType>
   : unknown;
 
 // The value a prop type stands for: the primitives by name, plain arrays and objects loosely, and any
@@ -118,15 +119,15 @@ export type PropTypeValue<TType> = TType extends StringConstructor ? string
   : TType extends FunctionConstructor ? (...args: unknown[]) => unknown
   : TType extends ArrayConstructor ? unknown[]
   : TType extends ObjectConstructor ? Record<string, unknown>
-  : TType extends abstract new (...args: never[]) => infer TInstance ? TInstance
+  : TType extends abstract new (...args: never[]) => infer IInstance ? IInstance
   : unknown;
 
 type IsPropSet<TDefinition> = TDefinition extends { required: true } | { default: unknown } ? true : HasBooleanType<TDefinition>;
 
-type HasBooleanType<TDefinition> = TDefinition extends { type: infer TType }
-  ? TType extends readonly (infer TItem)[]
-    ? BooleanConstructor extends TItem ? true : false
-    : TType extends BooleanConstructor ? true : false
+type HasBooleanType<TDefinition> = TDefinition extends { type: infer IType }
+  ? IType extends readonly (infer IItem)[]
+    ? BooleanConstructor extends IItem ? true : false
+    : IType extends BooleanConstructor ? true : false
   : false;
 
 // A type a prop may be checked against: a class (String and Number included), or Symbol and BigInt,

@@ -47,8 +47,8 @@ export default class Router implements ApplicationPlugin {
   private readonly guards: NavigationGuard[];
   private latest;
   private readonly ready: Promise<void>;
-  private settle: () => void;
   private readonly routes: readonly CompiledRoute[];
+  private readonly settle: () => void;
 
   constructor(options: RouterOptions) {
     this.app = null;

@@ -1,4 +1,5 @@
 import { batch, untrack } from "#internal/tracking";
+import type { DeepReadonly } from "#reactivity";
 import { Signal } from "#reactivity";
 
 // One signal per key, per object or array, created the first time the key is read. The values themselves
@@ -14,6 +15,18 @@ const ENTRY_SIGNALS = new WeakMap<object, Map<unknown, Signal<number>>>();
 
 const PROXIES = new WeakMap<object, object>();
 const RAWS = new WeakMap<object, object>();
+
+// Read-only views, by what they're a view of, and the views themselves, so a view isn't wrapped twice.
+const READONLY_VIEWS = new WeakMap<object, object>();
+const READONLY_SET = new WeakSet<object>();
+
+// The Map and Set methods that write; a read-only view's versions only warn.
+const COLLECTION_WRITERS: ReadonlySet<PropertyKey> = new Set([
+  "add",
+  "clear",
+  "delete",
+  "set",
+]);
 
 // Array methods that write: they run untracked (`push` reads `length`, and an effect that pushes mustn't
 // depend on what it changes) and in one batch, so whoever read the array runs once, afterwards.
@@ -350,4 +363,113 @@ export function toRaw<TValue>(value: TValue): TValue {
 // reactive; anything else is kept as it is.
 export function toReactive<TValue>(value: TValue): TValue {
   return isReactable(value) ? reactive(value) : value;
+}
+
+// A read-only view of a plain object, an array, a Map or a Set, usually a reactive one (a store's state, as
+// seen from outside the store). Reading goes through to it, so it's tracked as usual, and what's read is
+// read-only too, all the way down; writing warns and changes nothing. The same object always gives the
+// same view. Anything else (a primitive, a Date, a class instance) comes back as it is.
+export function readonly<TValue>(target: TValue): DeepReadonly<TValue>;
+export function readonly(target: unknown): unknown {
+  if(!isReactable(target) || READONLY_SET.has(target))
+    return target;
+
+  const existing = READONLY_VIEWS.get(target);
+
+  if(existing)
+    return existing;
+
+  const view = target instanceof Map || target instanceof Set
+    ? readonlyCollection(target)
+    : readonlyObject(target);
+
+  READONLY_VIEWS.set(target, view);
+  READONLY_SET.add(view);
+
+  return view;
+}
+
+export function isReadonly(value: unknown): boolean {
+  return typeof value == "object" && value != null && READONLY_SET.has(value);
+}
+
+function warnReadonly(key: PropertyKey) {
+  console.warn(`[mana] "${String(key)}" is read-only here, so it wasn't changed.`);
+}
+
+// An object or an array: reads go through (and come out read-only), writes and deletes warn, and so do an
+// array's writing methods (`push`, `splice`, …), once each.
+function readonlyObject(target: object) {
+  return new Proxy(target, {
+    get(target, key, receiver) {
+      if(Array.isArray(target) && ARRAY_WRITERS.has(key))
+        return () => warnReadonly(key);
+
+      return readonly(Reflect.get(target, key, receiver));
+    },
+    set(_, key) {
+      warnReadonly(key);
+
+      return true;
+    },
+    deleteProperty(_, key) {
+      warnReadonly(key);
+
+      return true;
+    },
+  });
+}
+
+// A Map or a Set: the reading methods work on the collection and hand out read-only values (and keys, and
+// items), looping included; the writing ones warn.
+function readonlyCollection(target: Map<unknown, unknown> | Set<unknown>) {
+  const view: object = new Proxy(target, {
+    get(target, key) {
+      if(COLLECTION_WRITERS.has(key))
+        return () => {
+          warnReadonly(key);
+
+          return key == "delete" ? false : key == "clear" ? undefined : view;
+        };
+
+      switch(key) {
+        case "size":
+          return Reflect.get(target, "size", target);
+        case "get":
+          return (item: unknown) => readonly(target instanceof Map ? target.get(item) : undefined);
+        case "forEach":
+          return (callback: (value: unknown, key: unknown, collection: object) => void) => {
+            target.forEach((value: unknown, key: unknown) => callback(readonly(value), readonly(key), view));
+          };
+        case "keys":
+          return () => readonlyItems(target.keys());
+        case "values":
+          return () => readonlyItems(target.values());
+        case "entries":
+          return () => readonlyEntries(target.entries());
+        case Symbol.iterator:
+          return target instanceof Map
+            ? () => readonlyEntries(target.entries())
+            : () => readonlyItems(target.values());
+      }
+
+      const value: unknown = Reflect.get(target, key, target);
+
+      return typeof value == "function"
+        ? (...args: unknown[]) => readonly(Reflect.apply(value, target, args))
+        : readonly(value);
+    },
+  });
+
+  return view;
+}
+
+function* readonlyItems(items: Iterable<unknown>) {
+  for(const item of items)
+    yield readonly(item);
+}
+
+function* readonlyEntries(entries: Iterable<[unknown, unknown]>) {
+  for(const [key, value] of entries)
+    yield [readonly(key), readonly(value)];
 }

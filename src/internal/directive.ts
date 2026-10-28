@@ -162,8 +162,8 @@ export type DirectiveValue<TDefinition> = TDefinition extends { syntax: "body" }
   ? ScriptExtract<ScriptBody | ScriptNode>
   : (TDefinition extends { syntax: "iteration" }
     ? ScriptExtract<ScriptIteration>
-    : (TDefinition extends { accepts: readonly (infer TType)[] }
-      ? ScriptExtract<Extract<ScriptNode, { type: TType }>> : ScriptExtract));
+    : (TDefinition extends { accepts: readonly (infer IType)[] }
+      ? ScriptExtract<Extract<ScriptNode, { type: IType }>> : ScriptExtract));
 
 export type DirectiveSlot<TCriterion extends DirectiveCriterion, TContent> =
   TCriterion extends "required" ? TContent
@@ -251,7 +251,7 @@ export interface DirectiveAttribute {
 export type AttributeMerger = (element: Element & ElementCSSInlineStyle) => (values: readonly unknown[]) => void;
 
 export type DirectiveGroup = {
-  [TKey in DirectiveName]: (typeof DIRECTIVE_DEFINITIONS)[TKey] extends { group: infer TGroup extends string } ? TGroup : never
+  [TKey in DirectiveName]: (typeof DIRECTIVE_DEFINITIONS)[TKey] extends { group: infer IGroup extends string } ? IGroup : never
 }[DirectiveName];
 
 // The directives in one group: GroupedDirectiveName<"selection"> is "else" | "elseIf" | "if".

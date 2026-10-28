@@ -74,6 +74,8 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-10-28): routing works (C5).** Step 2: `createRouter`, `<RouterView>`, `<RouterLink>`, `useRouter()`/`useRoute()`. Step 3: `router.beforeEach` guards (run in the app's context, the first navigation included) and route `meta`. In Ledger, the signed-in user is app-level state (`session.ts`, A8), the guard keeps pages to signed-in or signed-out users, and sign in → landing page → sign out works end to end. Artefacts are written in PascalCase and resolve first (C1).
 
+**Progress (2026-10-28):** app-wide state (C6). Decided: stores akin to Pinia — setup-style only, installed as a plugin (`app.use(createStores())`), writable from outside, with encapsulation left to each store (`computed()`, `readonly()`). Step 1 is done: `defineStore`, `createStores`, `$id`, `$reset()`, `readonly()`; Ledger's session is a store. Next: `$subscribe`/`$onAction`, persistence, `__MANA__.stores()`, and an app-level event bus (Vue 2's `$on`/`$emit` on an app).
+
 **Next:** the Auth questions still open — A1, A6 and A7 decide what Create account collects; A2 (verification banner), A4 (where errors go) and A5 (password reset). Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
 ### Earlier iteration (before the reset)
@@ -117,7 +119,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | C3 | How does a component communicate upward to its parent? **Decided** (`emits` and `emit()`) — see log. | Auth |
 | C4 | Should two-way binding work on custom components — and if so, by what mechanism? **Decided** (a linked prop) — see log. | Auth |
 | C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? **Decided** — a router in mana's core with History API URLs, `<RouterView>`/`<RouterLink>`, and `router.beforeEach` guards reading route `meta`; see C5/C6 in the log. | Auth |
-| C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? **Decided** — `provide()`/`inject()` with typed keys (`injectionKey<T>()`), in setup, on the app, and in navigation guards; app-wide state (Ledger's session) is provided on the app; see C5/C6 in the log. | Auth |
+| C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? **Decided** — `provide()`/`inject()` with typed keys (`injectionKey<T>()`), in setup, on the app, and in navigation guards; app-wide state lives in stores (`defineStore`, `createStores()`, 2026-10-28); see C5/C6 and C6 — Stores in the log. | Auth |
 | C7 | How does content render outside its component's position in the DOM (modals, toasts)? | Auth |
 | C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? **Decided** — in the framework, described by `m-on`'s definition: Vue's event, key, system-key and mouse-button modifiers, and any key in kebab-case — see R5 and the loose ends in the log. | Auth |
 | C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? **Decided** (slots) — see log. | Auth |
@@ -478,6 +480,16 @@ As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTE
 - **Guards:** `router.beforeEach(guard)` returns a remover. A guard gets `(to, from)` and returns nothing/`true` (continue), `false` (cancel) or a target (redirect, guards run again), possibly as a promise. Guards run through `app.runWithContext()`, so `inject()` works in them. A newer navigation overtakes one still waiting; 10 redirects cancel with a warning; a throwing guard cancels with an error; a cancelled back/forward puts the URL back. Navigation is always asynchronous.
 - **Ledger:** the session (A8) is app-level state provided in `main.ts`; one guard reads `to.meta.signedIn` / `signedOut`.
 - Verified with 34 router checks, 11 end-to-end Ledger checks, and every earlier suite.
+
+### C6 — Stores, step 1
+*Decided 2026-10-28.*
+
+- **Shape:** `defineStore(id, setup)`, setup-style only: refs and reactive objects are the state, computed values the getters, functions the actions. It returns `useX()`, which works where `inject()` does (setup(), guards, another store's setup) and throws elsewhere.
+- **Registry:** `createStores()` makes a `StoreRegistry`, installed with `app.use()`; one per app. Each store is built on first use, in a scope inside the app's (so it can inject, use other stores, and its effects live as long as the app); two different stores can't share a name.
+- **Writes (revised 2026-10-28):** at first only a store's own actions could write; Wesley chose to leave encapsulation to the developer. Outside, refs read as values and setting one sets the ref; reactive objects come back as they are (their insides can be changed); computed values, actions and non-ref objects can't be replaced (warned, with the reason). A store keeps state to itself by handing out `computed()` or `readonly()` views. `Store<T>` makes ref keys writable and the rest read-only. `readonly()`/`isReadonly()` (deep: objects, arrays, Maps, Sets) are public.
+- **`$id`, `$reset()`:** reset disposes the store's scope, runs setup again and bumps a version signal so readers follow; actions are stable wrappers, so one taken out survives a reset. `$`-names are Mana's (warned and hidden).
+- **Ledger:** `src/stores/session.ts` (`user` handed out as a computed value, so only `signIn`/`signOut` change it, A8; `signedIn`); `main.ts` installs `createStores()`.
+- Verified with 17 checks (`store.mjs`), a type test, and the Ledger end-to-end test.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*

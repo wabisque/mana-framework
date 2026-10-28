@@ -24,8 +24,8 @@ export function provide<T>(key: InjectionKey<T>, value: T) {
 // provided itself), then each scope it was created in, up to the app. Nothing provided gives the fallback,
 // or undefined with a warning when there isn't one.
 export function inject<T>(key: InjectionKey<T>): T | undefined;
-export function inject<T>(key: InjectionKey<T>, fallback: T): T;
-export function inject<T>(key: InjectionKey<T>, ...fallback: [T] | []) {
+export function inject<T, TFallback>(key: InjectionKey<T>, fallback: TFallback): T | TFallback;
+export function inject<T>(key: InjectionKey<T>, ...fallback: [unknown] | []): unknown {
   const start = currentScope();
 
   if(!start)

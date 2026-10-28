@@ -124,7 +124,7 @@ export const DIRECTIVE_DEFINITIONS = {
       event: "$event",
     },
   },
-  // `m-slot:name="props"` (or `#name="props"`) on a `<template>` directly inside a component's tag gives
+  // `m-slot:name="props"` (or `#name="props"`) on a `<Template>` directly inside a component's tag gives
   // content to that slot; `props` names what the slot passes. On the component's tag itself, it names
   // the default slot's props (C9).
   slot: {
@@ -259,7 +259,8 @@ export type GroupedDirectiveName<TGroup extends DirectiveGroup> = {
   [TKey in DirectiveName]: (typeof DIRECTIVE_DEFINITIONS)[TKey] extends { group: TGroup } ? TKey : never
 }[DirectiveName];
 
-// A host can narrow the directive's argument criterion, and (for elements) limit the tags.
+// A host can narrow the directive's argument criterion, and limit the tags it may sit on (by normalised
+// name, so `<Template>` and `<template>` are both "template").
 export interface DirectiveHost {
   argument?: DirectiveCriterion;
   tags?: readonly string[];
@@ -304,7 +305,7 @@ export function assertDirectiveHost(directive: BuiltinDirective, startTag: Templ
 
   const host = definition.hosts[startTag.kind];
 
-  if(!host || (host.tags && !host.tags.includes(startTag.tagName)))
+  if(!host || (host.tags && !host.tags.includes(startTag.name)))
     throw new Error(`${directiveLabel(directive.name)} isn't supported on <${startTag.tagName}> (at ${directive.start}).`);
 
   if(host.argument && !directiveSlotFits(host.argument, directive.argument ?? directive.dynamic))

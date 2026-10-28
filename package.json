@@ -18,6 +18,9 @@
     "#renderer": "./build/renderer/index.js",
     "#renderer/index": null,
     "#renderer/*": "./build/renderer/*.js",
+    "#router": "./build/router/index.js",
+    "#router/index": null,
+    "#router/*": "./build/router/*.js",
     "#utilities": "./build/utilities/index.js",
     "#utilities/index": null,
     "#utilities/*": "./build/utilities/*.js"
@@ -58,6 +61,15 @@
     "./renderer/*": {
       "types": "./build/renderer/*.d.ts",
       "default": "./build/renderer/*.js"
+    },
+    "./router": {
+      "types": "./build/router/index.d.ts",
+      "default": "./build/router/index.js"
+    },
+    "./router/index": null,
+    "./router/*": {
+      "types": "./build/router/*.d.ts",
+      "default": "./build/router/*.js"
     },
     "./utilities": {
       "types": "./build/utilities/index.d.ts",

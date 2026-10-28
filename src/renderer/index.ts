@@ -104,7 +104,7 @@ export interface RenderScope {
 }
 
 // The content a component's tag gives each of its slots (C9), by slot name ("default" for what isn't in a
-// `<template #name>`): its nodes, the scope it was written in, and the name its slot props go by.
+// `<Template #name>`): its nodes, the scope it was written in, and the name its slot props go by.
 export type SlotMap = ReadonlyMap<string, SlotContent>;
 
 export interface SlotContent {

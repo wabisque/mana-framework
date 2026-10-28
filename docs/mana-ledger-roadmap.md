@@ -299,6 +299,8 @@ So `<Button>` is the component and `<button>` is the native element, and a `Butt
 - `svg` and `circle` come back unknown, because SVG lives in another namespace. SVG needs its own handling when it arrives.
 - The check needs a DOM, so the SFC compiler can't use it at build time; it would need a list of tag names.
 
+**Artefacts come first (2026-10-28).** The built-in components (`Component`, `Slot`, `Template`) are written like components, primarily in PascalCase (`<Slot />`, `<Template #action>`, `<Component :is>`), with kebab or lower case also accepted. They're matched by normalised name before anything else: then native elements, then components. So `<template>` and `<slot>` are always artefacts, and no component can be registered under their names. Directive hosts and the renderer compare artefacts by normalised name (`startTag.name`).
+
 ### R3 (partial) — The reactivity core
 *Decided 2026-10-23.*
 

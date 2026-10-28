@@ -311,9 +311,9 @@ export default class ComponentEntity extends TagEntity {
       .filter(group => group.parameters.length);
   }
 
-  // The content the tag gives each slot (C9): a `<template #name>` child gives that slot its children, and
+  // The content the tag gives each slot (C9): a `<Template #name>` child gives that slot its children, and
   // everything else (whitespace and comments aside) is the default slot's. `m-slot="props"` on the tag
-  // itself names the default slot's props. Nothing is built yet: content is built where its `<slot>`
+  // itself names the default slot's props. Nothing is built yet: content is built where its `<Slot>`
   // stands, in the scope it was written in.
   private static slots(usage: ComponentUsage | null, scope: RenderScope | null): SlotMap {
     const slots = new Map<string, SlotContent>();
@@ -340,7 +340,7 @@ export default class ComponentEntity extends TagEntity {
         : slot.argument ?? "default";
 
       if(slots.has(name))
-        console.warn(`[mana] The "${name}" slot is given content twice; the last <template> wins (at ${slot.start}).`);
+        console.warn(`[mana] The "${name}" slot is given content twice; the last <Template> wins (at ${slot.start}).`);
 
       slots.set(name, { nodes: node.children, scope, props: slot.value?.node ?? null });
     }
@@ -349,7 +349,7 @@ export default class ComponentEntity extends TagEntity {
       return slots;
 
     if(slots.has("default")) {
-      console.warn(`[mana] <${usage.startTag?.tagName}> has a <template #default>, so the content outside it is ignored.`);
+      console.warn(`[mana] <${usage.startTag?.tagName}> has a <Template #default>, so the content outside it is ignored.`);
 
       return slots;
     }

@@ -20,7 +20,7 @@ import ComponentEntity from "#renderer/ComponentEntity";
 import ElementEntity from "#renderer/ElementEntity";
 import Evaluator from "#renderer/Evaluator";
 
-// `<component :is="…">`: renders whichever component `is` names, and swaps it when that changes, as in
+// `<Component :is="…">`: renders whichever component `is` names, and swaps it when that changes, as in
 // Vue. Its other parameters and its children (slot content) go to what it renders, as if that had been
 // written in its place. Like an m-if chain, it keeps an empty comment as its anchor and builds each
 // target fresh, in a scope of its own.
@@ -47,7 +47,7 @@ export default class DynamicEntity extends ArtefactEntity {
       const definition = resolveComponent(scope, normaliseTag(value));
 
       if(!definition)
-        console.warn(`[mana] <component is="${value}">: no component is registered as "${value}"; rendering it as an element.`);
+        console.warn(`[mana] <Component is="${value}">: no component is registered as "${value}"; rendering it as an element.`);
 
       return definition ?? value;
     }
@@ -55,7 +55,7 @@ export default class DynamicEntity extends ArtefactEntity {
     if(isComponentDefinition(value))
       return value;
 
-    console.warn(`[mana] <component :is> needs a component or a name, not ${typeof value}.`);
+    console.warn(`[mana] <Component :is> needs a component or a name, not ${typeof value}.`);
 
     return null;
   }
@@ -82,7 +82,7 @@ export default class DynamicEntity extends ArtefactEntity {
     };
 
     if(!is)
-      console.warn(`[mana] <component> at ${node.startTag.start} has no "is", so it renders nothing.`);
+      console.warn(`[mana] <Component> at ${node.startTag.start} has no "is", so it renders nothing.`);
 
     this.effect = new Effect(() => {
       const value = is?.type == "attribute"

@@ -7,6 +7,7 @@ export { default as Application } from "#/Application";
 export * from "#parser";
 export * from "#reactivity";
 export * from "#renderer";
+export * from "#router";
 export * from "#utilities";
 
 // What app.use() takes: something that sets itself up on an app, such as the router, which provides itself

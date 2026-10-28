@@ -1,7 +1,7 @@
 import { isMember, setOf } from "#internal/core";
 
 // The tags HTML treats as void: they have no closing tag and no children.
-export const VOID_HTML_TAGS = new Set([
+export const VOID_HTML_TAGS = setOf([
   "area",
   "base",
   "br",
@@ -20,17 +20,20 @@ export const VOID_HTML_TAGS = new Set([
   "frame",
 ]);
 
-// The built-in components (artefacts): `<component>` (renders whichever component its `is` names),
-// `<template>` (a group of nodes with no element of its own) and `<slot>` (where a component shows the
-// content its tag was given, C9). Only these exact lowercase names.
+// The built-in components (artefacts), by normalised name: `<Component>` (renders whichever component its
+// `is` names), `<Template>` (a group of nodes with no element of its own) and `<Slot>` (where a component
+// shows the content its tag was given, C9).
 export const ARTEFACT_TAGS = setOf([
   "component",
   "slot",
   "template",
 ]);
 
-export function isArtefactTag(name: string) {
-  return isMember(ARTEFACT_TAGS, name);
+// Artefacts are written like components, in PascalCase (`<Slot>`) or kebab-case (`<slot>`), and they're
+// looked up first: before native elements, so `<template>` and `<slot>` are always artefacts, and before
+// components, so none can be registered under their names.
+export function isArtefactTag(tag: string) {
+  return isMember(ARTEFACT_TAGS, normaliseTag(tag));
 }
 
 export function isHTMLTag(name: string) {
@@ -39,7 +42,7 @@ export function isHTMLTag(name: string) {
 }
 
 export function isVoidHTMLTag(name: string) {
-  return VOID_HTML_TAGS.has(name);
+  return isMember(VOID_HTML_TAGS, name);
 }
 
 export function normaliseTag(name: string) {

@@ -7,15 +7,15 @@ import ArtefactEntity from "#renderer/ArtefactEntity";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
 
-// `<slot>` (C9): where a component's template shows the content its tag gave it. `name="…"` picks the
+// `<Slot>` (C9): where a component's template shows the content its tag gave it. `name="…"` picks the
 // slot ("default" when left out). The content is built in the scope it was written in, the parent's.
 // With no content for it, the slot shows its own children instead (the fallback), in the component's
-// scope. Like `<template>`, it has no element of its own: its entities go where it stands.
+// scope. Like `<Template>`, it has no element of its own: its entities go where it stands.
 export default class SlotEntity extends ArtefactEntity {
   private readonly effects: Effect[];
 
-  // A scoped slot passes its other attributes to the content as props (`<slot :item="row">`, then
-  // `<template #default="slot">{{ slot.item }}</template>`). They're a reactive object kept in step by an
+  // A scoped slot passes its other attributes to the content as props (`<Slot :item="row">`, then
+  // `<Template #default="slot">{{ slot.item }}</Template>`). They're a reactive object kept in step by an
   // effect each, so the content follows the component's state.
   constructor(node: TemplateArtefact, scope: RenderScope) {
     super();

@@ -22,15 +22,16 @@ import TextEntity from "#renderer/TextEntity";
 
 export default class Renderer {
   private static readonly builders: EntityBuilderMap = {
-    // The built-in components: `<component :is>`, `<slot>` (C9) and `<template>`. Only `<component>`
-    // takes what a component passes on, since it renders a component or an element in its place.
+    // The built-in components, by normalised name: `<Component :is>`, `<Slot>` (C9) and `<Template>`.
+    // Only `<Component>` takes what a component passes on, since it renders a component or an element in
+    // its place.
     artefact(node, scope, inherited) {
-      const { tagName } = node.startTag;
+      const { name, tagName } = node.startTag;
 
-      if(!isMember(ARTEFACT_TAGS, tagName))
+      if(!isMember(ARTEFACT_TAGS, name))
         throw new Error(`<${tagName}> isn't a built-in component.`);
 
-      switch(tagName) {
+      switch(name) {
         case "component":
           return new DynamicEntity(node, scope, inherited);
         case "slot":
@@ -38,7 +39,7 @@ export default class Renderer {
         case "template":
           return new TemplateEntity(node, scope);
         default:
-          return unreachable(tagName);
+          return unreachable(name);
       }
     },
     comment(node) {
@@ -111,9 +112,9 @@ export default class Renderer {
     const { nodes } = TemplateParser.exec(template);
     const roots = nodes.filter(node => node.type != "comment" && (node.type != "text" || node.content.trim()));
     const [root] = roots;
-    // An m-for root is several rows, so it doesn't count as a single root. `<component :is>` stands for
+    // An m-for root is several rows, so it doesn't count as a single root. `<Component :is>` stands for
     // the component or element it renders, so it counts as one.
-    const element = root?.type == "element" || root?.type == "component" || (root?.type == "artefact" && root.startTag.tagName == "component") ? root : null;
+    const element = root?.type == "element" || root?.type == "component" || (root?.type == "artefact" && root.startTag.name == "component") ? root : null;
     const single = roots.length == 1 && (root?.type == "conditional" || (element != null && !Renderer.loops(element)));
 
     if(!single && inherited.some(group => group.parameters.length)) {

@@ -19,7 +19,7 @@ export function resolveComponent(scope: RenderScope, name: string) {
 }
 
 // Whether a value can be used as a component definition: any plain object, since every field of one is
-// optional. For `<component :is>`, where the value comes from a template expression.
+// optional. For `<Component :is>`, where the value comes from a template expression.
 export function isComponentDefinition(value: unknown): value is Component {
   return typeof value == "object" && value != null && !Array.isArray(value);
 }

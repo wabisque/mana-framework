@@ -70,9 +70,11 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-10-24): the open framework problems before the dashboard and routing are solved.** Four groups: expressions (R10), component plumbing (C10, C3, C9), lists (R7), and the loose ends (spread `m-bind`, `$attrs`, `m-on` with an object, dynamic arguments, key and mouse modifiers, checkbox and option values, a writable model prop).
 
-**Progress (2026-10-27):** routing (C5) has started. Decided: the router lives in mana's core (`src/router/`, exported next to `createApp`; it can move to its own package later), uses the History API, reaches components through provide/inject, and renders through `<component :is>`. Step 1 is done: `provide()`/`inject()`/`injectionKey()`, `app.provide()`, `app.use(plugin)`, and `<component :is>`.
+**Progress (2026-10-27):** routing (C5) has started. Decided: the router lives in mana's core (`src/router/`, exported next to `createApp`; it can move to its own package later), uses the History API, reaches components through provide/inject, and renders through `<Component :is>`. Step 1 is done: `provide()`/`inject()`/`injectionKey()`, `app.provide()`, `app.use(plugin)`, and `<Component :is>`.
 
-**Next:** the router itself (step 2: `createRouter`, `<router-view>`, `<router-link>`, `useRouter()`/`useRoute()`), then guards and the current user with Create account and the landing page (step 3). After that, the dashboard and the rest of: routing and guards (C5), shared state (C6), rendering outside a component (C7), and the Auth questions A1–A8. Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
+**Milestone (2026-10-28): routing works (C5).** Step 2: `createRouter`, `<RouterView>`, `<RouterLink>`, `useRouter()`/`useRoute()`. Step 3: `router.beforeEach` guards (run in the app's context, the first navigation included) and route `meta`. In Ledger, the signed-in user is app-level state (`session.ts`, A8), the guard keeps pages to signed-in or signed-out users, and sign in → landing page → sign out works end to end. Artefacts are written in PascalCase and resolve first (C1).
+
+**Next:** the Auth questions still open — A1, A6 and A7 decide what Create account collects; A2 (verification banner), A4 (where errors go) and A5 (password reset). Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -114,8 +116,8 @@ No proposed answers — just the questions themselves, and which module first ra
 | C2 | How does a component declare and receive data from its parent? **Decided** — see log. | Auth |
 | C3 | How does a component communicate upward to its parent? **Decided** (`emits` and `emit()`) — see log. | Auth |
 | C4 | Should two-way binding work on custom components — and if so, by what mechanism? **Decided** (a linked prop) — see log. | Auth |
-| C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? | Auth |
-| C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? **Partly decided** — `provide()`/`inject()` with typed keys (`injectionKey<T>()`), in setup and on the app; see C5/C6 in the log. | Auth |
+| C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? **Decided** — a router in mana's core with History API URLs, `<RouterView>`/`<RouterLink>`, and `router.beforeEach` guards reading route `meta`; see C5/C6 in the log. | Auth |
+| C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? **Decided** — `provide()`/`inject()` with typed keys (`injectionKey<T>()`), in setup, on the app, and in navigation guards; app-wide state (Ledger's session) is provided on the app; see C5/C6 in the log. | Auth |
 | C7 | How does content render outside its component's position in the DOM (modals, toasts)? | Auth |
 | C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? **Decided** — in the framework, described by `m-on`'s definition: Vue's event, key, system-key and mouse-button modifiers, and any key in kebab-case — see R5 and the loose ends in the log. | Auth |
 | C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? **Decided** (slots) — see log. | Auth |
@@ -133,7 +135,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status:** Screens roughed out. The sign-in page is transcribed into Mana templates in `mana-project`: `src/App.ts` is the page, built from three components in `src/components/` (`AppLogo`, `TextField`, `Button`), with styles in `src/assets/styles/main.css`. Create account and the post-sign-in landing wait until routing becomes the focus (C5). `App.ts` has a `setup()` (stubbed `signIn`), its `{{ }}`, `:attr` and `m-if` bindings are live, `@event` works on elements, and `m-model` works on inputs and on TextField: the page works end to end. "Forgot password?" sits in the password field's label row, through TextField's `action` slot (C9).
+**Status:** Sign in, Create account (a placeholder) and the post-sign-in landing are in `mana-project`, routed (C5): `src/App.ts` is `<RouterView/>`, the pages are in `src/views/` (`SignIn`, `Register`, `Home`), the routes and guard in `src/router/`, and the signed-in user in `src/session.ts` (A8), provided app-wide in `main.ts`. Pages declare `meta: { signedIn: true }` or `{ signedOut: true }`; the guard sends a signed-out visitor to `/login?redirect=…` and a signed-in one away from `/login` and `/register`. Signing in returns to the redirect (or `/`); the landing page shows the user and Sign out. The session is in memory (a reload signs out) and the API is still a stub (only "password" works). "Forgot password?" sits in the password field's label row, through TextField's `action` slot (C9). What Create account collects waits on A1, A6 and A7.
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -153,7 +155,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 | A5 | Is "Forgot password?" part of the first version? If so, it brings at least one more screen. |
 | A6 | Is a password confirmation field needed, or is show/hide enough? Who enforces password rules: the page, the server, or both? |
 | A7 | Does a product that will be sold need terms and privacy consent before an account exists? |
-| A8 | After sign-in, who holds the current user, what reads it (navigation, guards, API calls), and what is allowed to change it? (See C6.) |
+| A8 | After sign-in, who holds the current user, what reads it (navigation, guards, API calls), and what is allowed to change it? (See C6.) **Decided** — app-level state: a session provided on the app; pages and the guard read its read-only `user`; only `signIn()`/`signOut()` change it. |
 
 A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
 
@@ -467,6 +469,15 @@ As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTE
 - **`<component :is>`** (`DynamicEntity`, an artefact): `is` follows C1's rules — an HTML tag's name is that element, any other name a component (local, then app-wide), a definition is used as it is, `null` renders nothing, an unknown name renders an element with a warning. It rebuilds only when `is` names something else, keeps an anchor comment, and builds each target in a scope of its own. Its other parameters and children go to the target (props, listeners, fallthrough, slots, `<template #name>` inside it). As a component's single root, it passes the component's attributes on.
 - **Typed artefacts:** `ARTEFACT_TAGS` is built with `setOf()`, and the renderer's artefact builder switches over it (`isMember`, `unreachable`).
 - Verified with 25 checks (`dynamic.mjs`) and every earlier suite.
+
+### C5 — Routing, steps 2 and 3: the router and its guards
+*Decided 2026-10-28.*
+
+- **Router** (`src/router/Router.ts`, an app plugin): routes are `{ path, component, meta? }`; a path has plain segments, `:name` segments (decoded into `params`), or is `*` on its own; routes are tried in the order written, and a trailing slash still matches. The current location is a signal; `router.route` (and `useRoute()`) is a read-only proxy over it. `push`/`replace` resolve to whether the router moved; `back`/`forward`/`go` use the browser's history; `resolve(target)` works out a target without going there (keeping only the path, so a `?redirect` can't leave the site). `install()` provides the router, registers `RouterView` and `RouterLink`, follows popstate, and makes the first navigation through the guards; `<RouterView>` shows nothing until it settles (`router.isReady()`).
+- **`<RouterView>`** is `<Component :is="route.matched?.component" />`; attributes on it pass on to the page, and the same component on two routes is kept. **`<RouterLink to>`** is a real `<a href>`; modified clicks, other buttons and `target="_blank"` are left to the browser; `router-link-active`, `router-link-exact-active` and `aria-current="page"`; `replace` prop.
+- **Guards:** `router.beforeEach(guard)` returns a remover. A guard gets `(to, from)` and returns nothing/`true` (continue), `false` (cancel) or a target (redirect, guards run again), possibly as a promise. Guards run through `app.runWithContext()`, so `inject()` works in them. A newer navigation overtakes one still waiting; 10 redirects cancel with a warning; a throwing guard cancels with an error; a cancelled back/forward puts the URL back. Navigation is always asynchronous.
+- **Ledger:** the session (A8) is app-level state provided in `main.ts`; one guard reads `to.meta.signedIn` / `signedOut`.
+- Verified with 34 router checks, 11 end-to-end Ledger checks, and every earlier suite.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*

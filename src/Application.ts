@@ -53,6 +53,12 @@ export default class Application {
     return this;
   }
 
+  // Runs `callback` in the app's context, so inject() inside it finds what the app provides, as in a
+  // component's setup(). The router runs its guards this way.
+  runWithContext<TResult>(callback: () => TResult) {
+    return this.scope.run(callback);
+  }
+
   // Lets a plugin set itself up on the app (the router provides itself and registers its components).
   // A plugin is installed once; using it again only warns.
   use(plugin: ApplicationPlugin) {

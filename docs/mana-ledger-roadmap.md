@@ -80,7 +80,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-10-29): the auth pages are done** — sign in, create account, forgot and reset password, legal placeholders, and the landing page, end to end against a stubbed API.
 
-**Next:** the Auth questions still open — A2 (verification banner) and A4 (where errors go). Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
+**Progress (2026-10-29):** A2 built — the confirmation banner in a shared signed-in layout, and the confirm-email page.
+
+**Next:** the last Auth question, A4 (where errors go). Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -141,7 +143,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status (2026-10-29):** all the auth pages are built in `mana-project`, following the wireframe: Sign in, Create account (name, email, organization, password with confirmation, required terms checkbox; registering creates the organization and signs in), Forgot password, Set a new password (`/reset-password?token=…`), placeholder Terms and Privacy pages, and the post-sign-in landing (name and organization in the top bar, Sign out). Pages live in `src/views/`, routes and the guard in `src/router/`, the session in `src/stores/session.ts` (persisted per tab), app events in `src/events.ts`, and a stubbed API in `src/api.ts` (`ApiError` carries the field an answer is about). Field errors show under their fields; other server answers in the alert (A4 is still open). Still open: A2 (verification banner) and A4.
+**Status (2026-10-29):** all the auth pages are built in `mana-project`, following the wireframe: Sign in, Create account (name, email, organization, password with confirmation, required terms checkbox; registering creates the organization and signs in), Forgot password, Set a new password (`/reset-password?token=…`), placeholder Terms and Privacy pages, and the post-sign-in landing (name and organization in the top bar, Sign out). Pages live in `src/views/`, routes and the guard in `src/router/`, the session in `src/stores/session.ts` (persisted per tab), app events in `src/events.ts`, and a stubbed API in `src/api.ts` (`ApiError` carries the field an answer is about). Signed-in pages share `components/AppLayout.ts` (top bar, then the email confirmation banner, then the page); the banner (`VerifyBanner`) offers Resend link and × (hidden until the next sign-in), and `/verify-email?token=…` confirms (A2). Field errors show under their fields; other server answers in the alert (A4 is still open).
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -155,7 +157,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 | ID | Problem |
 |---|---|
 | A1 | Does registering create a new organization, join an existing one, or something else — and does that even belong in this module's first version? **Decided** (2026-10-29) — a new organization, owned by the person registering; joining by invite comes later. |
-| A2 | Does an unverified email restrict anything, or is verification orthogonal to access? If a banner shows, where does it live and how is it dismissed? |
+| A2 | Does an unverified email restrict anything, or is verification orthogonal to access? If a banner shows, where does it live and how is it dismissed? **Decided** (2026-10-29) — it restricts nothing. A banner under the top bar on every signed-in page asks to confirm, with Resend link; × hides it until the next sign-in, and confirming removes it. The emailed link leads to /verify-email?token=… (open to anyone). |
 | A3 | Where do form fields live — one-off markup, or a reusable component that owns its label, value and error? (If reusable: see C2–C4.) |
 | A4 | Where do errors go — inline, a toast, or both — and where does a server rejection (wrong credentials, email already taken) belong? Does the answer depend on whether C7 exists yet? |
 | A5 | Is "Forgot password?" part of the first version? If so, it brings at least one more screen. **Decided** (2026-10-29) — yes: /forgot-password (asks for an email, never says whether it has an account) and /reset-password?token=… (new password and confirmation). |

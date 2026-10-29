@@ -202,6 +202,13 @@
     font-size: 14px;
   }
   .banner p { margin: 0; }
+  .banner-actions { display: flex; align-items: center; gap: 8px; }
+  .close {
+    width: 28px; height: 28px; border: 0; border-radius: 3px; background: none;
+    color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer;
+  }
+  .close:hover { background: var(--line-soft); }
+  .spin.dark { display: inline-block; margin-right: 8px; border-color: var(--ink); border-right-color: transparent; vertical-align: -2px; }
 
   .content { flex: 1; display: flex; padding: 16px; }
   .placeholder {
@@ -279,6 +286,7 @@
       <label class="opt"><input type="radio" name="screen" value="register"><span>Create account</span></label>
       <label class="opt"><input type="radio" name="screen" value="forgot"><span>Forgot password</span></label>
       <label class="opt"><input type="radio" name="screen" value="reset"><span>New password</span></label>
+      <label class="opt"><input type="radio" name="screen" value="verify"><span>Confirm email</span></label>
       <label class="opt"><input type="radio" name="screen" value="landing"><span>After sign-in</span></label>
     </div>
   </div>
@@ -304,7 +312,7 @@
     </div>
   </div>
 
-  <label class="check"><input type="checkbox" name="banner"> Email verification banner</label>
+  <label class="check"><input type="checkbox" name="banner"> Unverified email</label>
   <label class="check"><input type="checkbox" name="notes" checked> Annotations</label>
 </div>
 
@@ -505,6 +513,32 @@
       </div>
     </section>
 
+    <!-- ===================== CONFIRM EMAIL (from the emailed link) ===================== -->
+    <!-- Open to anyone, signed in or not (A2). -->
+    <section class="screen" id="screen-verify" data-route="/verify-email?token=…" hidden>
+      <div class="auth">
+        <div class="logo-ph" aria-hidden="true"></div>
+        <h1>Confirm your email</h1>
+
+        <div data-part="form">
+          <p class="lead" role="status"><span class="spin dark" aria-hidden="true"></span>Confirming your email…</p>
+        </div>
+
+        <div data-part="success" hidden>
+          <div class="notice" role="status">Your email is confirmed.</div>
+          <p class="switch"><a href="#" data-goto="landing" data-verified>Continue to Ledger</a></p>
+        </div>
+
+        <div data-part="server" hidden>
+          <div class="alert" role="alert">This confirmation link has expired. <a href="#" data-goto="landing">Back to Ledger</a> to send a new one.</div>
+        </div>
+
+        <div data-part="missing" hidden>
+          <div class="alert" role="alert">This page needs the link from your confirmation email.</div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===================== AFTER SIGN-IN ===================== -->
     <section class="screen" id="screen-landing" data-route="/" hidden>
       <div class="app">
@@ -519,9 +553,15 @@
           <button type="button" class="btn small" data-goto="login">Sign out</button>
         </header>
 
-        <div class="banner" id="verify-banner" hidden>
-          <p>Confirm your email. We sent a link to <strong id="verify-email"></strong>.<span class="mk" data-note="verify" aria-hidden="true"></span></p>
-          <button type="button" class="btn small">Resend link</button>
+        <!-- On every signed-in page, under the top bar, while the email is unconfirmed (A2). Nothing else
+             is restricted. The × hides it until the next sign-in; confirming hides it for good. -->
+        <div class="banner" id="verify-banner" role="status" hidden>
+          <p>Confirm your email. We sent a link to <strong id="verify-email"></strong>.</p>
+          <div class="banner-actions">
+            <span class="muted" id="resend-sent" hidden>Sent. Check your inbox.</span>
+            <button type="button" class="btn small" id="resend">Resend link</button>
+            <button type="button" class="close" id="banner-close" aria-label="Hide until next sign-in">×</button>
+          </div>
         </div>
 
         <div class="content">
@@ -555,7 +595,7 @@
     password: 'correct-horse-battery',
   };
 
-  const state = { screen: 'login', preset: 'empty', errors: 'inline', banner: false, notes: true };
+  const state = { screen: 'login', preset: 'empty', errors: 'inline', banner: false, bannerClosed: false, resent: false, notes: true };
   let session = null;
   let submitTimer = 0;
 
@@ -564,6 +604,7 @@
     register: $('#screen-register'),
     forgot: $('#screen-forgot'),
     reset: $('#screen-reset'),
+    verify: $('#screen-verify'),
     landing: $('#screen-landing'),
   };
 
@@ -573,6 +614,7 @@
     register: ['empty', 'filled', 'errors', 'server', 'submitting'],
     forgot: ['empty', 'filled', 'errors', 'submitting', 'success'],
     reset: ['empty', 'filled', 'errors', 'server', 'submitting', 'success', 'missing'],
+    verify: ['submitting', 'success', 'server', 'missing'],
     landing: [],
   };
 
@@ -584,10 +626,6 @@
       body: [
         'Under each field, with a server rejection above the form or on the field it is about (as built), or in a toast? Flip the Errors control above to compare.',
       ],
-    },
-    verify: {
-      title: 'Email verification (A2)',
-      body: ['Does an unverified email restrict anything, or is verification separate from access? If a banner shows, where does it live and how is it dismissed?'],
     },
   };
 
@@ -815,8 +853,14 @@
     $('#toasts').replaceChildren();
     if (screen === 'landing') return;
 
-    if (!PRESETS[screen].includes(state.preset)) state.preset = 'empty';
+    if (!PRESETS[screen].includes(state.preset)) state.preset = PRESETS[screen][0];
     $(`input[name="preset"][value="${state.preset}"]`).checked = true;
+
+    // Confirm email has no form: the link does the work, and the page shows how it went.
+    if (screen === 'verify') {
+      showPart(screen, state.preset === 'submitting' ? 'form' : state.preset);
+      return;
+    }
 
     clearErrors(screen);
     setSubmitting(screen, false);
@@ -915,7 +959,9 @@
     $('#user-name').textContent = user.name;
     $('#user-org').textContent = user.org;
     $('#verify-email').textContent = user.email;
-    $('#verify-banner').hidden = !state.banner;
+    $('#verify-banner').hidden = !state.banner || state.bannerClosed;
+    $('#resend-sent').hidden = !state.resent;
+    $('#resend').disabled = state.resent;
 
     applyPreset();
     renderNotes();
@@ -936,7 +982,7 @@
       case 'screen': state.screen = t.value; break;
       case 'preset': state.preset = t.value; break;
       case 'errors': state.errors = t.value; break;
-      case 'banner': state.banner = t.checked; break;
+      case 'banner': state.banner = t.checked; state.bannerClosed = false; state.resent = false; break;
       case 'notes': state.notes = t.checked; break;
       default: return;
     }
@@ -949,7 +995,26 @@
 
     if (target) {
       event.preventDefault();
+
+      // Confirming the email (from Confirm email's "Continue") hides the banner for good.
+      if ('verified' in target.dataset) {
+        state.banner = false;
+        $('input[name="banner"]').checked = false;
+      }
+
       go(target.dataset.goto);
+      return;
+    }
+
+    if (event.target.closest('#banner-close')) {
+      state.bannerClosed = true;
+      render();
+      return;
+    }
+
+    if (event.target.closest('#resend')) {
+      state.resent = true;
+      render();
       return;
     }
 
@@ -998,6 +1063,15 @@
         session = screen === 'register'
           ? { name: entered.name, email: entered.email, org: entered.org }
           : { name: SAMPLE.name, email: entered.email, org: SAMPLE.org };
+
+        // A new sign-in brings a hidden banner back; a new account starts unconfirmed.
+        state.bannerClosed = false;
+        state.resent = false;
+
+        if (screen === 'register') {
+          state.banner = true;
+          $('input[name="banner"]').checked = true;
+        }
 
         go('landing');
       }, 900);

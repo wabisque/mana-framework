@@ -1,5 +1,6 @@
 import type { ApplicationPlugin } from "#!";
 import type Application from "#/Application";
+import { registerStores } from "#internal/debug";
 import { STORES } from "#internal/store";
 import type {
   Store,
@@ -27,6 +28,12 @@ export default class StoreRegistry implements ApplicationPlugin {
 
     this.app = app;
     app.provide(STORES, this);
+    registerStores(this, app);
+  }
+
+  // The stores the app has built so far, in the order it built them.
+  get built() {
+    return [...this.instances.values()].map(({ instance }) => instance);
   }
 
   // The app's instance of a store, built the first time. Two different stores can't share a name.

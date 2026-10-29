@@ -1,32 +1,72 @@
+import type Application from "#/Application";
 import type { ComponentSnapshot, Entity } from "#renderer";
 import { ComponentEntity } from "#renderer";
+import type { StoreRegistry, StoreSnapshot } from "#store";
 
 // The apps on the page, by mount target.
 const APPS = new Map<HTMLElement, ComponentEntity>();
+
+// Each app's stores (C6), by the registry it installed.
+const REGISTRIES = new Map<StoreRegistry, Application>();
 
 // The console tools, put on the page as `__MANA__` when an app mounts:
 // - `__MANA__.tree()` logs every app's components as a tree, each with its props and state;
 // - `__MANA__.inspect(target)` logs and returns the component that rendered an element (a node, `$0` in
 //   the browser's devtools, or a selector).
-// What either logs is bound both ways: it follows the page, and `state.email = "…"` on a logged object
-// (kept with "Store as global variable", say) or on what inspect() returns updates the page.
+// - `__MANA__.stores()` logs every app's stores, each with its state (private `_` bindings included) and
+//   getters, and returns them by name.
+// What they log is bound both ways: it follows the page, and `state.email = "…"` on a logged object
+// (kept with "Store as global variable", say) or on what inspect() or stores() returns updates the page.
 export const DEVTOOLS = {
   get apps() {
     return [...APPS.keys()];
   },
   inspect,
+  stores,
   tree,
 };
 
 export function registerApp(target: HTMLElement, entity: ComponentEntity) {
   APPS.set(target, entity);
+  expose();
+}
 
-  if(!Object.hasOwn(globalThis, "__MANA__"))
-    Object.defineProperty(globalThis, "__MANA__", { value: DEVTOOLS, configurable: true });
+export function registerStores(registry: StoreRegistry, app: Application) {
+  REGISTRIES.set(registry, app);
+  expose();
 }
 
 export function unregisterApp(target: HTMLElement) {
   APPS.delete(target);
+}
+
+function expose() {
+  if(!Object.hasOwn(globalThis, "__MANA__"))
+    Object.defineProperty(globalThis, "__MANA__", { value: DEVTOOLS, configurable: true });
+}
+
+// Logs each app's stores and returns their snapshots by name (when two apps have a store of the same name,
+// the first app's is returned; both are logged).
+function stores() {
+  const found: Record<string, StoreSnapshot> = {};
+
+  for(const [registry, app] of REGISTRIES) {
+    console.group("[mana] stores of the app on", app.target ?? "(an app that isn't mounted)");
+
+    for(const instance of registry.built) {
+      const snapshot = instance.inspect();
+
+      found[snapshot.id] ??= snapshot;
+      console.group(snapshot.id);
+      console.log("state", snapshot.state);
+      console.log("getters", snapshot.getters);
+      console.groupEnd();
+    }
+
+    console.groupEnd();
+  }
+
+  return found;
 }
 
 function tree() {

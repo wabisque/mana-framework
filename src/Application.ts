@@ -22,6 +22,11 @@ export default class Application {
     return !!this.mounted;
   }
 
+  // Where the app is mounted, while it is.
+  get target() {
+    return this.mounted?.target ?? null;
+  }
+
   constructor(rootComponent: Component) {
     this.rootComponent = rootComponent;
     this.components = new Map<string, Component>();

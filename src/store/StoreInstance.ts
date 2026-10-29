@@ -10,6 +10,7 @@ import type {
   StoreOptions,
   StorePersistence,
   StoreSetup,
+  StoreSnapshot,
 } from "#store";
 
 // One app's instance of a store (C6). Its setup runs in a scope of its own inside the app's, so it can
@@ -30,6 +31,7 @@ export default class StoreInstance {
   private scope: Scope;
   private readonly setup;
   private readonly version;
+  private views: StoreSnapshot | null;
 
   constructor(id: string, setup: StoreSetup<StoreBindings>, app: Application, options: StoreOptions<StoreBindings> = {}) {
     this.id = id;
@@ -38,6 +40,7 @@ export default class StoreInstance {
     this.listeners = new Set<(context: StoreActionContext) => void>();
     this.setup = setup;
     this.version = new Signal(0);
+    this.views = null;
 
     ({ bindings: this.bindings, scope: this.scope } = this.build());
 
@@ -75,6 +78,16 @@ export default class StoreInstance {
         ? { configurable: true, enumerable: true, value: this.read(key), writable: false }
         : undefined,
     });
+  }
+
+  // What the console tools show (`__MANA__.stores()`), made the first time it's asked for: plain copies of
+  // the state and getters that an effect in the app's scope keeps current (a reset included), behind
+  // proxies whose writes go to the store. Unlike useX(), it shows private `_` bindings and lets their refs
+  // be set, which is what a console is for.
+  inspect(): StoreSnapshot {
+    this.views ??= this.app.runWithContext(() => this.mirror());
+
+    return this.views;
   }
 
   // Listens to the store's actions (see action()) until the function it returns is called, or the scope
@@ -196,6 +209,61 @@ export default class StoreInstance {
     }
 
     return { bindings: { ...bindings }, scope };
+  }
+
+  private mirror(): StoreSnapshot {
+    const state: Record<string, unknown> = {};
+    const getters: Record<string, unknown> = {};
+    const refresh = (copy: Record<string, unknown>, current: Readonly<Record<string, unknown>>) => {
+      for(const key of Object.keys(copy)) {
+        if(!Object.hasOwn(current, key))
+          Reflect.deleteProperty(copy, key);
+      }
+
+      Object.assign(copy, current);
+    };
+
+    new Effect(() => {
+      refresh(state, this.state());
+      refresh(getters, this.getters());
+    });
+
+    return {
+      id: this.id,
+      state: new Proxy(state, {
+        set: (_, key, next) => {
+          const binding = typeof key == "string" && Object.hasOwn(this.bindings, key) ? this.bindings[key] : undefined;
+
+          if(binding instanceof Signal)
+            binding.value = next;
+          else
+            console.warn(`[mana] "${String(key)}" isn't a ref of the "${this.id}" store; change what's inside it instead.`);
+
+          return true;
+        },
+      }),
+      getters: new Proxy(getters, {
+        set: (_, key) => {
+          console.warn(`[mana] "${String(key)}" is a getter of the "${this.id}" store: it's worked out from its state.`);
+
+          return true;
+        },
+      }),
+    };
+  }
+
+  // The store's computed values, by name, private ones included.
+  private getters() {
+    this.version.value;
+
+    const getters: Record<string, unknown> = {};
+
+    for(const [key, value] of Object.entries(this.bindings)) {
+      if(!key.startsWith("$") && isRef(value) && !(value instanceof Signal))
+        getters[key] = value.value;
+    }
+
+    return getters;
   }
 
   // The state as $subscribe() hands it out: refs as their values, objects as they are, no computed values

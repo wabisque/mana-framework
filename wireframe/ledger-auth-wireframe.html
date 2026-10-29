@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ledger — sign in and create account wireframe</title>
+<title>Ledger — auth wireframe</title>
 <style>
   :root {
     --page: #EEF0F3;
@@ -171,6 +171,18 @@
 
   .switch { margin: 20px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
 
+  .notice {
+    margin-bottom: 16px; padding: 10px 12px;
+    border: 1.5px solid var(--ink); border-radius: 3px;
+    background: var(--fill); font-size: 14px;
+  }
+  .lead { margin: -12px 0 20px; color: var(--muted); }
+
+  .agree { display: inline-flex; align-items: baseline; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 400; }
+  .agree input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; flex: none; transform: translateY(2px); }
+  .agree a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+  .agree:has(input[aria-invalid="true"]) input { outline: 2px solid var(--danger); outline-offset: 1px; }
+
   /* ---------- signed-in placeholder ---------- */
 
   .app { display: flex; flex-direction: column; flex: 1; }
@@ -238,6 +250,7 @@
   .notes strong { display: block; margin-bottom: 2px; }
   .notes p { margin: 0 0 6px; }
   .notes p:last-child { margin-bottom: 0; }
+  .notes li.none { display: block; color: var(--muted); }
 
   @media (max-width: 960px) {
     .stage { grid-template-columns: minmax(0, 1fr); }
@@ -264,6 +277,8 @@
     <div class="seg">
       <label class="opt"><input type="radio" name="screen" value="login" checked><span>Sign in</span></label>
       <label class="opt"><input type="radio" name="screen" value="register"><span>Create account</span></label>
+      <label class="opt"><input type="radio" name="screen" value="forgot"><span>Forgot password</span></label>
+      <label class="opt"><input type="radio" name="screen" value="reset"><span>New password</span></label>
       <label class="opt"><input type="radio" name="screen" value="landing"><span>After sign-in</span></label>
     </div>
   </div>
@@ -276,6 +291,8 @@
       <label class="opt"><input type="radio" name="preset" value="errors"><span>Field errors</span></label>
       <label class="opt"><input type="radio" name="preset" value="server"><span>Server error</span></label>
       <label class="opt"><input type="radio" name="preset" value="submitting"><span>Submitting</span></label>
+      <label class="opt"><input type="radio" name="preset" value="success"><span>Done</span></label>
+      <label class="opt"><input type="radio" name="preset" value="missing"><span>No link</span></label>
     </div>
   </div>
 
@@ -287,7 +304,6 @@
     </div>
   </div>
 
-  <label class="check"><input type="checkbox" name="org" checked> Organization name field</label>
   <label class="check"><input type="checkbox" name="banner"> Email verification banner</label>
   <label class="check"><input type="checkbox" name="notes" checked> Annotations</label>
 </div>
@@ -301,13 +317,13 @@
     <section class="screen" id="screen-login" data-route="/login">
       <div class="auth">
         <div class="logo-ph" aria-hidden="true"></div>
-        <h1>Sign in to Ledger<span class="mk" data-note="route" aria-hidden="true"></span></h1>
+        <h1>Sign in to Ledger</h1>
 
         <div class="alert" id="login-alert" role="alert" hidden></div>
 
         <form id="login-form" novalidate>
           <div class="field">
-            <label for="login-email">Email<span class="mk" data-note="fields" aria-hidden="true"></span></label>
+            <label for="login-email">Email</label>
             <input id="login-email" name="email" type="email" autocomplete="email" spellcheck="false" placeholder="name@company.com" aria-describedby="login-email-error">
             <p class="error" id="login-email-error" hidden></p>
           </div>
@@ -315,7 +331,7 @@
           <div class="field">
             <div class="label-row">
               <label for="login-password">Password</label>
-              <a href="#" class="link">Forgot password?<span class="mk" data-note="reset" aria-hidden="true"></span></a>
+              <a href="#" class="link" data-goto="forgot">Forgot password?</a>
             </div>
             <div class="pw">
               <input id="login-password" name="password" type="password" autocomplete="current-password" aria-describedby="login-password-error">
@@ -329,7 +345,7 @@
               <span class="spin" aria-hidden="true"></span>
               <span class="btn-label" data-idle="Sign in" data-busy="Signing in…">Sign in</span>
             </button>
-            <span class="mk corner" data-note="login-submit" aria-hidden="true"></span>
+            <span class="mk corner" data-note="errors" aria-hidden="true"></span>
           </div>
         </form>
 
@@ -341,13 +357,13 @@
     <section class="screen" id="screen-register" data-route="/register" hidden>
       <div class="auth">
         <div class="logo-ph" aria-hidden="true"></div>
-        <h1>Create your account<span class="mk" data-note="route" aria-hidden="true"></span></h1>
+        <h1>Create your account</h1>
 
         <div class="alert" id="register-alert" role="alert" hidden></div>
 
         <form id="register-form" novalidate>
           <div class="field">
-            <label for="register-name">Full name<span class="mk" data-note="fields" aria-hidden="true"></span></label>
+            <label for="register-name">Full name</label>
             <input id="register-name" name="name" type="text" autocomplete="name" aria-describedby="register-name-error">
             <p class="error" id="register-name-error" hidden></p>
           </div>
@@ -358,14 +374,14 @@
             <p class="error" id="register-email-error" hidden></p>
           </div>
 
-          <div class="field" data-org-field>
-            <label for="register-org">Organization name<span class="mk" data-note="org" aria-hidden="true"></span></label>
+          <div class="field">
+            <label for="register-org">Organization name</label>
             <input id="register-org" name="org" type="text" autocomplete="organization" aria-describedby="register-org-error">
             <p class="error" id="register-org-error" hidden></p>
           </div>
 
           <div class="field">
-            <label for="register-password">Password<span class="mk" data-note="password" aria-hidden="true"></span></label>
+            <label for="register-password">Password</label>
             <div class="pw">
               <input id="register-password" name="password" type="password" autocomplete="new-password" aria-describedby="register-password-hint register-password-error">
               <button type="button" class="pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
@@ -383,16 +399,109 @@
             <p class="error" id="register-confirm-error" hidden></p>
           </div>
 
+          <div class="field">
+            <label class="agree">
+              <input id="register-terms" name="terms" type="checkbox" aria-describedby="register-terms-error">
+              <span>I agree to the <a href="#">Terms of Service</a> and the <a href="#">Privacy Policy</a></span>
+            </label>
+            <p class="error" id="register-terms-error" hidden></p>
+          </div>
+
           <div class="submit">
             <button class="btn primary" type="submit">
               <span class="spin" aria-hidden="true"></span>
               <span class="btn-label" data-idle="Create account" data-busy="Creating account…">Create account</span>
             </button>
-            <span class="mk corner" data-note="register-submit" aria-hidden="true"></span>
+            <span class="mk corner" data-note="errors" aria-hidden="true"></span>
           </div>
         </form>
 
         <p class="switch">Already have an account? <a href="#" data-goto="login">Sign in</a></p>
+      </div>
+    </section>
+
+    <!-- ===================== FORGOT PASSWORD ===================== -->
+    <section class="screen" id="screen-forgot" data-route="/forgot-password" hidden>
+      <div class="auth">
+        <div class="logo-ph" aria-hidden="true"></div>
+        <h1>Reset your password</h1>
+
+        <div data-part="form">
+          <p class="lead">Enter your account's email and we'll send you a link to set a new password.</p>
+
+          <div class="alert" id="forgot-alert" role="alert" hidden></div>
+
+          <form id="forgot-form" novalidate>
+            <div class="field">
+              <label for="forgot-email">Email</label>
+              <input id="forgot-email" name="email" type="email" autocomplete="email" spellcheck="false" placeholder="name@company.com" aria-describedby="forgot-email-error">
+              <p class="error" id="forgot-email-error" hidden></p>
+            </div>
+
+            <div class="submit">
+              <button class="btn primary" type="submit">
+                <span class="spin" aria-hidden="true"></span>
+                <span class="btn-label" data-idle="Send link" data-busy="Sending…">Send link</span>
+              </button>
+            </div>
+          </form>
+
+          <p class="switch">Remembered it? <a href="#" data-goto="login">Sign in</a></p>
+        </div>
+
+        <div data-part="success" hidden>
+          <div class="notice" role="status">If an account exists for <strong id="forgot-sent"></strong>, we've sent it a link to set a new password.</div>
+          <p class="switch"><a href="#" data-goto="login">Back to sign in</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== NEW PASSWORD (from the emailed link) ===================== -->
+    <section class="screen" id="screen-reset" data-route="/reset-password?token=…" hidden>
+      <div class="auth">
+        <div class="logo-ph" aria-hidden="true"></div>
+        <h1>Set a new password</h1>
+
+        <div data-part="form">
+          <div class="alert" id="reset-alert" role="alert" hidden></div>
+
+          <form id="reset-form" novalidate>
+            <div class="field">
+              <label for="reset-password">New password</label>
+              <div class="pw">
+                <input id="reset-password" name="password" type="password" autocomplete="new-password" aria-describedby="reset-password-hint reset-password-error">
+                <button type="button" class="pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <p class="hint" id="reset-password-hint">At least 8 characters.</p>
+              <p class="error" id="reset-password-error" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="reset-confirm">Confirm new password</label>
+              <div class="pw">
+                <input id="reset-confirm" name="confirm" type="password" autocomplete="new-password" aria-describedby="reset-confirm-error">
+                <button type="button" class="pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <p class="error" id="reset-confirm-error" hidden></p>
+            </div>
+
+            <div class="submit">
+              <button class="btn primary" type="submit">
+                <span class="spin" aria-hidden="true"></span>
+                <span class="btn-label" data-idle="Set password" data-busy="Saving…">Set password</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div data-part="success" hidden>
+          <div class="notice" role="status">Your password has been changed.</div>
+          <p class="switch"><a href="#" data-goto="login">Sign in with your new password</a></p>
+        </div>
+
+        <div data-part="missing" hidden>
+          <div class="alert" role="alert">This page needs the link from your reset email. <a href="#" data-goto="forgot">Ask for a new link</a>.</div>
+        </div>
       </div>
     </section>
 
@@ -406,7 +515,6 @@
           <div class="user">
             <span id="user-name"></span>
             <span class="muted" id="user-org"></span>
-            <span class="mk" data-note="user" aria-hidden="true"></span>
           </div>
           <button type="button" class="btn small" data-goto="login">Sign out</button>
         </header>
@@ -418,7 +526,7 @@
 
         <div class="content">
           <div class="placeholder">
-            <h1>Dashboard: not designed yet<span class="mk" data-note="guard" aria-hidden="true"></span></h1>
+            <h1>Dashboard: not designed yet</h1>
           </div>
         </div>
       </div>
@@ -447,118 +555,114 @@
     password: 'correct-horse-battery',
   };
 
-  const state = { screen: 'login', preset: 'empty', errors: 'inline', org: true, banner: false, notes: true };
+  const state = { screen: 'login', preset: 'empty', errors: 'inline', banner: false, notes: true };
   let session = null;
   let submitTimer = 0;
 
   const screens = {
     login: $('#screen-login'),
     register: $('#screen-register'),
+    forgot: $('#screen-forgot'),
+    reset: $('#screen-reset'),
     landing: $('#screen-landing'),
   };
 
-  /* ---------- annotations: questions only, never answers ---------- */
+  // The states each screen has (the State control greys out the rest).
+  const PRESETS = {
+    login: ['empty', 'filled', 'errors', 'server', 'submitting'],
+    register: ['empty', 'filled', 'errors', 'server', 'submitting'],
+    forgot: ['empty', 'filled', 'errors', 'submitting', 'success'],
+    reset: ['empty', 'filled', 'errors', 'server', 'submitting', 'success', 'missing'],
+    landing: [],
+  };
+
+  /* ---------- annotations: open questions only; decided ones are in the roadmap's log ---------- */
 
   const NOTES = {
-    route: {
-      title: 'Route and access',
-      body: ['Is this route public? What should happen if someone who is already signed in opens it?'],
-    },
-    fields: {
-      title: 'Form fields',
-      body: ['One-off inputs, or a reusable field that owns its label, value, and error? Every form in the app will need the same thing.'],
-    },
-    reset: {
-      title: 'Password reset',
-      body: ['Is "Forgot password?" part of the first version? If it is, it brings at least one more screen.'],
-    },
-    'login-submit': {
-      title: 'Errors and success',
+    errors: {
+      title: 'Where errors go (A4)',
       body: [
-        'Where do field errors go: inline, a toast, or both? Flip the Errors control above to compare. Where does a server rejection, like wrong credentials, belong?',
-        'On success, who holds the current user, and what needs to read it: navigation, route guards, API calls?',
+        'Under each field, with a server rejection above the form or on the field it is about (as built), or in a toast? Flip the Errors control above to compare.',
       ],
-    },
-    org: {
-      title: 'Organization',
-      body: ['Does registering create an organization, join one, or neither? Use the control above to see the form with and without this field.'],
-    },
-    password: {
-      title: 'Password rules',
-      body: ['Is a confirmation field needed, or is show/hide enough? Who enforces the rules: this page, the server, or both?'],
-    },
-    'register-submit': {
-      title: 'Consent, errors, and success',
-      body: [
-        'Does a product you sell need terms and privacy consent before an account exists?',
-        'Errors and success raise the same questions as sign-in. Compare them with the State and Errors controls.',
-      ],
-    },
-    user: {
-      title: 'Current user',
-      body: ['The name and organization shown here came from sign-in. Where do they live, and what is allowed to change them?'],
-    },
-    guard: {
-      title: 'Access',
-      body: ['What happens if someone opens this page while signed out?'],
     },
     verify: {
-      title: 'Email verification',
+      title: 'Email verification (A2)',
       body: ['Does an unverified email restrict anything, or is verification separate from access? If a banner shows, where does it live and how is it dismissed?'],
     },
   };
 
   /* ---------- validation ---------- */
 
-  const emailRule = (v) => !v ? 'Enter your email address.' : !EMAIL.test(v) ? 'Enter a valid email, like name@company.com.' : '';
+  const required = (message) => (v) => v ? '' : message;
+  const emailRule = (v) => !v ? 'Enter your email.' : !EMAIL.test(v) ? 'Enter an email like name@company.com.' : '';
+  const lengthRule = (v) => v.length < 8 ? 'Use at least 8 characters.' : '';
+  const confirmRule = (empty) => (v, all) => !v ? empty : v !== all.password ? "The passwords don't match." : '';
 
+  // Checked on the page before sending (A6); the server has the final say.
   const RULES = {
     login: [
-      ['email', emailRule],
-      ['password', (v) => !v ? 'Enter your password.' : ''],
+      ['email', required('Enter your email.')],
+      ['password', required('Enter your password.')],
     ],
     register: [
       ['name', (v) => !v.trim() ? 'Enter your full name.' : ''],
       ['email', emailRule],
-      ['org', (v) => !v.trim() ? "Enter your organization's name." : '', () => state.org],
-      ['password', (v) => !v ? 'Create a password.' : v.length < 8 ? 'Use at least 8 characters.' : ''],
-      ['confirm', (v, all) => !v ? 'Confirm your password.' : v !== all.password ? "Passwords don't match." : ''],
+      ['org', (v) => !v.trim() ? "Enter your organization's name." : ''],
+      ['password', lengthRule],
+      ['confirm', confirmRule('Enter your password again.')],
+      ['terms', required('Accept the terms to create an account.')],
+    ],
+    forgot: [
+      ['email', required('Enter your email.')],
+    ],
+    reset: [
+      ['password', lengthRule],
+      ['confirm', confirmRule('Enter your new password again.')],
     ],
   };
 
   const VALID = {
     name: SAMPLE.name, email: SAMPLE.email, org: SAMPLE.org,
-    password: SAMPLE.password, confirm: SAMPLE.password,
+    password: SAMPLE.password, confirm: SAMPLE.password, terms: 'on',
   };
   const INVALID = {
-    login: { email: 'ama@mensahtrading', password: '' },
-    register: { name: '', email: 'ama@mensahtrading', org: '', password: 'short', confirm: 'different' },
+    login: { email: '', password: '' },
+    register: { name: '', email: 'ama@mensahtrading', org: '', password: 'short', confirm: 'different', terms: '' },
+    forgot: { email: '' },
+    reset: { password: 'short', confirm: 'different' },
   };
 
+  // A server rejection: in the alert (with a way on, if there is one), or on the field it's about.
   const SERVER = {
     login: {
       title: 'Sign-in failed',
-      text: "That email and password don't match. Check them and try again.",
+      text: 'Wrong email or password.',
     },
     register: {
       title: "Couldn't create account",
       text: 'An account with this email already exists.',
-      action: { label: 'Sign in', goto: 'login' },
       field: 'email',
+    },
+    reset: {
+      title: "Couldn't set the password",
+      text: 'This reset link has expired.',
+      action: { label: 'Ask for a new link', goto: 'forgot' },
     },
   };
 
   const LABELS = {
     name: 'Full name', email: 'Email', org: 'Organization name',
-    password: 'Password', confirm: 'Confirm password',
+    password: 'Password', confirm: 'Confirm password', terms: 'Terms',
   };
 
   const field = (screen, name) => $(`#${screen}-${name}`);
   const fieldError = (screen, name) => $(`#${screen}-${name}-error`);
 
+  const read = (input) => input.type === 'checkbox' ? (input.checked ? 'on' : '') : input.value;
+
   function values(screen) {
     const out = {};
-    for (const [name] of RULES[screen]) out[name] = field(screen, name).value;
+    for (const [name] of RULES[screen]) out[name] = read(field(screen, name));
     return out;
   }
 
@@ -566,8 +670,7 @@
     const all = values(screen);
     const found = [];
 
-    for (const [name, rule, enabled] of RULES[screen]) {
-      if (enabled && !enabled()) continue;
+    for (const [name, rule] of RULES[screen]) {
       const message = rule(all[name], all);
       if (message) found.push({ name, message });
     }
@@ -651,6 +754,13 @@
       return;
     }
 
+    if (server.field) {
+      const el = fieldError(screen, server.field);
+      el.textContent = server.text;
+      el.hidden = false;
+      return;
+    }
+
     const alert = $(`#${screen}-alert`);
     alert.append(document.createTextNode(`${server.text} `));
 
@@ -679,7 +789,16 @@
   }
 
   function fill(screen, data) {
-    for (const [name] of RULES[screen]) field(screen, name).value = data[name] ?? '';
+    for (const [name] of RULES[screen]) {
+      const input = field(screen, name);
+      if (input.type === 'checkbox') input.checked = !!data[name];
+      else input.value = data[name] ?? '';
+    }
+  }
+
+  // Which part of a screen shows: the form, the "done" message, or (new password) the missing-link one.
+  function showPart(screen, part) {
+    for (const el of $$('[data-part]', screens[screen])) el.hidden = el.dataset.part !== part;
   }
 
   function resetPasswordToggles(screen) {
@@ -696,9 +815,13 @@
     $('#toasts').replaceChildren();
     if (screen === 'landing') return;
 
+    if (!PRESETS[screen].includes(state.preset)) state.preset = 'empty';
+    $(`input[name="preset"][value="${state.preset}"]`).checked = true;
+
     clearErrors(screen);
     setSubmitting(screen, false);
     resetPasswordToggles(screen);
+    showPart(screen, 'form');
 
     switch (state.preset) {
       case 'empty':
@@ -719,6 +842,14 @@
         fill(screen, VALID);
         setSubmitting(screen, true);
         break;
+      case 'success':
+        fill(screen, VALID);
+        $('#forgot-sent').textContent = SAMPLE.email;
+        showPart(screen, 'success');
+        break;
+      case 'missing':
+        showPart(screen, 'missing');
+        break;
     }
   }
 
@@ -729,6 +860,13 @@
     list.replaceChildren();
 
     const markers = $$('.mk[data-note]', screens[state.screen]).filter((m) => !m.closest('[hidden]'));
+
+    if (!markers.length) {
+      const none = document.createElement('li');
+      none.className = 'none';
+      none.textContent = 'No open questions on this screen.';
+      list.append(none);
+    }
 
     markers.forEach((marker, index) => {
       const note = NOTES[marker.dataset.note];
@@ -771,12 +909,11 @@
     $('#url').textContent = screens[state.screen].dataset.route;
     document.body.dataset.errors = state.errors;
 
-    $$('[data-org-field]').forEach((el) => { el.hidden = !state.org; });
-    $$('input[name="preset"]').forEach((r) => { r.disabled = state.screen === 'landing'; });
+    $$('input[name="preset"]').forEach((r) => { r.disabled = !PRESETS[state.screen].includes(r.value); });
 
     const user = session ?? { name: SAMPLE.name, email: SAMPLE.email, org: SAMPLE.org };
     $('#user-name').textContent = user.name;
-    $('#user-org').textContent = state.org && user.org ? `· ${user.org}` : '';
+    $('#user-org').textContent = user.org;
     $('#verify-email').textContent = user.email;
     $('#verify-banner').hidden = !state.banner;
 
@@ -799,7 +936,6 @@
       case 'screen': state.screen = t.value; break;
       case 'preset': state.preset = t.value; break;
       case 'errors': state.errors = t.value; break;
-      case 'org': state.org = t.checked; break;
       case 'banner': state.banner = t.checked; break;
       case 'notes': state.notes = t.checked; break;
       default: return;
@@ -832,7 +968,7 @@
     }
   });
 
-  for (const screen of ['login', 'register']) {
+  for (const screen of ['login', 'register', 'forgot', 'reset']) {
     $(`#${screen}-form`).addEventListener('submit', (event) => {
       event.preventDefault();
       clearErrors(screen);
@@ -851,9 +987,17 @@
       submitTimer = setTimeout(() => {
         setSubmitting(screen, false);
 
+        // Forgot and new password end on their "done" message; sign in and create account in the app.
+        if (screen === 'forgot' || screen === 'reset') {
+          $('#forgot-sent').textContent = entered.email ?? '';
+          showPart(screen, 'success');
+          return;
+        }
+
+        // Creating an account creates its organization, owned by the person registering (A1).
         session = screen === 'register'
-          ? { name: entered.name, email: entered.email, org: state.org ? entered.org : '' }
-          : { name: SAMPLE.name, email: entered.email, org: state.org ? SAMPLE.org : '' };
+          ? { name: entered.name, email: entered.email, org: entered.org }
+          : { name: SAMPLE.name, email: entered.email, org: SAMPLE.org };
 
         go('landing');
       }, 900);

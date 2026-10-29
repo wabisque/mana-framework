@@ -78,7 +78,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-10-29): app-wide state (C6) is done** — stores, subscriptions, persistence with private `_` bindings, console tools, and the app event bus.
 
-**Next:** the Auth questions still open — A1, A6 and A7 decide what Create account collects; A2 (verification banner), A4 (where errors go) and A5 (password reset). Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
+**Milestone (2026-10-29): the auth pages are done** — sign in, create account, forgot and reset password, legal placeholders, and the landing page, end to end against a stubbed API.
+
+**Next:** the Auth questions still open — A2 (verification banner) and A4 (where errors go). Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -139,7 +141,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status:** Sign in, Create account (a placeholder) and the post-sign-in landing are in `mana-project`, routed (C5): `src/App.ts` is `<RouterView/>`, the pages are in `src/views/` (`SignIn`, `Register`, `Home`), the routes and guard in `src/router/`, and the signed-in user in `src/session.ts` (A8), provided app-wide in `main.ts`. Pages declare `meta: { signedIn: true }` or `{ signedOut: true }`; the guard sends a signed-out visitor to `/login?redirect=…` and a signed-in one away from `/login` and `/register`. Signing in returns to the redirect (or `/`); the landing page shows the user and Sign out. The session is a store that keeps the user in sessionStorage (a reload in the same tab stays signed in), and the API is still a stub (only "password" works). "Forgot password?" sits in the password field's label row, through TextField's `action` slot (C9). What Create account collects waits on A1, A6 and A7.
+**Status (2026-10-29):** all the auth pages are built in `mana-project`, following the wireframe: Sign in, Create account (name, email, organization, password with confirmation, required terms checkbox; registering creates the organization and signs in), Forgot password, Set a new password (`/reset-password?token=…`), placeholder Terms and Privacy pages, and the post-sign-in landing (name and organization in the top bar, Sign out). Pages live in `src/views/`, routes and the guard in `src/router/`, the session in `src/stores/session.ts` (persisted per tab), app events in `src/events.ts`, and a stubbed API in `src/api.ts` (`ApiError` carries the field an answer is about). Field errors show under their fields; other server answers in the alert (A4 is still open). Still open: A2 (verification banner) and A4.
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -152,13 +154,13 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 
 | ID | Problem |
 |---|---|
-| A1 | Does registering create a new organization, join an existing one, or something else — and does that even belong in this module's first version? |
+| A1 | Does registering create a new organization, join an existing one, or something else — and does that even belong in this module's first version? **Decided** (2026-10-29) — a new organization, owned by the person registering; joining by invite comes later. |
 | A2 | Does an unverified email restrict anything, or is verification orthogonal to access? If a banner shows, where does it live and how is it dismissed? |
 | A3 | Where do form fields live — one-off markup, or a reusable component that owns its label, value and error? (If reusable: see C2–C4.) |
 | A4 | Where do errors go — inline, a toast, or both — and where does a server rejection (wrong credentials, email already taken) belong? Does the answer depend on whether C7 exists yet? |
-| A5 | Is "Forgot password?" part of the first version? If so, it brings at least one more screen. |
-| A6 | Is a password confirmation field needed, or is show/hide enough? Who enforces password rules: the page, the server, or both? |
-| A7 | Does a product that will be sold need terms and privacy consent before an account exists? |
+| A5 | Is "Forgot password?" part of the first version? If so, it brings at least one more screen. **Decided** (2026-10-29) — yes: /forgot-password (asks for an email, never says whether it has an account) and /reset-password?token=… (new password and confirmation). |
+| A6 | Is a password confirmation field needed, or is show/hide enough? Who enforces password rules: the page, the server, or both? **Decided** (2026-10-29) — a confirmation field; the page checks (filled, at least 8 characters, matching) and the server has the final say. |
+| A7 | Does a product that will be sold need terms and privacy consent before an account exists? **Decided** (2026-10-29) — a required "I agree to the Terms of Service and the Privacy Policy" checkbox (placeholder pages at /terms and /privacy). |
 | A8 | After sign-in, who holds the current user, what reads it (navigation, guards, API calls), and what is allowed to change it? (See C6.) **Decided** — app-level state: a session provided on the app; pages and the guard read its read-only `user`; only `signIn()`/`signOut()` change it. |
 
 A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.

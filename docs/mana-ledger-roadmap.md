@@ -74,7 +74,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-10-28): routing works (C5).** Step 2: `createRouter`, `<RouterView>`, `<RouterLink>`, `useRouter()`/`useRoute()`. Step 3: `router.beforeEach` guards (run in the app's context, the first navigation included) and route `meta`. In Ledger, the signed-in user is app-level state (`session.ts`, A8), the guard keeps pages to signed-in or signed-out users, and sign in → landing page → sign out works end to end. Artefacts are written in PascalCase and resolve first (C1).
 
-**Progress (2026-10-28):** app-wide state (C6). Decided: stores akin to Pinia — setup-style only, installed as a plugin (`app.use(createStores())`), writable from outside, with encapsulation left to each store (`computed()`, `readonly()`). Step 1 is done: `defineStore`, `createStores`, `$id`, `$reset()`, `readonly()`; Ledger's session is a store. Next: `$subscribe`/`$onAction`, persistence, `__MANA__.stores()`, and an app-level event bus (Vue 2's `$on`/`$emit` on an app).
+**Progress (2026-10-28):** app-wide state (C6). Decided: stores akin to Pinia — setup-style only, installed as a plugin (`app.use(createStores())`), writable from outside, with encapsulation left to each store (`computed()`, `readonly()`). Step 1 is done: `defineStore`, `createStores`, `$id`, `$reset()`, `readonly()`; Ledger's session is a store. Step 2: `$subscribe`/`$onAction`. Step 3: persistence, and private `_` bindings. Next: `__MANA__.stores()`, and an app-level event bus (Vue 2's `$on`/`$emit` on an app).
 
 **Next:** the Auth questions still open — A1, A6 and A7 decide what Create account collects; A2 (verification banner), A4 (where errors go) and A5 (password reset). Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
@@ -137,7 +137,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status:** Sign in, Create account (a placeholder) and the post-sign-in landing are in `mana-project`, routed (C5): `src/App.ts` is `<RouterView/>`, the pages are in `src/views/` (`SignIn`, `Register`, `Home`), the routes and guard in `src/router/`, and the signed-in user in `src/session.ts` (A8), provided app-wide in `main.ts`. Pages declare `meta: { signedIn: true }` or `{ signedOut: true }`; the guard sends a signed-out visitor to `/login?redirect=…` and a signed-in one away from `/login` and `/register`. Signing in returns to the redirect (or `/`); the landing page shows the user and Sign out. The session is in memory (a reload signs out) and the API is still a stub (only "password" works). "Forgot password?" sits in the password field's label row, through TextField's `action` slot (C9). What Create account collects waits on A1, A6 and A7.
+**Status:** Sign in, Create account (a placeholder) and the post-sign-in landing are in `mana-project`, routed (C5): `src/App.ts` is `<RouterView/>`, the pages are in `src/views/` (`SignIn`, `Register`, `Home`), the routes and guard in `src/router/`, and the signed-in user in `src/session.ts` (A8), provided app-wide in `main.ts`. Pages declare `meta: { signedIn: true }` or `{ signedOut: true }`; the guard sends a signed-out visitor to `/login?redirect=…` and a signed-in one away from `/login` and `/register`. Signing in returns to the redirect (or `/`); the landing page shows the user and Sign out. The session is a store that keeps the user in sessionStorage (a reload in the same tab stays signed in), and the API is still a stub (only "password" works). "Forgot password?" sits in the password field's label row, through TextField's `action` slot (C9). What Create account collects waits on A1, A6 and A7.
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -490,6 +490,23 @@ As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTE
 - **`$id`, `$reset()`:** reset disposes the store's scope, runs setup again and bumps a version signal so readers follow; actions are stable wrappers, so one taken out survives a reset. `$`-names are Mana's (warned and hidden).
 - **Ledger:** `src/stores/session.ts` (`user` handed out as a computed value, so only `signIn`/`signOut` change it, A8; `signedIn`); `main.ts` installs `createStores()`.
 - Verified with 17 checks (`store.mjs`), a type test, and the Ledger end-to-end test.
+
+### C6 — Stores, step 2: subscriptions
+*Decided 2026-10-28.*
+
+- **`$subscribe(callback)`:** called with the state (refs as values and objects; no computed values or actions) after every change, at any depth, `$reset()` included; an effect reads it all through `traverse()` (`internal/reactive.ts`), its first run only reading. The callback runs untracked; a throw is reported. Effects are synchronous, so an action that writes twice calls back twice.
+- **`$onAction(callback)`:** before each action, with `{ name, args, after, onError }`; `after` gets the result (an async action's once it resolves), `onError` the throw or rejection; the caller still gets the same result or error. A throwing listener is reported.
+- Both return a stop function, and stop with the component or store they were called in (the effect, or a disposable, belongs to that scope).
+- **Types:** `StoreApi<T>`, `StoreState<T>` (no computed values or actions), `StoreActionName<T>`, `StoreActionContext`.
+- Verified with 14 more checks (32 in `store.mjs`) and a type test.
+
+### C6 — Stores, step 3: persistence and private bindings
+*Decided 2026-10-28.*
+
+- **`persist`** is an option on `defineStore(id, setup, { persist })`: `true`, or `{ storage, key, pick, serialize, deserialize }`. Storage is `"local"` (default), `"session"` or any `getItem`/`setItem` object; the key defaults to `mana:<id>`; `pick` names the state to keep (typed to state names). The saved state is put back when the store is built (a ref is set; a reactive object, array, Map or Set keeps its identity and has its contents replaced), then a `$subscribe` in the app's scope saves after every change (a `$reset()` saves the fresh state). JSON by default; a picked Map, Set, Date or class instance without `serialize`/`deserialize` warns once. Missing or refusing storage, unreadable or ill-fitting saved data all warn, and the store carries on in memory (`internal/persistence.ts`).
+- **Private bindings:** a name starting with `_` is the store's own. `useX()` doesn't show it (reading gives nothing, setting warns "is private to the store", `Object.keys` leaves it out), but it's still state for `$subscribe()` and persistence. Types: `StoreKey` (what's shown) and `StoreStateKey` (state names, private included).
+- **Ledger:** the session returns `_user` (private) and persists it in sessionStorage, so a reload in the same tab stays signed in.
+- Verified with 12 persistence checks (`persist.mjs`), 3 more store checks, 2 more Ledger checks (13), and type tests.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*

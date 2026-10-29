@@ -473,3 +473,24 @@ function* readonlyEntries(entries: Iterable<[unknown, unknown]>) {
   for(const [key, value] of entries)
     yield [readonly(key), readonly(value)];
 }
+
+// Reads everything reachable from `value` (properties, items, Map and Set entries, at any depth), so the
+// current effect depends on all of it: a store's $subscribe() hears about a change anywhere in its state.
+export function traverse(value: unknown, seen = new Set<unknown>()) {
+  if(typeof value != "object" || value == null || seen.has(value))
+    return;
+
+  seen.add(value);
+
+  if(value instanceof Map || value instanceof Set) {
+    value.forEach((item: unknown, key: unknown) => {
+      traverse(key, seen);
+      traverse(item, seen);
+    });
+
+    return;
+  }
+
+  for(const key of Object.keys(value))
+    traverse(Reflect.get(value, key), seen);
+}

@@ -1,15 +1,24 @@
 import type Application from "#/Application";
+import { findUnserializable, resolveStorage, restoreBinding } from "#internal/persistence";
+import { traverse } from "#internal/reactive";
 import { isRef } from "#internal/reactivity";
-import { untrack } from "#internal/tracking";
-import { Scope, Signal } from "#reactivity";
-import type { StoreBindings, StoreSetup } from "#store";
+import { own, untrack } from "#internal/tracking";
+import { Effect, Scope, Signal } from "#reactivity";
+import type {
+  StoreActionContext,
+  StoreBindings,
+  StoreOptions,
+  StorePersistence,
+  StoreSetup,
+} from "#store";
 
 // One app's instance of a store (C6). Its setup runs in a scope of its own inside the app's, so it can
 // inject what the app provides and use other stores, and its computed values and effects live as long as
 // the app. Everything else gets `view`, which reads and writes the current bindings: a ref reads as its
 // value and setting it sets the ref; computed values, actions and objects can't be replaced (a reactive
 // object's insides can still be changed). How much to hand out is the store's choice: a computed value
-// or a readonly() view keeps a piece of state to its own actions.
+// or a readonly() view keeps a piece of state to its own actions, and a binding named with a leading `_`
+// is private: hidden from the view, though still part of the state it subscribes to and persists.
 export default class StoreInstance {
   readonly id;
   readonly view: object;
@@ -17,28 +26,35 @@ export default class StoreInstance {
   private readonly actions;
   private readonly app;
   private bindings: StoreBindings;
+  private readonly listeners;
   private scope: Scope;
   private readonly setup;
   private readonly version;
 
-  constructor(id: string, setup: StoreSetup<StoreBindings>, app: Application) {
+  constructor(id: string, setup: StoreSetup<StoreBindings>, app: Application, options: StoreOptions<StoreBindings> = {}) {
     this.id = id;
     this.actions = new Map<string, (...args: unknown[]) => unknown>();
     this.app = app;
+    this.listeners = new Set<(context: StoreActionContext) => void>();
     this.setup = setup;
     this.version = new Signal(0);
 
     ({ bindings: this.bindings, scope: this.scope } = this.build());
 
-    const reset = () => this.reset();
+    if(options.persist)
+      this.persist(options.persist === true ? {} : options.persist);
+
+    const api: Readonly<Record<string, unknown>> = {
+      $id: id,
+      $onAction: (callback: (context: StoreActionContext) => void) => this.onAction(callback),
+      $reset: () => this.reset(),
+      $subscribe: (callback: (state: Readonly<Record<string, unknown>>) => void) => this.subscribe(callback),
+    };
 
     this.view = new Proxy({}, {
       get: (_, key) => {
-        if(key == "$id")
-          return id;
-
-        if(key == "$reset")
-          return reset;
+        if(typeof key == "string" && Object.hasOwn(api, key))
+          return api[key];
 
         return typeof key == "string" ? this.read(key) : undefined;
       },
@@ -54,15 +70,105 @@ export default class StoreInstance {
         return true;
       },
       has: (_, key) => typeof key == "string" && this.owns(key),
-      ownKeys: () => {
-        this.version.value;
-
-        return Object.keys(this.bindings);
-      },
+      ownKeys: () => Object.keys(this.bindings).filter(key => this.owns(key)),
       getOwnPropertyDescriptor: (_, key) => typeof key == "string" && this.owns(key)
         ? { configurable: true, enumerable: true, value: this.read(key), writable: false }
         : undefined,
     });
+  }
+
+  // Listens to the store's actions (see action()) until the function it returns is called, or the scope
+  // it was called in (a component's, a store's) is disposed.
+  onAction(callback: (context: StoreActionContext) => void) {
+    const stop = () => void this.listeners.delete(callback);
+
+    this.listeners.add(callback);
+    own({ dispose: stop });
+
+    return stop;
+  }
+
+  // Calls `callback` with the state after each change, through an effect that reads all of it (version
+  // included, so a reset counts). The effect belongs to the scope it was called in, so it stops with it;
+  // the first run only reads. The callback runs untracked, and what it throws is reported, not raised.
+  subscribe(callback: (state: Readonly<Record<string, unknown>>) => void) {
+    let first = true;
+
+    const effect = new Effect(() => {
+      const state = this.state();
+
+      traverse(state);
+
+      if(first)
+        return void (first = false);
+
+      untrack(() => {
+        try {
+          callback(state);
+        } catch(error) {
+          console.error(`[mana] A subscriber of the "${this.id}" store threw.`, error);
+        }
+      });
+    });
+
+    return () => effect.dispose();
+  }
+
+  // Keeps the state in storage (C6): what's saved is put back now, then a subscription in the app's scope
+  // (so it outlives resets, which save the fresh state) saves it after every change. Problems with the
+  // storage (none, full, refused) or with what's saved warn, and the store carries on in memory.
+  private persist(persistence: StorePersistence<StoreBindings>) {
+    const storage = resolveStorage(persistence.storage);
+    const key = persistence.key ?? `mana:${this.id}`;
+    const pick = persistence.pick;
+    const serialize = persistence.serialize ?? ((state: object) => JSON.stringify(state));
+    const deserialize = persistence.deserialize ?? ((text: string): unknown => JSON.parse(text));
+
+    if(!storage)
+      return void console.warn(`[mana] The "${this.id}" store can't persist: its storage isn't available.`);
+
+    let text: string | null = null;
+
+    try {
+      text = storage.getItem(key);
+    } catch(error) {
+      console.warn(`[mana] The "${this.id}" store couldn't read its saved state.`, error);
+    }
+
+    if(text != null) {
+      try {
+        const saved = deserialize(text);
+
+        const state = Object.keys(this.state());
+
+        if(typeof saved == "object" && saved != null) {
+          for(const [name, value] of Object.entries(saved)) {
+            if((pick == null || pick.includes(name)) && state.includes(name) && !restoreBinding(this.bindings[name], value))
+              console.warn(`[mana] The "${this.id}" store's saved "${name}" doesn't fit its binding; it was left as it was.`);
+          }
+        }
+      } catch(error) {
+        console.warn(`[mana] The "${this.id}" store's saved state couldn't be read back; it starts fresh.`, error);
+      }
+    }
+
+    let warned = false;
+
+    this.app.runWithContext(() => this.subscribe(state => {
+      const kept = pick == null ? state : Object.fromEntries(Object.entries(state).filter(([name]) => pick.includes(name)));
+      const problem = persistence.serialize ? null : findUnserializable(kept, "state");
+
+      if(problem && !warned) {
+        warned = true;
+        console.warn(`[mana] The "${this.id}" store persists ${problem}, which JSON can't keep; give it serialize and deserialize.`);
+      }
+
+      try {
+        storage.setItem(key, serialize(kept));
+      } catch(error) {
+        console.warn(`[mana] The "${this.id}" store couldn't save its state.`, error);
+      }
+    }));
   }
 
   // Puts the store back as it started: its scope (with its computed values and effects) is disposed and
@@ -92,10 +198,29 @@ export default class StoreInstance {
     return { bindings: { ...bindings }, scope };
   }
 
+  // The state as $subscribe() hands it out: refs as their values, objects as they are, no computed values
+  // or actions.
+  private state() {
+    this.version.value;
+
+    const state: Record<string, unknown> = {};
+
+    for(const [key, value] of Object.entries(this.bindings)) {
+      if(key.startsWith("$") || typeof value == "function" || (isRef(value) && !(value instanceof Signal)))
+        continue;
+
+      state[key] = value instanceof Signal ? value.value : value;
+    }
+
+    return state;
+  }
+
+  // Whether the outside can see a binding: not Mana's `$` names, and not the store's private `_` ones,
+  // which still count as its state (for $subscribe() and persistence).
   private owns(key: string) {
     this.version.value;
 
-    return !key.startsWith("$") && Object.hasOwn(this.bindings, key);
+    return !key.startsWith("$") && !key.startsWith("_") && Object.hasOwn(this.bindings, key);
   }
 
   // A binding as the outside sees it: an action as a stable function that calls the current one (so one
@@ -121,7 +246,8 @@ export default class StoreInstance {
     if(binding instanceof Signal)
       return void (binding.value = value);
 
-    const kind = binding === undefined ? "isn't one of its bindings"
+    const kind = key.startsWith("_") && Object.hasOwn(this.bindings, key) ? "is private to the store"
+      : binding === undefined ? "isn't one of its bindings"
       : isRef(binding) ? "is a computed value"
       : typeof binding == "function" ? "is an action"
       : "isn't a ref (change what's inside it instead)";
@@ -135,17 +261,73 @@ export default class StoreInstance {
     if(existing)
       return existing;
 
+    // $onAction() listeners hear the call first; then the action runs, and its `after` or `onError`
+    // callbacks hear how it ended, once its promise settles if it returned one. What it returns or throws
+    // reaches the caller unchanged.
     const action = (...args: unknown[]) => {
       const current = this.bindings[key];
 
       if(typeof current != "function")
         throw new Error(`"${key}" is no longer an action of the "${this.id}" store.`);
 
-      return Reflect.apply(current, undefined, args);
+      const afters: ((result: unknown) => void)[] = [];
+      const failures: ((error: unknown) => void)[] = [];
+
+      for(const listener of [...this.listeners]) {
+        this.safely(() => listener({
+          name: key,
+          args,
+          after: callback => void afters.push(callback),
+          onError: callback => void failures.push(callback),
+        }));
+      }
+
+      const settle = (callbacks: readonly ((value: unknown) => void)[], value: unknown) => {
+        for(const callback of callbacks)
+          this.safely(() => callback(value));
+      };
+
+      let result: unknown;
+
+      try {
+        result = Reflect.apply(current, undefined, args);
+      } catch(error) {
+        settle(failures, error);
+
+        throw error;
+      }
+
+      if(!(result instanceof Promise)) {
+        settle(afters, result);
+
+        return result;
+      }
+
+      return result.then(
+        (value: unknown) => {
+          settle(afters, value);
+
+          return value;
+        },
+        (error: unknown) => {
+          settle(failures, error);
+
+          throw error;
+        },
+      );
     };
 
     this.actions.set(key, action);
 
     return action;
+  }
+
+  // Runs a listener's callback; what it throws is reported, so it can't stop the action or the others.
+  private safely(callback: () => void) {
+    try {
+      callback();
+    } catch(error) {
+      console.error(`[mana] An action listener of the "${this.id}" store threw.`, error);
+    }
   }
 }

@@ -1,7 +1,12 @@
 import type { ApplicationPlugin } from "#!";
 import type Application from "#/Application";
 import { STORES } from "#internal/store";
-import type { Store, StoreBindings, StoreSetup } from "#store";
+import type {
+  Store,
+  StoreBindings,
+  StoreOptions,
+  StoreSetup,
+} from "#store";
 import StoreInstance from "#store/StoreInstance";
 
 // An app's stores (C6), made by createStores() and installed with app.use(). Each store is built the first
@@ -25,8 +30,8 @@ export default class StoreRegistry implements ApplicationPlugin {
   }
 
   // The app's instance of a store, built the first time. Two different stores can't share a name.
-  use<TBindings extends StoreBindings>(id: string, setup: StoreSetup<TBindings>): Store<TBindings>;
-  use(id: string, setup: StoreSetup<StoreBindings>): object {
+  use<TBindings extends StoreBindings>(id: string, setup: StoreSetup<TBindings>, options?: StoreOptions<TBindings>): Store<TBindings>;
+  use(id: string, setup: StoreSetup<StoreBindings>, options: StoreOptions<StoreBindings> = {}): object {
     if(!this.app)
       throw new Error(`The "${id}" store was asked for before its registry was installed.`);
 
@@ -38,7 +43,7 @@ export default class StoreRegistry implements ApplicationPlugin {
     if(existing)
       return existing.instance.view;
 
-    const instance = new StoreInstance(id, setup, this.app);
+    const instance = new StoreInstance(id, setup, this.app, options);
 
     this.instances.set(id, { instance, setup });
 

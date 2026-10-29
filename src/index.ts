@@ -4,6 +4,7 @@ import type { Entity } from "#renderer";
 
 export { default as Application } from "#/Application";
 
+export * from "#event";
 export * from "#parser";
 export * from "#reactivity";
 export * from "#renderer";

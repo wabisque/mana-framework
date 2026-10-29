@@ -74,7 +74,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-10-28): routing works (C5).** Step 2: `createRouter`, `<RouterView>`, `<RouterLink>`, `useRouter()`/`useRoute()`. Step 3: `router.beforeEach` guards (run in the app's context, the first navigation included) and route `meta`. In Ledger, the signed-in user is app-level state (`session.ts`, A8), the guard keeps pages to signed-in or signed-out users, and sign in → landing page → sign out works end to end. Artefacts are written in PascalCase and resolve first (C1).
 
-**Progress (2026-10-28):** app-wide state (C6). Decided: stores akin to Pinia — setup-style only, installed as a plugin (`app.use(createStores())`), writable from outside, with encapsulation left to each store (`computed()`, `readonly()`). Step 1 is done: `defineStore`, `createStores`, `$id`, `$reset()`, `readonly()`; Ledger's session is a store. Step 2: `$subscribe`/`$onAction`. Step 3: persistence, and private `_` bindings. Step 4: `__MANA__.stores()`. Next: an app-level event bus (Vue 2's `$on`/`$emit` on an app).
+**Progress (2026-10-28):** app-wide state (C6). Decided: stores akin to Pinia — setup-style only, installed as a plugin (`app.use(createStores())`), writable from outside, with encapsulation left to each store (`computed()`, `readonly()`). Step 1 is done: `defineStore`, `createStores`, `$id`, `$reset()`, `readonly()`; Ledger's session is a store. Step 2: `$subscribe`/`$onAction`. Step 3: persistence, and private `_` bindings. Step 4: `__MANA__.stores()`. Step 5: an app-level event bus (Vue 2's `$on`/`$emit`).
+
+**Milestone (2026-10-29): app-wide state (C6) is done** — stores, subscriptions, persistence with private `_` bindings, console tools, and the app event bus.
 
 **Next:** the Auth questions still open — A1, A6 and A7 decide what Create account collects; A2 (verification banner), A4 (where errors go) and A5 (password reset). Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
@@ -514,6 +516,15 @@ As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTE
 - `__MANA__.stores()` logs each app's stores (labelled by mount target) with `state` and `getters`, and returns the snapshots by name (the first app's when two share a name). `StoreInstance.inspect()` makes them once: plain copies an effect in the app's scope keeps current (resets included), behind proxies; setting a ref's key sets the store, private ones included; replacing an object or setting a getter warns.
 - `StoreRegistry` registers itself with the console tools on install, so `__MANA__` is on the page before the app mounts; `app.target` gives the mount target.
 - Verified with 10 checks (`devstores.mjs`).
+
+### C6 — App events (step 5)
+*Decided 2026-10-29.*
+
+- Vue 3 dropped Vue 2's instance event API (`$on`, `$off`, `$once`), so a bus is Mana's own. `EventBus` lives in its own main folder (`src/event/`, `#event`) and is an app plugin, like the store registry (revised 2026-10-29): `createEvents()` makes one, `app.use(bus)` provides it (one app per bus), and the code that creates the app keeps it to listen. `useEvents()` gives it where inject() works — keep it and use it later (actions, handlers); without the plugin it throws.
+- Events are typed keys: `eventKey<[user: User]>("signedOut")`; each key keeps its listeners per bus, so emit's payload and listeners' parameters are checked without casts.
+- `on`/`once` return a stop function and are removed with the component or store they were called in; `off(key, listener)`; `emit` runs listeners in order, reporting one that throws.
+- **Ledger:** `src/events.ts` (`SIGNED_OUT`); the session store emits it from `signOut()`; `main.ts` installs `createEvents()` and sends the user to `/login` on it, so Home's button just calls `signOut()`.
+- Verified with 9 checks (`bus.mjs`), a type test, and the Ledger end-to-end test.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*

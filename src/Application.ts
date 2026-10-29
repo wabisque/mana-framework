@@ -12,10 +12,10 @@ import { Scope } from "#reactivity";
 import { ComponentEntity } from "#renderer";
 
 export default class Application {
-  private readonly rootComponent: Component;
   private readonly components;
   private mounted: ApplicationMount | null;
   private readonly plugins;
+  private readonly rootComponent: Component;
   private readonly scope;
 
   get isMounted() {

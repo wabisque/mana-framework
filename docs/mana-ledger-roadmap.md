@@ -82,7 +82,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Progress (2026-10-29):** A2 built — the confirmation banner in a shared signed-in layout, and the confirm-email page.
 
-**Next:** the last Auth question, A4 (where errors go). Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
+**Milestone (2026-10-29): every Auth question is decided and built** (A1–A8), with `<Teleport>` (C7) for the toasts.
+
+**Next:** the dashboard. Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`. Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -126,7 +128,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | C4 | Should two-way binding work on custom components — and if so, by what mechanism? **Decided** (a linked prop) — see log. | Auth |
 | C5 | How do views get navigated between? How are routes restricted by auth state — signed-in only, and signed-out only (`/login` opened by someone already signed in)? **Decided** — a router in mana's core with History API URLs, `<RouterView>`/`<RouterLink>`, and `router.beforeEach` guards reading route `meta`; see C5/C6 in the log. | Auth |
 | C6 | How is state that many components need (e.g. the current user) made available without threading it through every layer as props? **Decided** — `provide()`/`inject()` with typed keys (`injectionKey<T>()`), in setup, on the app, and in navigation guards; app-wide state lives in stores (`defineStore`, `createStores()`, 2026-10-28); see C5/C6 and C6 — Stores in the log. | Auth |
-| C7 | How does content render outside its component's position in the DOM (modals, toasts)? | Auth |
+| C7 | How does content render outside its component's position in the DOM (modals, toasts)? **Decided** (2026-10-29) — `<Teleport to="…">`, an artefact; see C7 in the log. | Auth |
 | C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? **Decided** — in the framework, described by `m-on`'s definition: Vue's event, key, system-key and mouse-button modifiers, and any key in kebab-case — see R5 and the loose ends in the log. | Auth |
 | C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? **Decided** (slots) — see log. | Auth |
 | C10 | What happens to attributes passed to a component that it doesn't declare (`id`, `autocomplete`, `aria-*`) — do they land on its root element, an inner element, or nowhere? **Decided** (Vue's fallthrough) — see log. | Auth |
@@ -143,7 +145,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 ## App Modules
 
 ### Auth — login & register
-**Status (2026-10-29):** all the auth pages are built in `mana-project`, following the wireframe: Sign in, Create account (name, email, organization, password with confirmation, required terms checkbox; registering creates the organization and signs in), Forgot password, Set a new password (`/reset-password?token=…`), placeholder Terms and Privacy pages, and the post-sign-in landing (name and organization in the top bar, Sign out). Pages live in `src/views/`, routes and the guard in `src/router/`, the session in `src/stores/session.ts` (persisted per tab), app events in `src/events.ts`, and a stubbed API in `src/api.ts` (`ApiError` carries the field an answer is about). Signed-in pages share `components/AppLayout.ts` (top bar, then the email confirmation banner, then the page); the banner (`VerifyBanner`) offers Resend link and × (hidden until the next sign-in), and `/verify-email?token=…` confirms (A2). Field errors show under their fields; other server answers in the alert (A4 is still open).
+**Status (2026-10-29):** all the auth pages are built in `mana-project`, following the wireframe: Sign in, Create account (name, email, organization, password with confirmation, required terms checkbox; registering creates the organization and signs in), Forgot password, Set a new password (`/reset-password?token=…`), placeholder Terms and Privacy pages, and the post-sign-in landing (name and organization in the top bar, Sign out). Pages live in `src/views/`, routes and the guard in `src/router/`, the session in `src/stores/session.ts` (persisted per tab), app events in `src/events.ts`, and a stubbed API in `src/api.ts` (`ApiError` carries the field an answer is about). Signed-in pages share `components/AppLayout.ts` (top bar, then the email confirmation banner, then the page); the banner (`VerifyBanner`) offers Resend link and × (hidden until the next sign-in), and `/verify-email?token=…` confirms (A2). Field errors show under their fields; other rejections are toasts (`stores/toasts.ts`, `components/ToastHost.ts`, rendered into `<body>` through `<Teleport>`), cleared on navigation (A4).
 
 **Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
 
@@ -159,7 +161,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 | A1 | Does registering create a new organization, join an existing one, or something else — and does that even belong in this module's first version? **Decided** (2026-10-29) — a new organization, owned by the person registering; joining by invite comes later. |
 | A2 | Does an unverified email restrict anything, or is verification orthogonal to access? If a banner shows, where does it live and how is it dismissed? **Decided** (2026-10-29) — it restricts nothing. A banner under the top bar on every signed-in page asks to confirm, with Resend link; × hides it until the next sign-in, and confirming removes it. The emailed link leads to /verify-email?token=… (open to anyone). |
 | A3 | Where do form fields live — one-off markup, or a reusable component that owns its label, value and error? (If reusable: see C2–C4.) |
-| A4 | Where do errors go — inline, a toast, or both — and where does a server rejection (wrong credentials, email already taken) belong? Does the answer depend on whether C7 exists yet? |
+| A4 | Where do errors go — inline, a toast, or both — and where does a server rejection (wrong credentials, email already taken) belong? Does the answer depend on whether C7 exists yet? **Decided** (2026-10-29) — field errors under their fields (a server rejection about one field goes on it); anything else is a toast, with a way on when there is one. |
 | A5 | Is "Forgot password?" part of the first version? If so, it brings at least one more screen. **Decided** (2026-10-29) — yes: /forgot-password (asks for an email, never says whether it has an account) and /reset-password?token=… (new password and confirmation). |
 | A6 | Is a password confirmation field needed, or is show/hide enough? Who enforces password rules: the page, the server, or both? **Decided** (2026-10-29) — a confirmation field; the page checks (filled, at least 8 characters, matching) and the server has the final say. |
 | A7 | Does a product that will be sold need terms and privacy consent before an account exists? **Decided** (2026-10-29) — a required "I agree to the Terms of Service and the Privacy Policy" checkbox (placeholder pages at /terms and /privacy). |
@@ -529,6 +531,13 @@ As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTE
 - `on`/`once` return a stop function and are removed with the component or store they were called in; `off(key, listener)`; `emit` runs listeners in order, reporting one that throws.
 - **Ledger:** `src/events.ts` (`SIGNED_OUT`); the session store emits it from `signOut()`; `main.ts` installs `createEvents()` and sends the user to `/login` on it, so Home's button just calls `signOut()`.
 - Verified with 9 checks (`bus.mjs`), a type test, and the Ledger end-to-end test.
+
+### C7 — Teleport
+*Decided 2026-10-29.*
+
+- `<Teleport to="body">` (also `:to`, `disabled`/`:disabled`) is an artefact (`TeleportEntity`): its children render at the end of the target (a selector or an element) while staying part of the component that wrote them — bindings, scope, provide/inject, listeners — and go with it. An empty comment marks its place; `disabled` renders in place; changing `to` or `disabled` moves the children; a missing target renders in place with a warning (the target must exist when the Teleport mounts, as in Vue).
+- **Ledger (A4):** a toast store (`error`, `dismiss`, `clear`; cleared on navigation) and `ToastHost` in App, teleported to `<body>`. Non-field rejections are toasts; field ones stay on the field.
+- Verified with 11 checks (`teleport.mjs`) and the Ledger end-to-end tests.
 
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*

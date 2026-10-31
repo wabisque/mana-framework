@@ -217,7 +217,7 @@
   }
   .placeholder h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); }
 
-  /* ---------- toast ---------- */
+  /* ---------- toast: rejections that aren't about one field (A4); rendered outside the page (C7) ---------- */
 
   .toasts { position: absolute; top: 52px; right: 12px; z-index: 5; width: min(340px, calc(100% - 24px)); }
   .toast {
@@ -227,6 +227,7 @@
   }
   .toast ul { margin: 6px 0 0; padding-left: 18px; }
   .toast p { margin: 4px 0 0; }
+  .toast a { display: inline-block; margin-top: 6px; color: #fff; font-weight: 600; text-underline-offset: 2px; }
   .toast button {
     flex: none; width: 24px; height: 24px; border: 0; background: none;
     color: #fff; font-size: 20px; line-height: 1; cursor: pointer;
@@ -304,14 +305,6 @@
     </div>
   </div>
 
-  <div class="ctl" role="radiogroup" aria-labelledby="l-errors">
-    <span class="ctl-label" id="l-errors">Errors</span>
-    <div class="seg">
-      <label class="opt"><input type="radio" name="errors" value="inline" checked><span>Inline</span></label>
-      <label class="opt"><input type="radio" name="errors" value="toast"><span>Toast</span></label>
-    </div>
-  </div>
-
   <label class="check"><input type="checkbox" name="banner"> Unverified email</label>
   <label class="check"><input type="checkbox" name="notes" checked> Annotations</label>
 </div>
@@ -353,7 +346,6 @@
               <span class="spin" aria-hidden="true"></span>
               <span class="btn-label" data-idle="Sign in" data-busy="Signing in…">Sign in</span>
             </button>
-            <span class="mk corner" data-note="errors" aria-hidden="true"></span>
           </div>
         </form>
 
@@ -420,7 +412,6 @@
               <span class="spin" aria-hidden="true"></span>
               <span class="btn-label" data-idle="Create account" data-busy="Creating account…">Create account</span>
             </button>
-            <span class="mk corner" data-note="errors" aria-hidden="true"></span>
           </div>
         </form>
 
@@ -595,7 +586,7 @@
     password: 'correct-horse-battery',
   };
 
-  const state = { screen: 'login', preset: 'empty', errors: 'inline', banner: false, bannerClosed: false, resent: false, notes: true };
+  const state = { screen: 'login', preset: 'empty', banner: false, bannerClosed: false, resent: false, notes: true };
   let session = null;
   let submitTimer = 0;
 
@@ -620,14 +611,8 @@
 
   /* ---------- annotations: open questions only; decided ones are in the roadmap's log ---------- */
 
-  const NOTES = {
-    errors: {
-      title: 'Where errors go (A4)',
-      body: [
-        'Under each field, with a server rejection above the form or on the field it is about (as built), or in a toast? Flip the Errors control above to compare.',
-      ],
-    },
-  };
+  // Open questions, by marker (none at the moment: every auth question is decided).
+  const NOTES = {};
 
   /* ---------- validation ---------- */
 
@@ -732,7 +717,7 @@
     $('#toasts').replaceChildren();
   }
 
-  function showToast(title, lines) {
+  function showToast(title, lines, action) {
     const toast = document.createElement('div');
     toast.className = 'toast';
 
@@ -755,6 +740,14 @@
       body.append(ul);
     }
 
+    if (action) {
+      const link = document.createElement('a');
+      link.href = '#';
+      link.dataset.goto = action.goto;
+      link.textContent = action.label;
+      body.append(link);
+    }
+
     const close = document.createElement('button');
     close.type = 'button';
     close.setAttribute('aria-label', 'Dismiss');
@@ -765,52 +758,27 @@
     $('#toasts').replaceChildren(toast);
   }
 
+  // Field errors go under their fields (A4).
   function showFieldErrors(screen, errors) {
-    for (const { name } of errors) field(screen, name).setAttribute('aria-invalid', 'true');
-
-    if (state.errors === 'inline') {
-      for (const { name, message } of errors) {
-        const el = fieldError(screen, name);
-        el.textContent = message;
-        el.hidden = false;
-      }
-      return;
+    for (const { name, message } of errors) {
+      field(screen, name).setAttribute('aria-invalid', 'true');
+      const el = fieldError(screen, name);
+      el.textContent = message;
+      el.hidden = false;
     }
-
-    showToast(
-      errors.length === 1 ? 'Fix 1 field to continue' : `Fix ${errors.length} fields to continue`,
-      errors.map((e) => `${LABELS[e.name]}: ${e.message}`),
-    );
   }
 
+  // A server rejection about one field goes under it; anything else is a toast, with a way on if there
+  // is one (A4).
   function showServerError(screen) {
     const server = SERVER[screen];
-    if (server.field) field(screen, server.field).setAttribute('aria-invalid', 'true');
-
-    if (state.errors === 'toast') {
-      showToast(server.title, [server.text]);
-      return;
-    }
 
     if (server.field) {
-      const el = fieldError(screen, server.field);
-      el.textContent = server.text;
-      el.hidden = false;
+      showFieldErrors(screen, [{ name: server.field, message: server.text }]);
       return;
     }
 
-    const alert = $(`#${screen}-alert`);
-    alert.append(document.createTextNode(`${server.text} `));
-
-    if (server.action) {
-      const link = document.createElement('a');
-      link.href = '#';
-      link.dataset.goto = server.action.goto;
-      link.textContent = server.action.label;
-      alert.append(link, '.');
-    }
-
-    alert.hidden = false;
+    showToast(server.title, [server.text], server.action);
   }
 
   /* ---------- form state ---------- */
@@ -951,7 +919,6 @@
 
     for (const [name, el] of Object.entries(screens)) el.hidden = name !== state.screen;
     $('#url').textContent = screens[state.screen].dataset.route;
-    document.body.dataset.errors = state.errors;
 
     $$('input[name="preset"]').forEach((r) => { r.disabled = !PRESETS[state.screen].includes(r.value); });
 
@@ -981,7 +948,6 @@
     switch (t.name) {
       case 'screen': state.screen = t.value; break;
       case 'preset': state.preset = t.value; break;
-      case 'errors': state.errors = t.value; break;
       case 'banner': state.banner = t.checked; state.bannerClosed = false; state.resent = false; break;
       case 'notes': state.notes = t.checked; break;
       default: return;

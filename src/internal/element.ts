@@ -21,11 +21,12 @@ export const VOID_HTML_TAGS = setOf([
 ]);
 
 // The built-in components (artefacts), by normalised name: `<Component>` (renders whichever component its
-// `is` names), `<Template>` (a group of nodes with no element of its own) and `<Slot>` (where a component
-// shows the content its tag was given, C9).
+// `is` names), `<Template>` (a group of nodes with no element of its own), `<Slot>` (where a component
+// shows the content its tag was given, C9) and `<Teleport>` (renders its children elsewhere, C7).
 export const ARTEFACT_TAGS = setOf([
   "component",
   "slot",
+  "teleport",
   "template",
 ]);
 

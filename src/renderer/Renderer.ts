@@ -17,12 +17,14 @@ import ElementEntity from "#renderer/ElementEntity";
 import InterpolationEntity from "#renderer/InterpolationEntity";
 import ListEntity from "#renderer/ListEntity";
 import SlotEntity from "#renderer/SlotEntity";
+import TeleportEntity from "#renderer/TeleportEntity";
 import TemplateEntity from "#renderer/TemplateEntity";
 import TextEntity from "#renderer/TextEntity";
 
 export default class Renderer {
   private static readonly builders: EntityBuilderMap = {
-    // The built-in components, by normalised name: `<Component :is>`, `<Slot>` (C9) and `<Template>`.
+    // The built-in components, by normalised name: `<Component :is>`, `<Slot>` (C9), `<Teleport>` (C7) and
+    // `<Template>`.
     // Only `<Component>` takes what a component passes on, since it renders a component or an element in
     // its place.
     artefact(node, scope, inherited) {
@@ -36,6 +38,8 @@ export default class Renderer {
           return new DynamicEntity(node, scope, inherited);
         case "slot":
           return new SlotEntity(node, scope);
+        case "teleport":
+          return new TeleportEntity(node, scope);
         case "template":
           return new TemplateEntity(node, scope);
         default:

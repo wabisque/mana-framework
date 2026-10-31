@@ -30,6 +30,7 @@ export { default as ListEntity } from "#renderer/ListEntity";
 export { default as Renderer } from "#renderer/Renderer";
 export { default as SlotEntity } from "#renderer/SlotEntity";
 export { default as TagEntity } from "#renderer/TagEntity";
+export { default as TeleportEntity } from "#renderer/TeleportEntity";
 export { default as TemplateEntity } from "#renderer/TemplateEntity";
 export { default as TextEntity } from "#renderer/TextEntity";
 

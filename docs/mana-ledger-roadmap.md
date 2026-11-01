@@ -88,7 +88,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-11-01): the framework pieces the dashboard needs are built** — `onMounted`/`onUnmounted` (R14), `resource()` (R12), SVG (R13), and nested routes (C11), with routes now written Laravel's way: `{param}` paths, `where` constraints, named routes and named middleware.
 
-**Next:** the dashboard on a stubbed API (sidebar layout, figures, chart, recent entries, the first-run checklist), and Create account's Currency field (D5). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
+**Progress (2026-11-01):** the dashboard, steps 1–3 — the sidebar layout with placeholder sections (D1), the figures for a period with their loading and error states (D2–D4, D10), the income and expenses chart in SVG and the Owed card (D6, D7). It surfaced C12.
+
+**Next:** the rest of the dashboard — recent transactions (D8) and the first-run checklist (D9) — and Create account's Currency field (D5). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -140,6 +142,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? **Decided** (slots) — see log. | Auth |
 | C10 | What happens to attributes passed to a component that it doesn't declare (`id`, `autocomplete`, `aria-*`) — do they land on its root element, an inner element, or nowhere? **Decided** (Vue's fallthrough) — see log. | Auth |
 | C11 | How do pages share a layout (today each signed-in page wraps itself in `<AppLayout>`)? Does the router need nested or layout routes, and how does navigation mark the current section (`/accounts/42` under Accounts)? **Decided** (2026-10-31) — nested routes (`children`; a layout renders a nested `<RouterView>`, and meta, middleware and `where` constraints apply to the whole branch), and `router-link-active` by path prefix (`/accounts` is active on `/accounts/42`; `/` only exactly). | Dashboard |
+| C12 | How does a prop declare a specific object or array type (a chart's series, a table's rows), so `setup()` gets it typed, without a cast? Today a prop's `type` is a constructor, so `Array` gives `unknown[]`; Vue's answer, `type: Array as PropType<Series[]>`, is a cast. (Surfaced by the dashboard's chart, which is drawn in the page's own template for now.) | Dashboard |
 
 ### Explicitly out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
@@ -178,7 +181,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
 
 ### Dashboard
-**Status:** Wireframed and decided (D1–D10, 2026-10-31); the framework pieces it needs (R12–R14, C11) are built (2026-11-01); the page itself isn't. It still needs stub data from Accounts and Transactions, and Create account's Currency field (D5). `/` (named `dashboard`) today is the auth module's placeholder inside `AppLayout`.
+**Status:** Wireframed and decided (D1–D10, 2026-10-31); the framework pieces it needs (R12–R14, C11) are built (2026-11-01). Being built on a stub API (`api.dashboard(period)`): the sidebar layout, figures, chart and Owed card are done; recent transactions, the first-run checklist and Create account's Currency field (D5) are next. Real figures wait for the Accounts and Transactions modules.
 
 **Wireframe:** [`wireframe/ledger-dashboard-wireframe.html`](../wireframe/ledger-dashboard-wireframe.html) — the signed-in shell with navigation (sidebar or tabs), and the dashboard with data, for a new organization, loading, and failed to load; no open questions left on it.
 

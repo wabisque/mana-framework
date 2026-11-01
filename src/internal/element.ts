@@ -22,9 +22,11 @@ export const VOID_HTML_TAGS = setOf([
 
 // The built-in components (artefacts), by normalised name: `<Component>` (renders whichever component its
 // `is` names), `<Template>` (a group of nodes with no element of its own), `<Slot>` (where a component
-// shows the content its tag was given, C9) and `<Teleport>` (renders its children elsewhere, C7).
+// shows the content its tag was given, C9), `<Teleport>` (renders its children elsewhere, C7) and
+// `<KeepAlive>` (keeps the pages a `<Component :is>` inside it leaves, C14).
 export const ARTEFACT_TAGS = setOf([
   "component",
+  "keep-alive",
   "slot",
   "teleport",
   "template",

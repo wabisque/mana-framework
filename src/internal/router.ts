@@ -245,6 +245,45 @@ export function routeTarget(value: unknown): RouteTarget {
   throw new TypeError("[mana] A route target needs a `path` or a route `name`.");
 }
 
+// Whether a route matches any of `patterns`, as Laravel's routeIs() and is() do: a pattern starting with
+// "/" matches the path (decoded, trailing slash aside), any other the route's name (an unnamed route never
+// matches one); `*` matches anything, so "accounts.*" is every route named accounts.something and
+// "/settings/*" every path under /settings. Used by router.is() and <RouterView keep-alive> (C14).
+export function routeIs(route: { readonly name: string | null; readonly path: string }, patterns: readonly string[]) {
+  const trim = (path: string) => path.length > 1 ? path.replace(/\/+$/, "") : path;
+  let path = route.path;
+
+  try {
+    path = decodeURI(path);
+  } catch {
+    // A malformed escape: matched as written.
+  }
+
+  return patterns.some(pattern => pattern.startsWith("/")
+    ? globPattern(trim(pattern)).test(trim(path))
+    : route.name != null && globPattern(pattern).test(route.name));
+}
+
+// A route pattern with `*` wildcards as a regular expression matching it whole.
+function globPattern(pattern: string) {
+  return new RegExp(`^${pattern.split("*").map(part => RegExp.escape(part)).join(".*")}$`, "s");
+}
+
+// Route patterns as <RouterView keep-alive> takes them: "dashboard, accounts.*", or an array of them.
+// true (a bare `keep-alive`) is every route, and false or nothing none.
+export function routePatterns(value: unknown): readonly string[] | "all" | null {
+  if(value === true)
+    return "all";
+
+  if(typeof value == "string")
+    return value.split(",").map(pattern => pattern.trim()).filter(Boolean);
+
+  if(Array.isArray(value))
+    return value.filter((pattern): pattern is string => typeof pattern == "string");
+
+  return null;
+}
+
 // Whether a link to `target` is active at `current` (C11): the same path, or one below it (`/accounts` at
 // `/accounts/42`). The root is only active on itself, or every link to it would be.
 export function isActivePath(current: string, target: string) {

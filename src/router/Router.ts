@@ -1,6 +1,6 @@
 import type { ApplicationPlugin, Component } from "#!";
 import type Application from "#/Application";
-import { buildUrl, compileRoutes, matchRoute, ROUTER, routeMiddleware } from "#internal/router";
+import { buildUrl, compileRoutes, matchRoute, ROUTER, routeIs, routeMiddleware } from "#internal/router";
 import { Signal } from "#reactivity";
 import type {
   CompiledRoute,
@@ -181,6 +181,13 @@ export default class Router implements ApplicationPlugin {
 
     void this.navigate(window.location.href, "replace")
       .finally(this.settle);
+  }
+
+  // Whether the current route matches any of `patterns`, as Laravel's request()->routeIs() and is() do:
+  // router.is("accounts.*") by name, router.is("/settings/*") by path (see routeIs()). It reads the
+  // current route, so a template or effect using it follows navigation.
+  is(...patterns: string[]) {
+    return routeIs(this.route, patterns);
   }
 
   // Resolves once the first navigation has finished, wherever the guards sent it.

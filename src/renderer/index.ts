@@ -1,4 +1,4 @@
-import type { ComponentBindings, ComponentProps } from "#!";
+import type { Component, ComponentBindings, ComponentProps } from "#!";
 import type { ComponentRegistry } from "#internal/component";
 import type { Scope } from "#reactivity";
 import type {
@@ -15,6 +15,7 @@ import type {
 } from "#parser";
 import type Entity from "#renderer/Entity";
 import type Environment from "#renderer/Environment";
+import type KeepAliveCache from "#renderer/KeepAliveCache";
 
 export { default as ArtefactEntity } from "#renderer/ArtefactEntity";
 export { default as CommentEntity } from "#renderer/CommentEntity";
@@ -26,6 +27,8 @@ export { default as Entity } from "#renderer/Entity";
 export { default as Environment } from "#renderer/Environment";
 export { default as Evaluator } from "#renderer/Evaluator";
 export { default as InterpolationEntity } from "#renderer/InterpolationEntity";
+export { default as KeepAliveCache } from "#renderer/KeepAliveCache";
+export { default as KeepAliveEntity } from "#renderer/KeepAliveEntity";
 export { default as ListEntity } from "#renderer/ListEntity";
 export { default as Renderer } from "#renderer/Renderer";
 export { default as SlotEntity } from "#renderer/SlotEntity";
@@ -93,6 +96,34 @@ export interface ComponentSnapshot {
 export interface ComponentEntityOptions {
   inherited?: readonly InheritedParameters[];
   usage?: ComponentUsage | null;
+}
+
+// What a `<Component :is>` is built with besides its node and scope: what its component passes on (C10),
+// and the cache of the <KeepAlive> it's directly inside (C14).
+export interface DynamicEntityOptions {
+  cache?: KeepAliveCache | null;
+  inherited?: readonly InheritedParameters[];
+}
+
+// A page a <KeepAlive> has put away: its entities, out of the document, and the scope that keeps their
+// state and effects alive.
+export interface KeepAliveKeptView {
+  children: Entity[];
+  view: Scope;
+}
+
+// What a component inside a kept page asks of the `<Component :is>` that keeps it: whether the page is
+// showing, so a component built while it is hears onActivated() after its onMounted().
+export interface KeepAliveKeptTree {
+  readonly active: boolean;
+}
+
+// Which components a <KeepAlive> keeps — those `include` accepts (all without one) and `exclude` doesn't —
+// and how many at most (the one showing included).
+export interface KeepAliveRules {
+  include: ((component: Component) => boolean) | null;
+  exclude: ((component: Component) => boolean) | null;
+  max: number;
 }
 
 // What a template is built against. Each component instance makes one for its own template;

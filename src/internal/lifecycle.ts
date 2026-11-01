@@ -1,5 +1,8 @@
-// A component's lifecycle hooks (R14), gathered while its setup() runs.
+// A component's lifecycle hooks (R14), gathered while its setup() runs. `activated` and `deactivated` only
+// run for a component inside a page <KeepAlive> keeps (C14).
 export interface LifecycleHooks {
+  activated: (() => void)[];
+  deactivated: (() => void)[];
   mounted: (() => void)[];
   unmounted: (() => void)[];
 }
@@ -28,6 +31,25 @@ export function onMounted(callback: () => void) {
     return void console.warn("[mana] onMounted() only works in a component's setup().");
 
   CURRENT.mounted.push(callback);
+}
+
+// Runs `callback` each time a page <KeepAlive> keeps (C14) is shown — when it's first mounted and whenever
+// it comes back — for this component and every one inside it: to refresh what may have changed while it
+// was away. Inner components' hooks run before outer ones'. Outside a <KeepAlive>, it never runs.
+export function onActivated(callback: () => void) {
+  if(!CURRENT)
+    return void console.warn("[mana] onActivated() only works in a component's setup().");
+
+  CURRENT.activated.push(callback);
+}
+
+// Runs `callback` each time a page <KeepAlive> keeps is put away (its DOM taken out, its state kept), and
+// when it goes while showing: to pause what needn't run while it's hidden.
+export function onDeactivated(callback: () => void) {
+  if(!CURRENT)
+    return void console.warn("[mana] onDeactivated() only works in a component's setup().");
+
+  CURRENT.deactivated.push(callback);
 }
 
 // Runs `callback` when the component goes, after its DOM has been taken out and its effects stopped: to

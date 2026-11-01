@@ -20,5 +20,17 @@ export default abstract class Entity {
       child.settle();
   }
 
+  // Runs the onActivated() or onDeactivated() hooks (C14) of the components inside this entity, innermost
+  // first, when a <KeepAlive> shows or puts away the page it belongs to.
+  activate() {
+    for(const child of this.entities)
+      child.activate();
+  }
+
+  deactivate() {
+    for(const child of this.entities)
+      child.deactivate();
+  }
+
   abstract unmount(): void;
 }

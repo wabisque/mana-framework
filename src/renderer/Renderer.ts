@@ -17,16 +17,17 @@ import ElementEntity from "#renderer/ElementEntity";
 import InterpolationEntity from "#renderer/InterpolationEntity";
 import ListEntity from "#renderer/ListEntity";
 import SlotEntity from "#renderer/SlotEntity";
+import KeepAliveEntity from "#renderer/KeepAliveEntity";
 import TeleportEntity from "#renderer/TeleportEntity";
 import TemplateEntity from "#renderer/TemplateEntity";
 import TextEntity from "#renderer/TextEntity";
 
 export default class Renderer {
   private static readonly builders: EntityBuilderMap = {
-    // The built-in components, by normalised name: `<Component :is>`, `<Slot>` (C9), `<Teleport>` (C7) and
-    // `<Template>`.
+    // The built-in components, by normalised name: `<Component :is>`, `<KeepAlive>` (C14), `<Slot>` (C9),
+    // `<Teleport>` (C7) and `<Template>`.
     // Only `<Component>` takes what a component passes on, since it renders a component or an element in
-    // its place.
+    // its place, and `<KeepAlive>`, which hands it to the `<Component :is>` inside.
     artefact(node, scope, inherited) {
       const { name, tagName } = node.startTag;
 
@@ -35,7 +36,9 @@ export default class Renderer {
 
       switch(name) {
         case "component":
-          return new DynamicEntity(node, scope, inherited);
+          return new DynamicEntity(node, scope, { inherited });
+        case "keep-alive":
+          return new KeepAliveEntity(node, scope, inherited);
         case "slot":
           return new SlotEntity(node, scope);
         case "teleport":
@@ -126,8 +129,8 @@ export default class Renderer {
     const roots = nodes.filter(node => node.type != "comment" && (node.type != "text" || node.content.trim()));
     const [root] = roots;
     // An m-for root is several rows, so it doesn't count as a single root. `<Component :is>` stands for
-    // the component or element it renders, so it counts as one.
-    const element = root?.type == "element" || root?.type == "component" || (root?.type == "artefact" && root.startTag.name == "component") ? root : null;
+    // the component or element it renders, so it counts as one, and so does a `<KeepAlive>` around one.
+    const element = root?.type == "element" || root?.type == "component" || (root?.type == "artefact" && (root.startTag.name == "component" || root.startTag.name == "keep-alive")) ? root : null;
     const single = roots.length == 1 && (root?.type == "conditional" || (element != null && !Renderer.loops(element)));
 
     if(!single && inherited.some(group => group.parameters.length)) {

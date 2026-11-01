@@ -8,10 +8,11 @@ import { createComponentRegistry } from "#internal/component";
 import type { LifecycleHooks } from "#internal/lifecycle";
 import { collectHooks } from "#internal/lifecycle";
 import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
+import { inject } from "#internal/injection";
 import { checkProp, propDefault, resolveProp } from "#internal/prop";
 import { reactive } from "#internal/reactive";
 import { isRef } from "#internal/reactivity";
-import { batch, untrack, within } from "#internal/tracking";
+import { batch, currentScope, untrack, within } from "#internal/tracking";
 import type {
   ScriptIdentifier,
   ScriptNode,
@@ -29,12 +30,14 @@ import type {
   ComponentSnapshot,
   ComponentUsage,
   InheritedParameters,
+  KeepAliveKeptTree,
   RenderScope,
   SlotContent,
   SlotMap,
 } from "#renderer";
 import Environment from "#renderer/Environment";
 import Evaluator from "#renderer/Evaluator";
+import KeepAliveCache from "#renderer/KeepAliveCache";
 import Renderer from "#renderer/Renderer";
 import TagEntity from "#renderer/TagEntity";
 
@@ -420,6 +423,8 @@ export default class ComponentEntity extends TagEntity {
   private readonly listeners: ComponentListener[];
   private readonly props: ComponentProps;
   private readonly scope: Scope;
+  private settled: boolean;
+  private readonly tree: KeepAliveKeptTree | null;
   private views: Pick<ComponentSnapshot, "props" | "state"> | null;
 
   // The template is the definition's, unless the usage brings one: the root passes its mount
@@ -438,6 +443,10 @@ export default class ComponentEntity extends TagEntity {
 
     this.usage = usage;
     this.views = null;
+    this.settled = false;
+
+    // The `<Component :is>` keeping the page this component is in, if a <KeepAlive> keeps it (C14).
+    this.tree = currentScope() ? inject(KeepAliveCache.tree, null) : null;
 
     // Everything the props, setup() and the template's entities create (effects, computed values, child
     // components' scopes) belongs to this scope; a scope created inside another belongs to it too.
@@ -490,7 +499,7 @@ export default class ComponentEntity extends TagEntity {
     const passed = ComponentEntity.passOn(definition, groups);
     const attrs = untrack(() => this.scope.run(() => ComponentEntity.attrs(passed)));
 
-    this.hooks = { mounted: [], unmounted: [] };
+    this.hooks = { activated: [], deactivated: [], mounted: [], unmounted: [] };
     this.bindings = untrack(() => this.scope.run(() => collectHooks(this.hooks, () => ComponentEntity.setup(definition, this.props, { attrs, emit, slots: given }))));
     this.children = untrack(() => this.scope.run(() => Renderer.root(template ?? "", {
       components: createComponentRegistry(definition.components),
@@ -523,12 +532,33 @@ export default class ComponentEntity extends TagEntity {
   }
 
   // Inner components first (super), then this one's onMounted() hooks, once each. They run in the
-  // component's scope, so an effect a hook creates is the component's, and untracked.
+  // component's scope, so an effect a hook creates is the component's, and untracked. A component built
+  // inside a kept page that's showing hears it's shown right after (C14); the page itself, and what's
+  // in it when it's shown, hear it from the `<Component :is>` keeping it.
   override settle() {
     super.settle();
 
     for(const hook of this.hooks.mounted.splice(0))
       this.scope.run(() => untrack(() => this.call("onMounted", hook)));
+
+    if(!this.settled) {
+      this.settled = true;
+
+      if(this.tree?.active)
+        this.run("onActivated", this.hooks.activated);
+    }
+  }
+
+  // Inner components first, then this one's onActivated() or onDeactivated() hooks (C14), every time, in
+  // the component's scope and untracked, like onMounted().
+  override activate() {
+    super.activate();
+    this.run("onActivated", this.hooks.activated);
+  }
+
+  override deactivate() {
+    super.deactivate();
+    this.run("onDeactivated", this.hooks.deactivated);
   }
 
   // Once its DOM is out, the scope is disposed, which stops every effect the instance owns (R9), the
@@ -540,6 +570,11 @@ export default class ComponentEntity extends TagEntity {
 
     for(const hook of this.hooks.unmounted.splice(0))
       within(null, () => untrack(() => this.call("onUnmounted", hook)));
+  }
+
+  private run(kind: string, hooks: readonly (() => void)[]) {
+    for(const hook of hooks)
+      this.scope.run(() => untrack(() => this.call(kind, hook)));
   }
 
   // Runs a lifecycle hook; what it throws is reported, so the other hooks still run.

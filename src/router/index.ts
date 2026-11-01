@@ -4,7 +4,11 @@ export { default as Router } from "#router/Router";
 export { default as RouterLink } from "#router/RouterLink";
 export { default as RouterView } from "#router/RouterView";
 
-// One route (C5): a path and the component shown there. Paths are written Laravel's way: a plain segment
+// One route (C5): a path and the component shown there. The component can be loaded only when it's first
+// needed (C13): `component: () => import("@/views/Accounts")` (a module whose default export is the
+// component, or a promise of the component itself). The router loads it while navigating, after the
+// guards and middleware, so a navigation they redirect downloads nothing; the current page stays until
+// it's there. Paths are written Laravel's way: a plain segment
 // matches itself, `{id}` matches any one segment and passes it on as `params.id`, `{id?}` the same but may
 // be left out (`/reports/{year?}` matches /reports and /reports/2026), and `*` on its own matches any
 // path, for a "not found" page (a last segment `*` matches the rest). Routes are tried in the order
@@ -23,13 +27,20 @@ export { default as RouterView } from "#router/RouterView";
 // set the same key). A child is tried before its parent.
 export interface RouteRecord {
   path: string;
-  component: Component;
+  component: Component | RouteComponentLoader;
   name?: string;
   where?: Readonly<Record<string, string>>;
   middleware?: string | readonly string[];
   meta?: RouteMeta;
   children?: readonly RouteRecord[];
 }
+
+// Loads a route's component when it's first needed: `() => import("@/views/Accounts")`.
+export type RouteComponentLoader = () => Promise<Component | { default: Component }>;
+
+// Hears what went wrong in a navigation that couldn't finish, a component that failed to load (C13): the
+// navigation is cancelled, and the page stays where it was.
+export type RouterErrorHandler = (error: unknown, to: RouteLocation) => void;
 
 export type RouteMeta = Readonly<Record<string, unknown>>;
 
@@ -39,10 +50,12 @@ export type RouteParams = Readonly<Record<string, string | number>>;
 // Where the app is, as `useRoute()` gives it. `path` is the URL's path as written (still encoded);
 // `params` are decoded (an optional one that was left out is missing). `matched` is the route that
 // matched, or null when none did (and before the first navigation), and `name` is its name; `chain` is it
-// with the routes it's nested in, outermost first (each <RouterView> shows one of them, by depth); and
-// `meta` is the chain's meta, merged (empty without any).
+// with the routes it's nested in, outermost first, and `components` their components, by the same index
+// (each <RouterView> shows one, by depth) — null for one that hasn't been loaded, which only a location
+// from resolve() can have; and `meta` is the chain's meta, merged (empty without any).
 export interface RouteLocation {
   chain: readonly RouteRecord[];
+  components: readonly (Component | null)[];
   fullPath: string;
   hash: string;
   matched: RouteRecord | null;

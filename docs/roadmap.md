@@ -1,0 +1,175 @@
+# Mana & Ledger — Roadmap
+
+_Last updated: 2026-11-01_
+
+## Contents
+- [Approach](#approach)
+- [Where things stand](#where-things-stand) — [next](#next), [milestones](#milestones)
+- [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [out of scope](#out-of-framework-scope)
+- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [not yet planned](#not-yet-planned)
+
+---
+
+## Approach
+
+Ledger — a sellable, multi-tenant accounting app — is the baseline project driving Mana's required feature set. Every problem is questioned from scratch and settled deliberately before it's built; nothing here is a default to fall back on.
+
+**Build sequencing:**
+1. Core framework usable with no build step (CDN-like, similar to Vue's global build)
+2. SFC compilation layer on top of that working core
+3. Additional dev-experience features (JSX support, etc.)
+
+**How it's worked:** each problem is surfaced — from Ledger's own requirements and from how other frameworks have handled the same ground — then questioned, the options weighed, decided, *then* built. A page gets its wireframe before it's built.
+
+**Documents:**
+- **This roadmap** — where things stand, the problems (framework-wide, then per app module) and their status. Problems that cut across modules are tracked once, centrally, so a problem surfaced by one module stays visible to every later module that runs into it.
+- **[Decision log](decisions.md)** — each settled problem: the decision, the options weighed, and why.
+- **[Architecture](architecture.md)** — how Mana's code is laid out today.
+- **Wireframes** — [auth](../wireframe/ledger-auth-wireframe.html), [dashboard](../wireframe/ledger-dashboard-wireframe.html).
+
+IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, and one letter per app module (**A** auth, **D** dashboard).
+
+---
+
+## Where things stand
+
+### Next
+Build `<KeepAlive>` (C14), then plan the next module — Accounts (the chart of accounts) or Transactions (journal entries), which the dashboard's links, checklist and figures already point to. Open from the dashboard: C12 (typed object and array props). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
+
+### Milestones
+Newest first.
+
+- 2026-11-01 · Progress — Lazy route components (C13): each page loads when it's first visited, and every Ledger page is lazy. `<KeepAlive>` (C14) is decided and next.
+- **2026-11-01 · Milestone** — **The dashboard is done** (D1–D10) on a stub API — the sidebar layout, the period's figures, the income and expenses chart, what's owed, recent transactions, the first-run checklist for a new organization, and Create account's Currency field.
+- 2026-11-01 · Progress — The dashboard, steps 1–3 — the sidebar layout with placeholder sections (D1), the figures for a period with their loading and error states (D2–D4, D10), the income and expenses chart in SVG and the Owed card (D6, D7). It surfaced C12.
+- **2026-11-01 · Milestone** — **The framework pieces the dashboard needs are built** — `onMounted`/`onUnmounted` (R14), `resource()` (R12), SVG (R13), and nested routes (C11), with routes now written Laravel's way: `{param}` paths, `where` constraints, named routes and named middleware.
+- 2026-10-31 · Progress — The dashboard is wireframed with its open questions (D1–D10) and the framework problems it surfaces (R12–R14, C11).
+- **2026-10-29 · Milestone** — **Every Auth question is decided and built** (A1–A8), with `<Teleport>` (C7) for the toasts.
+- 2026-10-29 · Progress — A2 built — the confirmation banner in a shared signed-in layout, and the confirm-email page.
+- **2026-10-29 · Milestone** — **The auth pages are done** — sign in, create account, forgot and reset password, legal placeholders, and the landing page, end to end against a stubbed API.
+- **2026-10-29 · Milestone** — **App-wide state (C6) is done** — stores, subscriptions, persistence with private `_` bindings, console tools, and the app event bus.
+- 2026-10-28 · Progress — App-wide state (C6). Decided: stores akin to Pinia — setup-style only, installed as a plugin (`app.use(createStores())`), writable from outside, with encapsulation left to each store (`computed()`, `readonly()`). Step 1 is done: `defineStore`, `createStores`, `$id`, `$reset()`, `readonly()`; Ledger's session is a store. Step 2: `$subscribe`/`$onAction`. Step 3: persistence, and private `_` bindings. Step 4: `__MANA__.stores()`. Step 5: an app-level event bus (Vue 2's `$on`/`$emit`).
+- **2026-10-28 · Milestone** — **Routing works (C5).** Step 2: `createRouter`, `<RouterView>`, `<RouterLink>`, `useRouter()`/`useRoute()`. Step 3: `router.beforeEach` guards (run in the app's context, the first navigation included) and route `meta`. In Ledger, the signed-in user is app-level state (`session.ts`, A8), the guard keeps pages to signed-in or signed-out users, and sign in → landing page → sign out works end to end. Artefacts are written in PascalCase and resolve first (C1).
+- 2026-10-27 · Progress — Routing (C5) has started. Decided: the router lives in mana's core (`src/router/`, exported next to `createApp`; it can move to its own package later), uses the History API, reaches components through provide/inject, and renders through `<Component :is>`. Step 1 is done: `provide()`/`inject()`/`injectionKey()`, `app.provide()`, `app.use(plugin)`, and `<Component :is>`.
+- **2026-10-24 · Milestone** — **The open framework problems before the dashboard and routing are solved.** Four groups: expressions (R10), component plumbing (C10, C3, C9), lists (R7), and the loose ends (spread `m-bind`, `$attrs`, `m-on` with an object, dynamic arguments, key and mouse modifiers, checkbox and option values, a writable model prop).
+- **2026-10-24 · Milestone** — The sign-in page works end to end: typing fills `email` and `password` through TextField (`m-model`, R8 and C4), validation shows field errors, the password toggle keeps what was typed, and submitting signs in or shows the server alert.
+- 2026-10-24 · Progress — Props (C2). `Button` and `TextField` declare theirs with `defineComponent()`, so the sign-in page's labels, field errors, password toggle and button state all work.
+- 2026-10-24 · Progress — `@event` is live: the sign-in form's `@submit.prevent="submit"` validates, sets `submitting` and shows the server alert on failure.
+- 2026-10-24 · Progress — `{{ }}`, `:attr` and `m-if` chains are live. In the sign-in page, the form's `is-submitting` class and `aria-busy` follow `submitting`, and the server alert appears only when `serverError` is set.
+- 2026-10-23 · Progress — `App.ts`'s arrow function and function expression examples parse. Its two unquoted values (`role=alert`, `@submit.prevent=submit`) are now errors by design; with them quoted, `App.ts` parses completely and the app mounts with every component.
+- **2026-10-23 · Milestone** — `App.ts`, `TextField`, `Button` and `AppLogo` all parse, and the app mounts with all three components rendered.
+- **2026-10-23 · Milestone** — `mana-project/src/App.ts` parses completely: every directive value and interpolation becomes a script tree.
+
+---
+
+## Framework problems
+
+Each problem's question, its status, and — once decided — the decision in one line, linking to its [log](decisions.md) entry.
+
+### Core runtime (R)
+| ID | Problem | Status | Decision | Surfaced by |
+|---|---|---|---|---|
+| R1 | What is a component definition, and what happens to it between `createApp()` and something on screen — what does `mount()` actually do? | Decided | A plain object whose `setup()` returns its template's bindings; each use is an instance. `mount()` resolves the target, falls back to its HTML as the template, renders and marks it. [log](decisions.md#r1--component-definition-and-mounting) | Auth |
+| R2 | How is a template written and turned into DOM with no build step? | Decided | Vue-style HTML with `m-` directives, read by Mana's own parser into a cached tree, which the runtime walks to build entities. [log](decisions.md#r2--templates-to-dom) | Auth |
+| R3 | How does a change in state reach the DOM — what re-runs, and how much of the page is touched? | Partly decided | The reactivity core: signals tracked both ways, versioned, lazy computed values, synchronous effects, `batch()`, scopes that own effects. [log](decisions.md#r3-partial--the-reactivity-core) | Auth |
+| R4 | How are text and attributes bound to state (a button label that changes while submitting, `aria-invalid`, `disabled`)? | Decided | `{{ }}` and `:attr` stay live; `class` and `style` merge; on a component tag, declared props are props (C2) and the rest falls through (C10). [log](decisions.md#r4--attribute-bindings) | Auth |
+| R5 | How are DOM events wired to component code (form submit, show/hide password)? | Decided | `@event` runs an expression or statements, with Vue's modifiers (C8); listeners go with their element. [log](decisions.md#r5--event-handling) | Auth |
+| R6 | How does a template show or hide a branch? What may sit between an `m-if` and its `m-else` — whitespace, comments? | Decided | `m-if`/`m-else-if`/`m-else`, grouped by the parser into one conditional node; only whitespace and comments between branches. [log](decisions.md#r6--conditional-rendering) | Auth |
+| R7 | How does a template repeat content for a list (the error list in a toast)? | Decided | `m-for` over arrays, Maps, Sets, iterables, numbers and objects, with keys; reactive arrays, Maps and Sets. [log](decisions.md#r7--lists) | Auth |
+| R8 | How do native inputs stay in sync with state? | Decided | `m-model` on inputs, textareas and selects, per control type, with `.trim`/`.number`. [log](decisions.md#r8--native-form-controls) | Auth |
+| R9 | When a component or branch goes away, what cleans up its effects and listeners? | Decided | Scopes own and dispose effects; `m-if` branches and `m-for` rows have their own; listeners go with an `AbortController` per element. See R3, R6, R7. [log](decisions.md#r3-partial--the-reactivity-core) | Auth |
+| R10 | How are template expressions understood and evaluated — handed to `new Function`, or parsed into a tree first? Which syntax: JavaScript only, or TypeScript too? `m-for`'s `item in list` isn't a JavaScript expression at all. | Decided | Parsed into a tree and evaluated by walking it (no `new Function`, so CSP-safe); a JavaScript subset. [log](decisions.md#r10--template-expressions) | Auth |
+| R11 | Should attribute values and text in templates decode HTML entities (`&quot;`, `&amp;`, `&lt;`)? Today they stay literal, so `:style="'url(&quot;…&quot;)'"` keeps the `&quot;`. | **Open** | — | Framework (found 2026-10-26) |
+| R12 | How does a page load the data it shows — where does the request start, what shows while it's in flight or after it fails, and what happens to an answer that arrives after the page has gone? (Orchestration beyond that is userland's.) | Decided 2026-10-31 | `resource()`: reactive `data`, `loading`, `error` and `reload()`; refetches when what it reads changes; late answers are ignored. [log](decisions.md#r12--loading-a-pages-data) | Dashboard |
+| R13 | How does a template render SVG (charts, icons)? Its elements have to be created in the SVG namespace. | Decided 2026-10-31, revised 2026-11-01 | `<svg>` and the SVG 2 elements inside it in the SVG namespace; `<foreignObject>` switches back to HTML. [log](decisions.md#r13--svg) | Dashboard |
+| R14 | Does a component need lifecycle hooks (after it's mounted, before it goes) — for timers, measuring the DOM, or cleaning up something that isn't an effect? | Decided 2026-10-31 | `onMounted()` and `onUnmounted()`, called in `setup()`. [log](decisions.md#r14--lifecycle-hooks) | Dashboard |
+
+### Components and app structure (C)
+| ID | Problem | Status | Decision | Surfaced by |
+|---|---|---|---|---|
+| C1 | How does the runtime tell a component tag apart from a native element? | Decided | Artefacts first, then native elements, then components (local, then app-wide); PascalCase and kebab-case both find a component; an unregistered tag renders as an element. [log](decisions.md#c1-partial--lookup-order) | Auth |
+| C2 | How does a component declare and receive data from its parent? | Decided | `props` in Vue's object form, typed by `defineComponent()`; live `:prop` bindings. [log](decisions.md#c2--props) | Auth |
+| C3 | How does a component communicate upward to its parent? | Decided | `emits` and `emit()`; `@event` on its tag listens. [log](decisions.md#c3--component-events) | Auth |
+| C4 | Should two-way binding work on custom components — and if so, by what mechanism? | Decided | A linked prop: `m-model` fills `modelValue` (or a named prop), which the child can write. [log](decisions.md#c4--m-model-on-components) | Auth |
+| C5 | How do views get navigated between? How are routes restricted by auth state? | Decided | A router in Mana's core: History API, `<RouterView>`/`<RouterLink>`, guards, and Laravel-style routes with names and named middleware (2026-11-01). [log](decisions.md#c5--c6--routing-step-1-provideinject-and-dynamic-components) | Auth |
+| C6 | How is state that many components need (the current user) made available without threading it through every layer? | Decided | `provide()`/`inject()` with typed keys; stores (`defineStore`, `createStores()`); an app event bus. [log](decisions.md#c6--stores-step-1) | Auth |
+| C7 | How does content render outside its component's position in the DOM (modals, toasts)? | Decided 2026-10-29 | `<Teleport to>`, an artefact. [log](decisions.md#c7--teleport) | Auth |
+| C8 | Do event modifiers (`.prevent`, `.stop`, …) belong in the framework, or in component code? | Decided | In the framework, described by `m-on`'s definition: Vue's event, key, system-key and mouse modifiers. See R5 and the loose ends. [log](decisions.md#r5--event-handling) | Auth |
+| C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? | Decided | Slots: `<Slot>`, named slots filled by `<Template #name>`, slot props. [log](decisions.md#c9--slots) | Auth |
+| C10 | What happens to attributes passed to a component that it doesn't declare (`id`, `autocomplete`, `aria-*`)? | Decided | Vue's fallthrough: they land on the single root; `class` and `style` merge; `inheritAttrs: false` turns it off. [log](decisions.md#c10--attribute-fallthrough) | Auth |
+| C11 | How do pages share a layout? Does the router need nested routes, and how does navigation mark the current section (`/accounts/42` under Accounts)? | Decided 2026-10-31 | Nested routes (`children`, a nested `<RouterView>`); links active by path prefix. [log](decisions.md#c11--nested-routes-and-the-current-section) | Dashboard |
+| C12 | How does a prop declare a specific object or array type (a chart's series, a table's rows), so `setup()` gets it typed, without a cast? Today `type: Array` gives `unknown[]`; Vue's `type: Array as PropType<Series[]>` is a cast. (The dashboard's chart is drawn in the page's own template meanwhile.) | **Open** | — | Dashboard |
+| C13 | As pages multiply, should a page's code load only when it's first visited? Where does lazy loading work — routes only, or any component — and what shows while it downloads, or if it fails? | Decided 2026-11-01 | Route records take a loader; the router loads it while navigating, after guards and middleware, keeping the current page until it's there; failures go to `router.onError()`. [log](decisions.md#c13--lazy-route-components) | Ledger (more pages) |
+| C14 | How does a page keep its state across navigation (the dashboard resets when you come back)? Which pages are kept, how many, and what does a kept page do while it's hidden? | Decided 2026-11-01; being built | `<KeepAlive include exclude max>` around `<RouterView>` or `<Component :is>`; kept pages keep running, with `onActivated()`/`onDeactivated()`. [log](decisions.md#c14--keeping-a-page-alive) | Dashboard |
+
+### Out of framework scope
+Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
+- Form validation libraries
+- i18n
+- PDF/print output
+- Async data-loading orchestration
+
+---
+
+## App modules
+
+### Auth — login & register (A)
+**Status (2026-10-29):** all the auth pages are built in `mana-project`, following the wireframe: Sign in, Create account (name, email, organization, password with confirmation, required terms checkbox; registering creates the organization and signs in), Forgot password, Set a new password (`/reset-password?token=…`), placeholder Terms and Privacy pages, and the post-sign-in landing (name and organization in the top bar, Sign out). Pages live in `src/views/`, routes and the guard in `src/router/`, the session in `src/stores/session.ts` (persisted per tab), app events in `src/events.ts`, and a stubbed API in `src/api.ts` (`ApiError` carries the field an answer is about). Signed-in pages share `components/AppLayout.ts` (top bar, then the email confirmation banner, then the page); the banner (`VerifyBanner`) offers Resend link and × (hidden until the next sign-in), and `/verify-email?token=…` confirms (A2). Field errors show under their fields; other rejections are toasts (`stores/toasts.ts`, `components/ToastHost.ts`, rendered into `<body>` through `<Teleport>`), cleared on navigation (A4).
+
+**Wireframe:** [`wireframe/ledger-auth-wireframe.html`](../wireframe/ledger-auth-wireframe.html) — sign in, create account and the post-sign-in landing, with controls for each state (empty, filled, field errors, server error, submitting) and the open questions annotated on screen.
+
+**What it needs to do:**
+- **Login** — collect credentials, succeed into the app, fail with something the user can act on
+- **Register** — collect enough to create an account, succeed into the app
+- **Sign out** — leave the app from the landing screen
+
+**Problems:**
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| A1 | Does registering create a new organization, join an existing one, or something else — and does that even belong in this module's first version? | Decided 2026-10-29 | A new organization, owned by the person registering; joining by invite comes later. |
+| A2 | Does an unverified email restrict anything, or is verification orthogonal to access? If a banner shows, where does it live and how is it dismissed? | Decided 2026-10-29 | It restricts nothing. A banner under the top bar on every signed-in page asks to confirm, with Resend link; × hides it until the next sign-in, and confirming removes it. The emailed link leads to /verify-email?token=… (open to anyone). |
+| A3 | Where do form fields live — one-off markup, or a reusable component that owns its label, value and error? (If reusable: see C2–C4.) | **Open** | — |
+| A4 | Where do errors go — inline, a toast, or both — and where does a server rejection (wrong credentials, email already taken) belong? Does the answer depend on whether C7 exists yet? | Decided 2026-10-29 | Field errors under their fields (a server rejection about one field goes on it); anything else is a toast, with a way on when there is one. |
+| A5 | Is "Forgot password?" part of the first version? If so, it brings at least one more screen. | Decided 2026-10-29 | Yes: /forgot-password (asks for an email, never says whether it has an account) and /reset-password?token=… (new password and confirmation). |
+| A6 | Is a password confirmation field needed, or is show/hide enough? Who enforces password rules: the page, the server, or both? | Decided 2026-10-29 | A confirmation field; the page checks (filled, at least 8 characters, matching) and the server has the final say. |
+| A7 | Does a product that will be sold need terms and privacy consent before an account exists? | Decided 2026-10-29 | A required "I agree to the Terms of Service and the Privacy Policy" checkbox (placeholder pages at /terms and /privacy). |
+| A8 | After sign-in, who holds the current user, what reads it (navigation, guards, API calls), and what is allowed to change it? (See C6.) | Decided | App-level state: a session provided on the app; pages and the guard read its read-only `user`; only `signIn()`/`signOut()` change it. |
+
+A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
+
+### Dashboard (D)
+**Status:** Done on a stub API (2026-11-01): D1–D10 decided and built, with R12–R14 and C11 in the framework. Real figures wait for the Accounts and Transactions modules; the sidebar's other sections, New journal entry and each entry's page are placeholders until then.
+
+**Wireframe:** [`wireframe/ledger-dashboard-wireframe.html`](../wireframe/ledger-dashboard-wireframe.html) — the signed-in shell with navigation (sidebar or tabs), and the dashboard with data, for a new organization, loading, and failed to load; no open questions left on it.
+
+**As built:** see [Dashboard — as built](decisions.md#dashboard--as-built).
+
+**What it needs to do:**
+- **Show where the business stands** at a glance, for a period the user picks
+- **Lead to the other modules** (Accounts, Transactions, Reports, Settings), and to the most common action
+- **Show what happened lately**
+- **Guide a new organization** that has nothing to show yet
+
+**Problems:**
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| D1 | How does the signed-in app navigate between modules — a sidebar or tabs across the top, and how does it fold on a phone? Which modules are in the first version? | Decided 2026-10-31 | A left sidebar; on a phone, a Menu button in the top bar opens it as a drawer. Modules: Dashboard, Accounts, Transactions, Reports, Settings. |
+| D2 | Which periods can be picked, and which is the default? Does the organization's fiscal year decide where "this year" starts? Is a custom range needed? | Decided | This month (default), this quarter, this year, following the organization's fiscal year (Settings, January by default); custom ranges belong in Reports. |
+| D3 | Which shortcuts belong on the dashboard (a new journal entry, a new account, …)? | Decided | New journal entry only. |
+| D4 | Which key figures come first, and how is each worked out from the chart of accounts (which accounts count as cash and bank, income, expenses)? Compared with what — the previous period, the same period last year, or nothing? | Decided | Cash and bank, income, expenses, net profit for the period, worked out from account types, each compared with the previous period of the same length. |
+| D5 | One currency per organization? Where is it chosen, and how are amounts written (symbol, negatives, rounding)? | Decided | Several currencies: the organization's base currency is chosen at sign-up (a Currency field on Create account, GH₵ by default) and can't change once there are transactions; an entry in another currency records the rate used (prefilled with the last one). The dashboard shows the base currency. |
+| D6 | Is a chart part of the first version? Which one, over how long? | Decided | Income and expenses by month, last six months, as bars (needs R13). |
+| D7 | Receivables and payables need invoices and bills: is invoicing part of Ledger, or does it only record journal entries? | Decided | Journal entries first; the Owed card shows the Accounts receivable and Accounts payable balances. Invoices and bills are a later module. |
+| D8 | Which recent activity shows — whose, how much, what a row shows (one amount, or debits and credits), and where a click leads? | Decided | The five latest journal entries, anyone's: date, reference, description, account, amount; a row opens the entry; View all goes to Transactions. |
+| D9 | What does a new organization with no accounts or transactions see? Is the chart of accounts started from a template? Which first steps, and do they go away once done? | Decided | The chart of accounts starts from a small-business template; the dashboard shows a checklist (confirm email, review the chart of accounts, record the first transaction) until it's done. |
+| D10 | While figures load, and if loading fails: placeholders, a spinner, a message in place, or a toast (A4)? Does it retry by itself? | Decided | Placeholders shaped like the cards while loading; on failure, a message in place of the figures with Try again (no automatic retry). |
+
+A working dashboard also depends on the Accounts and Transactions modules (for its figures), and surfaces R12–R14 and C11.
+
+### Not yet planned
+- Accounts (chart of accounts)
+- Transactions / journal entries
+- Reports
+- Settings

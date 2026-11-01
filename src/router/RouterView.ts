@@ -9,7 +9,8 @@ const DEPTH = injectionKey<number>("router view depth");
 // shows the outermost route; a <RouterView> inside that route's component shows the next one in (C11), and
 // so on. What's on its tag (a class, an id) passes on to that component's root (C10). With nothing at its
 // depth, it shows nothing. A component that stays the same across a navigation (a layout around child
-// pages) isn't rebuilt.
+// pages) isn't rebuilt. A lazy route's component (C13) is there by the time the route is: the router loads
+// it before it navigates.
 export default defineComponent({
   name: "RouterView",
   setup() {
@@ -22,5 +23,5 @@ export default defineComponent({
       route: useRoute(),
     };
   },
-  template: /* HTML */ `<Component :is="route.chain[depth]?.component" />`,
+  template: /* HTML */ `<Component :is="route.components[depth]" />`,
 });

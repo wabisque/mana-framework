@@ -1,4 +1,4 @@
-import type { ApplicationPlugin } from "#!";
+import type { ApplicationPlugin, Component } from "#!";
 import type Application from "#/Application";
 import { buildUrl, compileRoutes, matchRoute, ROUTER, routeMiddleware } from "#internal/router";
 import { Signal } from "#reactivity";
@@ -9,6 +9,8 @@ import type {
   NavigationResult,
   RouteLocation,
   RouteParams,
+  RouteRecord,
+  RouterErrorHandler,
   RouterOptions,
   RouteTarget,
 } from "#router";
@@ -27,6 +29,7 @@ const START: RouteLocation = Object.freeze({
   fullPath: "",
   hash: "",
   chain: [],
+  components: [],
   matched: null,
   meta: {},
   name: null,
@@ -47,21 +50,27 @@ export default class Router implements ApplicationPlugin {
   readonly route: Readonly<RouteLocation>;
 
   private app: Application | null;
-  private readonly current: Signal<RouteLocation>;
+  private readonly current;
+  private readonly errorHandlers: RouterErrorHandler[];
   private readonly guards: NavigationGuard[];
   private latest;
-  private readonly middlewares: Map<string, Middleware>;
+  private readonly loaded;
+  private readonly loading;
+  private readonly middlewares;
   private readonly names: ReadonlyMap<string, CompiledRoute>;
-  private readonly ready: Promise<void>;
+  private readonly ready;
   private readonly routes: readonly CompiledRoute[];
-  private readonly settle: () => void;
+  private readonly settle;
 
   constructor(options: RouterOptions) {
     this.app = null;
     this.current = new Signal(START);
+    this.errorHandlers = [];
     this.guards = [];
     this.latest = 0;
-    this.middlewares = new Map();
+    this.loaded = new WeakMap<RouteRecord, Component>();
+    this.loading = new WeakMap<RouteRecord, Promise<Component>>();
+    this.middlewares = new Map<string, Middleware>();
     this.routes = compileRoutes(options.routes);
 
     {
@@ -125,6 +134,19 @@ export default class Router implements ApplicationPlugin {
 
   go(delta: number) {
     window.history.go(delta);
+  }
+
+  // Adds a handler for navigations that fail rather than being cancelled: a route component that couldn't
+  // be loaded (C13). Without any, the failure is logged. The function it returns removes it.
+  onError(handler: RouterErrorHandler) {
+    this.errorHandlers.push(handler);
+
+    return () => {
+      const index = this.errorHandlers.indexOf(handler);
+
+      if(index != -1)
+        this.errorHandlers.splice(index, 1);
+    };
   }
 
   // Registers middleware under a name (Laravel's route middleware), for the routes that list it: those run
@@ -195,6 +217,7 @@ export default class Router implements ApplicationPlugin {
 
     return {
       chain,
+      components: chain.map(record => this.componentOf(record)),
       fullPath: url.pathname + url.search + url.hash,
       hash: url.hash,
       matched: match?.route.record ?? null,
@@ -256,6 +279,27 @@ export default class Router implements ApplicationPlugin {
       return this.navigate(result, mode == "push" ? "push" : "replace", redirects + 1);
     }
 
+    // The route's components, loaded if they're lazy (C13). A failure cancels the navigation and is
+    // reported; a newer navigation that started meanwhile wins.
+    let components: Component[];
+
+    try {
+      components = await Promise.all(to.chain.map(record => this.load(record)));
+    } catch(error) {
+      if(id != this.latest)
+        return false;
+
+      if(mode == "pop")
+        window.history.replaceState(null, "", from.fullPath);
+
+      this.fail(error, to);
+
+      return false;
+    }
+
+    if(id != this.latest)
+      return false;
+
     if(!to.matched)
       console.warn(`[mana] No route matches "${to.path}".`);
 
@@ -264,9 +308,57 @@ export default class Router implements ApplicationPlugin {
     else if(mode == "replace" || window.location.pathname + window.location.search + window.location.hash != to.fullPath)
       window.history.replaceState(null, "", to.fullPath);
 
-    this.current.value = to;
+    this.current.value = { ...to, components };
 
     return true;
+  }
+
+  // A route's component if it's at hand: the one it names, or a lazy one that has arrived.
+  private componentOf(record: RouteRecord) {
+    return typeof record.component == "function" ? this.loaded.get(record) ?? null : record.component;
+  }
+
+  // A route's component, loading it the first time for a lazy route. Navigations that need it while it
+  // loads share the one request; a failed one is tried again next time.
+  private load(record: RouteRecord): Promise<Component> {
+    const loader = record.component;
+
+    if(typeof loader != "function")
+      return Promise.resolve(loader);
+
+    const pending = this.loaded.get(record) ?? this.loading.get(record);
+
+    if(pending)
+      return Promise.resolve(pending);
+
+    const request = Promise.resolve()
+      .then(loader)
+      .then(loaded => {
+        const component = "default" in loaded ? loaded.default : loaded;
+
+        this.loaded.set(record, component);
+
+        return component;
+      })
+      .finally(() => this.loading.delete(record));
+
+    this.loading.set(record, request);
+
+    return request;
+  }
+
+  // Tells the error handlers about a navigation that failed, or logs it without any.
+  private fail(error: unknown, to: RouteLocation) {
+    if(!this.errorHandlers.length)
+      return void console.error(`[mana] Navigation to "${to.fullPath}" failed; it's cancelled.`, error);
+
+    for(const handler of [...this.errorHandlers]) {
+      try {
+        handler(error, to);
+      } catch(thrown) {
+        console.error("[mana] A router error handler threw.", thrown);
+      }
+    }
   }
 
   // What a navigation to `to` asks, in order: the beforeEach() guards, then the middleware its route's

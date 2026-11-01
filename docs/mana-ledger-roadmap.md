@@ -90,7 +90,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Progress (2026-11-01):** the dashboard, steps 1–3 — the sidebar layout with placeholder sections (D1), the figures for a period with their loading and error states (D2–D4, D10), the income and expenses chart in SVG and the Owed card (D6, D7). It surfaced C12.
 
-**Next:** the rest of the dashboard — recent transactions (D8) and the first-run checklist (D9) — and Create account's Currency field (D5). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
+**Milestone (2026-11-01): the dashboard is done** (D1–D10) on a stub API — the sidebar layout, the period's figures, the income and expenses chart, what's owed, recent transactions, the first-run checklist for a new organization, and Create account's Currency field.
+
+**Next:** plan the next module — Accounts (the chart of accounts) or Transactions (journal entries), which the dashboard's links, checklist and figures already point to. Open from the dashboard: C12 (typed object and array props). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -181,7 +183,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
 
 ### Dashboard
-**Status:** Wireframed and decided (D1–D10, 2026-10-31); the framework pieces it needs (R12–R14, C11) are built (2026-11-01). Being built on a stub API (`api.dashboard(period)`): the sidebar layout, figures, chart and Owed card are done; recent transactions, the first-run checklist and Create account's Currency field (D5) are next. Real figures wait for the Accounts and Transactions modules.
+**Status:** Done on a stub API (2026-11-01): D1–D10 decided and built, with R12–R14 and C11 in the framework. Real figures wait for the Accounts and Transactions modules; the sidebar's other sections, New journal entry and each entry's page are placeholders until then.
 
 **Wireframe:** [`wireframe/ledger-dashboard-wireframe.html`](../wireframe/ledger-dashboard-wireframe.html) — the signed-in shell with navigation (sidebar or tabs), and the dashboard with data, for a new organization, loading, and failed to load; no open questions left on it.
 
@@ -618,6 +620,17 @@ As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTE
 - **Ledger:** routes are named with Laravel's own auth names (`login`, `register`, `password.request`, `password.reset`, `verification.verify`), the signed-in page is `dashboard`, and `auth`/`guest` middleware replace the `signedIn`/`signedOut` meta and the guard. Redirects in code go by name; template links still use paths.
 - Verified with 33 checks (`laravel.mjs`), the updated router, nested and Ledger suites, and every earlier suite.
 
+### Dashboard — as built
+*Built 2026-11-01, in six steps, from the dashboard wireframe.*
+
+- **Layout (D1):** `AppLayout` puts a sidebar beside its nested `<RouterView>`; links go by route name and mark the current section by prefix. Under 640px the sidebar is a drawer behind a Menu button (`aria-expanded`), closed by navigating. The other sections (`accounts.index`, `transactions.index`, `transactions.create`, `transactions.show`, `reports.index`, `settings`) share a placeholder view.
+- **Data:** one stub call, `api.dashboard(period)`, loaded with `resource()`; amounts in the currency's minor units, so sums stay exact. The first load shows placeholders; a period change keeps the last figures, dimmed and busy; a failure shows a message with Try again in place (D10). `api.stub.failDashboard` simulates the failure.
+- **Figures (D2–D4):** this month, quarter or year (radios with `m-model`), each figure against the period before. `format.ts` writes money (`GH₵ 42,318.75`, a real minus for money out), changes (`▲ 12.4% vs last month`), dates and months.
+- **Chart (D6):** `chart.ts` works out a bar chart's geometry (a tidy scale, gridlines, a titled bar per series per month), and the page draws it as SVG in its own template (C12 keeps it from being a component). `useMediaQuery()` draws it narrower on phones.
+- **Owed (D7)** and **recent transactions (D8):** the receivable and payable balances; the five latest entries in a table, each description opening its entry (`transactions/{id}`, `where: { id: "\\d+" }`).
+- **First run (D9):** an organization with no entries sees a checklist instead (confirm the email, review the chart of accounts, record the first transaction), without the period switch. The stub treats a registered account, or one whose email starts with "new", as new.
+- **Currency (D5):** a Currency field on Create account (`CURRENCIES`, cedis by default); the user and the stub's organization keep it, and the dashboard shows the organization's currency.
+- Verified with `ledger-layout` (10), `ledger-dashboard` (23), `ledger-setup` (13), `ledger-pages` (29) and the other Ledger suites, and screenshots at desktop and phone widths.
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*
 

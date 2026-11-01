@@ -143,5 +143,10 @@ export default class DynamicEntity extends ArtefactEntity {
       for(const child of this.children)
         child.mount(parent, this.anchor);
     }
+
+    if(this.anchor.isConnected) {
+      for(const child of this.children)
+        child.settle();
+    }
   }
 }

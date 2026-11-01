@@ -117,7 +117,7 @@
   .label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   label, .label { font-size: 14px; font-weight: 600; }
 
-  input[type="text"], input[type="email"], input[type="password"] {
+  input[type="text"], input[type="email"], input[type="password"], select {
     width: 100%; height: 42px; padding: 0 12px;
     border: 1.5px solid var(--line); border-radius: 3px;
     background: #fff; color: var(--ink); font: inherit;
@@ -378,6 +378,19 @@
             <label for="register-org">Organization name</label>
             <input id="register-org" name="org" type="text" autocomplete="organization" aria-describedby="register-org-error">
             <p class="error" id="register-org-error" hidden></p>
+          </div>
+
+          <!-- The organization's base currency (D5): every amount in Ledger is shown in it. -->
+          <div class="field">
+            <label for="register-currency">Currency</label>
+            <select id="register-currency" name="currency" aria-describedby="register-currency-hint">
+              <option value="GHS" selected>Ghanaian cedi (GH₵)</option>
+              <option value="NGN">Nigerian naira (₦)</option>
+              <option value="USD">US dollar ($)</option>
+              <option value="EUR">Euro (€)</option>
+              <option value="GBP">Pound sterling (£)</option>
+            </select>
+            <p class="hint" id="register-currency-hint">Every amount in Ledger is shown in this currency. It can't change once you've recorded a transaction.</p>
           </div>
 
           <div class="field">

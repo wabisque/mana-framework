@@ -5,11 +5,13 @@ import type {
   SetupContext,
 } from "#!";
 import { createComponentRegistry } from "#internal/component";
+import type { LifecycleHooks } from "#internal/lifecycle";
+import { collectHooks } from "#internal/lifecycle";
 import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
 import { checkProp, propDefault, resolveProp } from "#internal/prop";
 import { reactive } from "#internal/reactive";
 import { isRef } from "#internal/reactivity";
-import { batch, untrack } from "#internal/tracking";
+import { batch, untrack, within } from "#internal/tracking";
 import type {
   ScriptIdentifier,
   ScriptNode,
@@ -414,6 +416,7 @@ export default class ComponentEntity extends TagEntity {
   readonly usage;
 
   private readonly bindings: ComponentBindings;
+  private readonly hooks: LifecycleHooks;
   private readonly listeners: ComponentListener[];
   private readonly props: ComponentProps;
   private readonly scope: Scope;
@@ -487,7 +490,8 @@ export default class ComponentEntity extends TagEntity {
     const passed = ComponentEntity.passOn(definition, groups);
     const attrs = untrack(() => this.scope.run(() => ComponentEntity.attrs(passed)));
 
-    this.bindings = untrack(() => this.scope.run(() => ComponentEntity.setup(definition, this.props, { attrs, emit, slots: given })));
+    this.hooks = { mounted: [], unmounted: [] };
+    this.bindings = untrack(() => this.scope.run(() => collectHooks(this.hooks, () => ComponentEntity.setup(definition, this.props, { attrs, emit, slots: given }))));
     this.children = untrack(() => this.scope.run(() => Renderer.root(template ?? "", {
       components: createComponentRegistry(definition.components),
       environment: new Environment(this.bindings, {
@@ -516,10 +520,32 @@ export default class ComponentEntity extends TagEntity {
       child.mount(parent, anchor);
   }
 
+  // Inner components first (super), then this one's onMounted() hooks, once each. They run in the
+  // component's scope, so an effect a hook creates is the component's, and untracked.
+  override settle() {
+    super.settle();
+
+    for(const hook of this.hooks.mounted.splice(0))
+      this.scope.run(() => untrack(() => this.call("onMounted", hook)));
+  }
+
   // Once its DOM is out, the scope is disposed, which stops every effect the instance owns (R9), the
-  // effects keeping its props live included. Its listeners go too, so a late emit() reaches nobody.
+  // effects keeping its props live included. Its listeners go too, so a late emit() reaches nobody. Then
+  // its onUnmounted() hooks run (inner components' have run already), outside any scope.
   protected override release() {
     this.scope.dispose();
     this.listeners.length = 0;
+
+    for(const hook of this.hooks.unmounted.splice(0))
+      within(null, () => untrack(() => this.call("onUnmounted", hook)));
+  }
+
+  // Runs a lifecycle hook; what it throws is reported, so the other hooks still run.
+  private call(kind: string, hook: () => void) {
+    try {
+      hook();
+    } catch(error) {
+      console.error(`[mana] An ${kind}() hook of <${this.name}> threw.`, error);
+    }
   }
 }

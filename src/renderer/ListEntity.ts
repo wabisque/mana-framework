@@ -149,5 +149,11 @@ export default class ListEntity extends Entity {
       for(const row of rows)
         row.entity.mount(parent, this.anchor);
     }
+
+    // New rows' components are mounted now, on a page that's showing (kept rows have nothing left to run).
+    if(this.anchor.isConnected) {
+      for(const row of rows)
+        row.entity.settle();
+    }
   }
 }

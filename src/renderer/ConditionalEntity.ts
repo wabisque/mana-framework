@@ -86,5 +86,11 @@ export default class ConditionalEntity extends Entity {
       for(const child of this.children)
         child.mount(parent, this.anchor);
     }
+
+    // On a page that's showing, the new branch's components are mounted now (R14).
+    if(this.anchor.isConnected) {
+      for(const child of this.children)
+        child.settle();
+    }
   }
 }

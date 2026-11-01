@@ -84,7 +84,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Milestone (2026-10-29): every Auth question is decided and built** (A1–A8), with `<Teleport>` (C7) for the toasts.
 
-**Next:** the dashboard. Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`. Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
+**Progress (2026-10-31):** the dashboard is wireframed with its open questions (D1–D10) and the framework problems it surfaces (R12–R14, C11).
+
+**Next:** build the framework pieces the dashboard needs, one step at a time — `onMounted`/`onUnmounted` (R14), `resource()` (R12), SVG (R13), nested routes and prefix-active links (C11) — then the dashboard on a stubbed API, and Create account's Currency field (D5). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`. Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -118,6 +120,9 @@ No proposed answers — just the questions themselves, and which module first ra
 | R9 | When a component or branch goes away, what cleans up its effects and listeners? **Decided** — scopes own and dispose effects; `m-if` branches and `m-for` rows have scopes of their own; listeners go with an `AbortController` per element, observers are disconnected — see R3, R6 and R7 in the log. | Auth |
 | R10 | How are template expressions (interpolations, directive values) understood and evaluated — handed to `new Function` as raw source, or parsed into a tree first? Which syntax is supported in the no-build-step stage: JavaScript only, or TypeScript too? `m-for`'s `item in list` isn't a JavaScript expression at all. **Decided** (parsed into a tree first, evaluated by walking the tree; a JavaScript subset) — see log. | Auth |
 | R11 | Should attribute values and text in templates decode HTML entities (`&quot;`, `&amp;`, `&lt;`)? Today they stay literal, so `:style="'url(&quot;…&quot;)'"` keeps the `&quot;`. | Framework (found 2026-10-26) |
+| R12 | How does a page load the data it shows — where does the request start, what shows while it's in flight or after it fails, and what happens to an answer that arrives after the page has gone? (Async data orchestration is left to userland; the framework's part is what the page needs from it.) **Decided** (2026-10-31) — a `resource(() => fetch…)` helper: reactive `data`, `loading`, `error` and `reload()`; it fetches again when what it reads changes, and ignores answers that arrive late or after its component has gone. | Dashboard |
+| R13 | How does a template render SVG (charts, icons)? Its elements have to be created in the SVG namespace, and `isHTMLTag` doesn't know SVG tags. **Decided** (2026-10-31) — everything inside an `<svg>` is created in the SVG namespace, as browsers parse it; `<foreignObject>` switches back to HTML; attributes keep their case. | Dashboard |
+| R14 | Does a component need lifecycle hooks (after it's mounted, before it goes) — for timers, measuring the DOM, or cleaning up something that isn't an effect? **Decided** (2026-10-31) — `onMounted()` and `onUnmounted()`, called in setup(). | Dashboard |
 
 #### Components and app structure
 | ID | Problem | Surfaced by |
@@ -132,6 +137,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? **Decided** — in the framework, described by `m-on`'s definition: Vue's event, key, system-key and mouse-button modifiers, and any key in kebab-case — see R5 and the loose ends in the log. | Auth |
 | C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? **Decided** (slots) — see log. | Auth |
 | C10 | What happens to attributes passed to a component that it doesn't declare (`id`, `autocomplete`, `aria-*`) — do they land on its root element, an inner element, or nowhere? **Decided** (Vue's fallthrough) — see log. | Auth |
+| C11 | How do pages share a layout (today each signed-in page wraps itself in `<AppLayout>`)? Does the router need nested or layout routes, and how does navigation mark the current section (`/accounts/42` under Accounts)? **Decided** (2026-10-31) — nested routes (`children`; a layout renders a nested `<RouterView>`, and meta and guards apply to the whole branch), and `router-link-active` by path prefix (`/accounts` is active on `/accounts/42`; `/` only exactly). | Dashboard |
 
 ### Explicitly out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
@@ -170,7 +176,32 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
 
 ### Dashboard
-*Not yet planned.*
+**Status:** Wireframed and decided (D1–D10, 2026-10-31); nothing built. Building it needs the framework problems it surfaces (R12–R14, C11) settled, stub data from Accounts and Transactions, and Create account's Currency field (D5). `/` today is the auth module's placeholder inside `AppLayout`.
+
+**Wireframe:** [`wireframe/ledger-dashboard-wireframe.html`](../wireframe/ledger-dashboard-wireframe.html) — the signed-in shell with navigation (sidebar or tabs), and the dashboard with data, for a new organization, loading, and failed to load; no open questions left on it.
+
+**What it needs to do:**
+- **Show where the business stands** at a glance, for a period the user picks
+- **Lead to the other modules** (Accounts, Transactions, Reports, Settings), and to the most common action
+- **Show what happened lately**
+- **Guide a new organization** that has nothing to show yet
+
+**Open problems:**
+
+| ID | Problem |
+|---|---|
+| D1 | How does the signed-in app navigate between modules — a sidebar or tabs across the top, and how does it fold on a phone? Which modules are in the first version? **Decided** (2026-10-31) — a left sidebar; on a phone, a Menu button in the top bar opens it as a drawer. Modules: Dashboard, Accounts, Transactions, Reports, Settings. |
+| D2 | Which periods can be picked, and which is the default? Does the organization's fiscal year decide where "this year" starts? Is a custom range needed? **Decided** — this month (default), this quarter, this year, following the organization's fiscal year (Settings, January by default); custom ranges belong in Reports. |
+| D3 | Which shortcuts belong on the dashboard (a new journal entry, a new account, …)? **Decided** — New journal entry only. |
+| D4 | Which key figures come first, and how is each worked out from the chart of accounts (which accounts count as cash and bank, income, expenses)? Compared with what — the previous period, the same period last year, or nothing? **Decided** — cash and bank, income, expenses, net profit for the period, worked out from account types, each compared with the previous period of the same length. |
+| D5 | One currency per organization? Where is it chosen, and how are amounts written (symbol, negatives, rounding)? **Decided** — several currencies: the organization's base currency is chosen at sign-up (a Currency field on Create account, GH₵ by default) and can't change once there are transactions; an entry in another currency records the rate used (prefilled with the last one). The dashboard shows the base currency. |
+| D6 | Is a chart part of the first version? Which one, over how long? **Decided** — income and expenses by month, last six months, as bars (needs R13). |
+| D7 | Receivables and payables need invoices and bills: is invoicing part of Ledger, or does it only record journal entries? **Decided** — journal entries first; the Owed card shows the Accounts receivable and Accounts payable balances. Invoices and bills are a later module. |
+| D8 | Which recent activity shows — whose, how much, what a row shows (one amount, or debits and credits), and where a click leads? **Decided** — the five latest journal entries, anyone's: date, reference, description, account, amount; a row opens the entry; View all goes to Transactions. |
+| D9 | What does a new organization with no accounts or transactions see? Is the chart of accounts started from a template? Which first steps, and do they go away once done? **Decided** — the chart of accounts starts from a small-business template; the dashboard shows a checklist (confirm email, review the chart of accounts, record the first transaction) until it's done. |
+| D10 | While figures load, and if loading fails: placeholders, a spinner, a message in place, or a toast (A4)? Does it retry by itself? **Decided** — placeholders shaped like the cards while loading; on failure, a message in place of the figures with Try again (no automatic retry). |
+
+A working dashboard also depends on the Accounts and Transactions modules (for its figures), and surfaces R12–R14 and C11.
 
 ### Accounts (chart of accounts)
 *Not yet planned.*

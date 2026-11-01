@@ -99,6 +99,7 @@ export default class Application {
     targetElement.textContent = "";
 
     entity.mount(targetElement);
+    entity.settle();
 
     targetElement.removeAttribute("m-cloak");
     targetElement.setAttribute("data-m-app", "");

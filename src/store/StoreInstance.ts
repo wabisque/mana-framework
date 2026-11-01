@@ -1,4 +1,5 @@
 import type Application from "#/Application";
+import { collectHooks } from "#internal/lifecycle";
 import { findUnserializable, resolveStorage, restoreBinding } from "#internal/persistence";
 import { traverse } from "#internal/reactive";
 import { isRef } from "#internal/reactivity";
@@ -198,7 +199,7 @@ export default class StoreInstance {
   // component's first useX()) doesn't make that effect depend on what setup reads.
   private build() {
     const scope = this.app.runWithContext(() => new Scope());
-    const bindings: unknown = untrack(() => scope.run(this.setup));
+    const bindings: unknown = untrack(() => scope.run(() => collectHooks(null, this.setup)));
 
     if(typeof bindings != "object" || bindings == null)
       throw new Error(`The "${this.id}" store's setup must return an object of bindings.`);

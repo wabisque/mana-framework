@@ -11,5 +11,14 @@ export default abstract class Entity {
     return false;
   }
 
+  // Runs the onMounted() hooks (R14) of the components inside this entity that haven't run them yet,
+  // innermost first. Called once the entity's DOM is in the page: by the app after mounting, and by
+  // whatever adds an entity to a page that's already showing (an m-if branch, a new m-for row, a new
+  // `<Component :is>` target).
+  settle() {
+    for(const child of this.entities)
+      child.settle();
+  }
+
   abstract unmount(): void;
 }

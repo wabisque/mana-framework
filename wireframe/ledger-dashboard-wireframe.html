@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger — dashboard wireframe</title>
+<style>
+  :root {
+    --page: #EEF0F3;
+    --paper: #FFFFFF;
+    --ink: #1C2128;
+    --muted: #5B6573;
+    --line: #B8C0CC;
+    --line-soft: #DDE2E9;
+    --fill: #E6E9EE;
+    --note: #2B59E0;
+    --note-soft: #EAF0FE;
+    --danger: #B42318;
+    --danger-soft: #FDECEA;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--font); -webkit-text-size-adjust: 100%; }
+  :focus-visible { outline: 2px solid var(--note); outline-offset: 2px; }
+
+  /* ---------- wireframe controls (tooling, not part of the design) ---------- */
+
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
+    padding: 12px 20px; background: var(--paper); border-bottom: 1.5px dashed var(--line); font-size: 13px;
+  }
+  .controls-title { margin: 0; font-weight: 700; color: var(--muted); }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .ctl-label { color: var(--muted); }
+  .seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .seg .opt + .opt { border-left: 1.5px solid var(--ink); }
+  .opt { position: relative; display: block; }
+  .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg .opt span { display: block; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .seg .opt input:checked + span { background: var(--ink); color: #fff; }
+  .seg .opt input:focus-visible + span { outline: 2px solid var(--note); outline-offset: -3px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .check input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
+
+  /* ---------- stage ---------- */
+
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; max-width: 1380px; margin: 0 auto; padding: 24px 20px 48px; align-items: start; }
+  body.no-notes .stage { grid-template-columns: minmax(0, 1fr); max-width: 1060px; }
+  .frame { position: relative; background: var(--paper); border: 1.5px solid var(--ink); min-width: 0; }
+  .chrome { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1.5px solid var(--ink); }
+  .url { min-width: 180px; padding: 2px 14px; border: 1.5px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; }
+
+  /* ---------- app shell ---------- */
+
+  .app { display: flex; flex-direction: column; min-height: 680px; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1.5px solid var(--line); }
+  .logo-ph {
+    width: 28px; height: 28px; border: 1.5px solid var(--ink);
+    background:
+      linear-gradient(to top right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px)),
+      linear-gradient(to bottom right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px));
+  }
+  .brand { font-weight: 700; }
+  .spacer { flex: 1; }
+  .user { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+  .muted { color: var(--muted); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 3px;
+    background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
+
+  .banner {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+    margin: 16px 16px 0; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--fill); font-size: 14px;
+  }
+  .banner p { margin: 0; }
+
+  .body { display: flex; flex: 1; min-width: 0; }
+  .nav { flex: none; width: 200px; padding: 16px 10px; border-right: 1.5px solid var(--line); }
+  .nav ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .nav a { display: block; padding: 7px 10px; border-radius: 3px; color: var(--ink); text-decoration: none; font-size: 14px; }
+  .nav a[aria-current="page"] { background: var(--fill); font-weight: 700; }
+  .menu { display: none; }
+
+  main.content { flex: 1; min-width: 0; padding: 20px; }
+
+  .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 20px; }
+  .page-head h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+
+  /* ---------- dashboard ---------- */
+
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { position: relative; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); min-width: 0; }
+  .card h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .kpi-value { font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+  .kpi-change { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .card-head h2 { margin: 0; font-size: 15px; color: var(--ink); }
+  .card-head a { font-size: 13px; color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+
+  .chart svg { display: block; width: 100%; height: 200px; }
+  .legend { display: flex; gap: 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: 0; }
+  .swatch.income { background: var(--ink); }
+  .swatch.expense { background: var(--line); }
+
+  .owed dl { margin: 0; display: grid; gap: 12px; }
+  .owed dt { font-size: 13px; color: var(--muted); }
+  .owed dd { margin: 0; font-size: 18px; font-weight: 700; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; border-bottom: 1.5px solid var(--line); }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; }
+
+  .setup { max-width: 560px; }
+  .setup ol { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .setup li { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1.5px solid var(--line); border-radius: 3px; }
+  .tick { flex: none; width: 22px; height: 22px; border: 1.5px solid var(--ink); border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .setup li.done .tick { background: var(--ink); color: #fff; }
+  .setup li.done .step { text-decoration: line-through; color: var(--muted); }
+  .setup .step { flex: 1; }
+
+  .skeleton { display: block; border-radius: 3px; background: var(--fill); }
+  .alert { margin-bottom: 16px; padding: 10px 12px; border: 1.5px solid var(--danger); border-radius: 3px; background: var(--danger-soft); font-size: 14px; }
+
+  /* ---------- annotation layer ---------- */
+
+  .mk {
+    position: relative; top: -1px; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 18px; height: 18px; margin-left: 6px; padding: 0 4px; border-radius: 9px; background: var(--note); color: #fff;
+    font: 700 11px/1 var(--font); vertical-align: middle;
+  }
+  .mk:empty { display: none; }
+  .mk.corner { position: absolute; top: -9px; right: -9px; margin: 0; }
+  .mk.hot { outline: 2px solid var(--note); outline-offset: 2px; }
+  body.no-notes .mk { display: none; }
+  .notes { position: sticky; top: 16px; padding: 16px; border: 1.5px dashed var(--note); background: var(--note-soft); }
+  .notes h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--note); }
+  .notes ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+  .notes li { display: grid; grid-template-columns: 24px 1fr; gap: 8px; font-size: 14px; }
+  .notes li .mk { margin: 2px 0 0; }
+  .notes strong { display: block; margin-bottom: 2px; }
+  .notes p { margin: 0 0 6px; }
+  .notes p:last-child { margin-bottom: 0; }
+
+  @media (max-width: 1100px) {
+    .stage { grid-template-columns: minmax(0, 1fr); }
+    .notes { position: static; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* On a phone the sidebar becomes a drawer, opened from the menu button in the top bar (D1). */
+  @media (max-width: 640px) {
+    .controls { padding: 12px 16px; }
+    .ctl { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+    .seg { max-width: 100%; min-width: 0; overflow-x: auto; }
+    .menu { display: inline-flex; }
+    .body { position: relative; }
+    .nav { position: absolute; inset: 0 auto 0 0; z-index: 2; width: 220px; background: var(--paper); box-shadow: 4px 0 0 rgba(28,33,40,.08); }
+    .nav:not(.open) { display: none; }
+    .kpis { grid-template-columns: minmax(0, 1fr); }
+    main.content { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="controls" id="controls" role="group" aria-label="Wireframe controls">
+  <p class="controls-title">Wireframe controls</p>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-state">
+    <span class="ctl-label" id="l-state">State</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="state" value="populated" checked><span>Has data</span></label>
+      <label class="opt"><input type="radio" name="state" value="empty"><span>New organization</span></label>
+      <label class="opt"><input type="radio" name="state" value="loading"><span>Loading</span></label>
+      <label class="opt"><input type="radio" name="state" value="error"><span>Couldn't load</span></label>
+    </div>
+  </div>
+
+  <label class="check"><input type="checkbox" name="banner"> Unverified email</label>
+  <label class="check"><input type="checkbox" name="notes" checked> Annotations</label>
+</div>
+
+<main class="stage">
+  <div class="frame">
+    <div class="chrome"><span class="url">/</span></div>
+
+    <div class="app">
+      <!-- The signed-in layout from the auth pages (AppLayout): top bar, then the confirmation banner. -->
+      <header class="topbar">
+        <button type="button" class="btn small menu" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+        <div class="logo-ph" aria-hidden="true"></div>
+        <span class="brand">Ledger</span>
+        <div class="spacer"></div>
+        <div class="user"><span>Ama Mensah</span><span class="muted">Mensah &amp; Sons Trading</span></div>
+        <button type="button" class="btn small">Sign out</button>
+      </header>
+
+      <div class="banner" id="banner" role="status" hidden>
+        <p>Confirm your email. We sent a link to <strong>ama@mensahtrading.example</strong>.</p>
+        <button type="button" class="btn small">Resend link</button>
+      </div>
+
+      <div class="body">
+        <nav class="nav" id="nav" aria-label="Main">
+          <ul>
+            <li><a href="#" aria-current="page">Dashboard</a></li>
+            <li><a href="#">Accounts</a></li>
+            <li><a href="#">Transactions</a></li>
+            <li><a href="#">Reports</a></li>
+            <li><a href="#">Settings</a></li>
+          </ul>
+        </nav>
+
+        <main class="content">
+          <!-- Periods follow the organization's fiscal year (Settings; January by default). Figures are in the
+               organization's base currency, chosen at sign-up (D2, D5). -->
+          <div class="page-head">
+            <h1>Dashboard</h1>
+            <div class="spacer"></div>
+            <div class="seg" role="radiogroup" aria-label="Period" data-part="populated">
+              <label class="opt"><input type="radio" name="period" value="month" checked><span>This month</span></label>
+              <label class="opt"><input type="radio" name="period" value="quarter"><span>This quarter</span></label>
+              <label class="opt"><input type="radio" name="period" value="year"><span>This year</span></label>
+            </div>
+            
+            <button type="button" class="btn primary">New journal entry</button>
+          </div>
+
+          <!-- ===== Has data ===== -->
+          <div data-part="populated">
+            <section class="kpis" aria-label="Key figures">
+              <div class="card"><h2>Cash and bank</h2><div class="kpi-value" data-kpi="cash"></div><p class="kpi-change" data-change="cash"></p></div>
+              <div class="card"><h2>Income</h2><div class="kpi-value" data-kpi="income"></div><p class="kpi-change" data-change="income"></p></div>
+              <div class="card"><h2>Expenses</h2><div class="kpi-value" data-kpi="expenses"></div><p class="kpi-change" data-change="expenses"></p></div>
+              <div class="card"><h2>Net profit</h2><div class="kpi-value" data-kpi="profit"></div><p class="kpi-change" data-change="profit"></p></div>
+            </section>
+
+            <div class="grid-2">
+              <section class="card chart" aria-labelledby="chart-title">
+                <div class="card-head"><h2 id="chart-title">Income and expenses</h2><span class="muted" style="font-size:13px">Last 6 months</span></div>
+                <svg id="chart" viewBox="0 0 600 200" role="img" aria-label="Income and expenses by month"></svg>
+                <div class="legend"><span><span class="swatch income"></span>Income</span><span><span class="swatch expense"></span>Expenses</span></div>
+              </section>
+
+              <!-- The balances of the Accounts receivable and Accounts payable accounts; invoices and bills come later (D7). -->
+              <section class="card owed" aria-labelledby="owed-title">
+                <div class="card-head"><h2 id="owed-title">Owed</h2></div>
+                <dl>
+                  <div><dt>Accounts receivable</dt><dd>GH₵ 18,420.00</dd></div>
+                  <div><dt>Accounts payable</dt><dd>GH₵ 7,915.50</dd></div>
+                </dl>
+              </section>
+            </div>
+
+            <section class="card" aria-labelledby="recent-title">
+              <div class="card-head"><h2 id="recent-title">Recent transactions</h2><a href="#">View all</a></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>Account</th><th class="num">Amount</th></tr></thead>
+                  <tbody id="recent"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- ===== New organization ===== -->
+          <section class="card setup" data-part="empty" hidden aria-labelledby="setup-title">
+            <div class="card-head"><h2 id="setup-title">Get Ledger ready for Mensah &amp; Sons Trading</h2></div>
+            <p class="muted" style="margin:0">Your figures will show here once there's something to count.</p>
+            <ol>
+              <li class="done" id="step-email"><span class="tick" aria-hidden="true">✓</span><span class="step">Confirm your email</span></li>
+              <li><span class="tick" aria-hidden="true">2</span><span class="step">Review your chart of accounts <span class="muted">(started from a small-business template)</span></span><button type="button" class="btn small">Review</button></li>
+              <li><span class="tick" aria-hidden="true">3</span><span class="step">Record your first transaction</span><button type="button" class="btn small">Record</button></li>
+            </ol>
+          </section>
+
+          <!-- ===== Loading ===== -->
+          <div data-part="loading" hidden aria-busy="true" aria-label="Loading the dashboard">
+            <div class="kpis">
+              <div class="card"><span class="skeleton" style="width:60%;height:12px"></span><span class="skeleton" style="width:80%;height:24px;margin-top:10px"></span></div>
+              <div class="card"><span class="skeleton" style="width:50%;height:12px"></span><span class="skeleton" style="width:70%;height:24px;margin-top:10px"></span></div>
+              <div class="card"><span class="skeleton" style="width:55%;height:12px"></span><span class="skeleton" style="width:75%;height:24px;margin-top:10px"></span></div>
+              <div class="card"><span class="skeleton" style="width:45%;height:12px"></span><span class="skeleton" style="width:65%;height:24px;margin-top:10px"></span></div>
+            </div>
+            <div class="card"><span class="skeleton" style="width:100%;height:200px"></span></div>
+          </div>
+
+          <!-- ===== Couldn't load ===== -->
+          <div data-part="error" hidden>
+            <div class="alert" role="alert">We couldn't load your figures. <a href="#" style="color:var(--ink);font-weight:600">Try again</a>.</div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes" id="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">Open questions on this screen</h2>
+    <ol id="notes-list"></ol>
+  </aside>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  const state = { state: 'populated', period: 'month', banner: false, notes: true };
+
+  /* ---------- annotations: questions only, never answers ---------- */
+
+  // Open questions, by marker (none at the moment: D1–D10 are decided; see the roadmap's log).
+  const NOTES = {};
+
+  /* ---------- sample figures (GH₵) ---------- */
+
+  const FIGURES = {
+    month: { cash: 42318.75, income: 28650, expenses: 19412.4, profit: 9237.6, label: 'last month', changes: { cash: 6.2, income: 12.4, expenses: -3.1, profit: 48.9 } },
+    quarter: { cash: 42318.75, income: 81240, expenses: 60318.9, profit: 20921.1, label: 'last quarter', changes: { cash: 14.8, income: 8.7, expenses: 5.2, profit: 20.3 } },
+    year: { cash: 42318.75, income: 297460, expenses: 231904.65, profit: 65555.35, label: 'last year', changes: { cash: 31.5, income: 18.2, expenses: 11.9, profit: 46.4 } },
+  };
+
+  const MONTHS = [
+    ['May', 24100, 20340], ['Jun', 26800, 21950], ['Jul', 22450, 23010],
+    ['Aug', 27900, 19870], ['Sep', 25480, 20030], ['Oct', 28650, 19412],
+  ];
+
+  const RECENT = [
+    ['31 Oct', 'JE-0142', 'Sale to Accra Wholesale', 'Sales', 6420],
+    ['30 Oct', 'JE-0141', 'Electricity, October', 'Utilities', -1285.4],
+    ['29 Oct', 'JE-0140', 'Stock from Tema supplier', 'Inventory', -8750],
+    ['28 Oct', 'JE-0139', 'Card sales, week 43', 'Sales', 3912.5],
+    ['27 Oct', 'JE-0138', 'Staff wages, October', 'Salaries', -6300],
+  ];
+
+  const money = (amount) => `${amount < 0 ? '−' : ''}GH₵ ${Math.abs(amount).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  function renderFigures() {
+    const figures = FIGURES[state.period];
+
+    for (const key of ['cash', 'income', 'expenses', 'profit']) {
+      $(`[data-kpi="${key}"]`).textContent = money(figures[key]);
+      const change = figures.changes[key];
+      $(`[data-change="${key}"]`).textContent = `${change >= 0 ? '▲' : '▼'} ${Math.abs(change).toFixed(1)}% vs ${figures.label}`;
+    }
+  }
+
+  function renderChart() {
+    const svg = $('#chart');
+    const ns = 'http://www.w3.org/2000/svg';
+    const max = 30000;
+    const plot = { left: 48, right: 590, top: 10, bottom: 175 };
+    const step = (plot.right - plot.left) / MONTHS.length;
+
+    svg.replaceChildren();
+
+    for (const tick of [0, 10000, 20000, 30000]) {
+      const y = plot.bottom - (tick / max) * (plot.bottom - plot.top);
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', plot.left); line.setAttribute('x2', plot.right);
+      line.setAttribute('y1', y); line.setAttribute('y2', y);
+      line.setAttribute('stroke', '#DDE2E9');
+      const label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', plot.left - 8); label.setAttribute('y', y + 4);
+      label.setAttribute('text-anchor', 'end'); label.setAttribute('font-size', '11'); label.setAttribute('fill', '#5B6573');
+      label.textContent = tick ? `${tick / 1000}k` : '0';
+      svg.append(line, label);
+    }
+
+    MONTHS.forEach(([month, income, expense], index) => {
+      const x = plot.left + index * step + step * 0.2;
+      const width = step * 0.28;
+
+      for (const [value, offset, fill] of [[income, 0, '#1C2128'], [expense, width + 4, '#B8C0CC']]) {
+        const height = (value / max) * (plot.bottom - plot.top);
+        const bar = document.createElementNS(ns, 'rect');
+        bar.setAttribute('x', x + offset); bar.setAttribute('y', plot.bottom - height);
+        bar.setAttribute('width', width); bar.setAttribute('height', height); bar.setAttribute('fill', fill);
+        svg.append(bar);
+      }
+
+      const label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', x + width + 2); label.setAttribute('y', 192);
+      label.setAttribute('text-anchor', 'middle'); label.setAttribute('font-size', '12'); label.setAttribute('fill', '#5B6573');
+      label.textContent = month;
+      svg.append(label);
+    });
+  }
+
+  function renderRecent() {
+    $('#recent').replaceChildren(...RECENT.map(([date, ref, description, account, amount]) => {
+      const row = document.createElement('tr');
+      for (const [text, className] of [[date], [ref], [description], [account], [money(amount), 'num']]) {
+        const cell = document.createElement('td');
+
+        // A row opens its journal entry (D8).
+        if (text === description) {
+          const link = document.createElement('a');
+          link.href = '#';
+          link.textContent = text;
+          link.style.color = 'var(--ink)';
+          cell.append(link);
+        } else {
+          cell.textContent = text;
+        }
+
+        if (className) cell.className = className;
+        row.append(cell);
+      }
+      return row;
+    }));
+  }
+
+  /* ---------- annotations ---------- */
+
+  function renderNotes() {
+    const list = $('#notes-list');
+    list.replaceChildren();
+
+    const markers = $$('.mk[data-note]').filter((m) => !m.closest('[hidden]'));
+
+    if (!markers.length) {
+      const none = document.createElement('li');
+      none.style.display = 'block';
+      none.className = 'muted';
+      none.textContent = 'No open questions on this screen.';
+      list.append(none);
+    }
+
+    markers.forEach((marker, index) => {
+      const note = NOTES[marker.dataset.note];
+      marker.textContent = String(index + 1);
+
+      const item = document.createElement('li');
+      const badge = document.createElement('span');
+      badge.className = 'mk';
+      badge.textContent = String(index + 1);
+      badge.setAttribute('aria-hidden', 'true');
+
+      const text = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = note.title;
+      text.append(title);
+
+      for (const paragraph of note.body) {
+        const p = document.createElement('p');
+        p.textContent = paragraph;
+        text.append(p);
+      }
+
+      item.append(badge, text);
+      item.addEventListener('mouseenter', () => marker.classList.add('hot'));
+      item.addEventListener('mouseleave', () => marker.classList.remove('hot'));
+      list.append(item);
+    });
+
+    $('#notes').hidden = !state.notes;
+    document.body.classList.toggle('no-notes', !state.notes);
+  }
+
+  /* ---------- render ---------- */
+
+  function render() {
+
+    for (const el of $$('[data-part]')) el.hidden = el.dataset.part !== state.state;
+
+    $('#banner').hidden = !state.banner;
+    $('#step-email').classList.toggle('done', !state.banner);
+    $('#step-email .tick').textContent = state.banner ? '1' : '✓';
+
+    renderFigures();
+    renderNotes();
+  }
+
+  $('#controls').addEventListener('change', (event) => {
+    const t = event.target;
+
+    switch (t.name) {
+      case 'state': state.state = t.value; break;
+      case 'banner': state.banner = t.checked; break;
+      case 'notes': state.notes = t.checked; break;
+      default: return;
+    }
+
+    render();
+  });
+
+  document.addEventListener('change', (event) => {
+    if (event.target.name !== 'period') return;
+    state.period = event.target.value;
+    renderFigures();
+  });
+
+  document.addEventListener('click', (event) => {
+    if (event.target.closest('a[href="#"]')) event.preventDefault();
+
+    if (event.target.closest('#menu')) {
+      const open = !$('#nav').classList.contains('open');
+      $('#nav').classList.toggle('open', open);
+      $('#menu').setAttribute('aria-expanded', String(open));
+    }
+  });
+
+  renderChart();
+  renderRecent();
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 export { default as Computed } from "#reactivity/Computed";
 export { default as Effect } from "#reactivity/Effect";
 export { default as Ref } from "#reactivity/Ref";
+export { default as Resource } from "#reactivity/Resource";
 export { default as Scope } from "#reactivity/Scope";
 export { default as Signal } from "#reactivity/Signal";
 

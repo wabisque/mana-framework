@@ -1,4 +1,10 @@
-import { Computed, Effect, Ref, Signal } from "#reactivity";
+import {
+  Computed,
+  Effect,
+  Ref,
+  Resource,
+  Signal,
+} from "#reactivity";
 
 export function computed<TValue>(getter: () => TValue) {
   return new Computed(getter);
@@ -15,4 +21,9 @@ export function isRef(value: unknown): value is Computed<unknown> | Signal<unkno
 
 export function ref<TValue>(value: TValue) {
   return new Ref(value);
+}
+
+// Loads data for a page (R12): see Resource. `const figures = resource(() => api.dashboard(period.value))`.
+export function resource<TValue>(fetcher: () => TValue | PromiseLike<TValue>) {
+  return new Resource(fetcher);
 }

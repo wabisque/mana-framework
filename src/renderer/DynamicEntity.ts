@@ -1,6 +1,6 @@
 import type { Component } from "#!";
 import { isComponentDefinition, resolveComponent } from "#internal/component";
-import { isHTMLTag, normaliseTag } from "#internal/element";
+import { isHTMLTag, isSvgTag, normaliseTag } from "#internal/element";
 import { untrack } from "#internal/tracking";
 import type {
   TemplateArtefact,
@@ -41,7 +41,7 @@ export default class DynamicEntity extends ArtefactEntity {
       return null;
 
     if(typeof value == "string") {
-      if(isHTMLTag(value))
+      if(isHTMLTag(value) || isSvgTag(value, scope.svg === true))
         return value;
 
       const definition = resolveComponent(scope, normaliseTag(value));

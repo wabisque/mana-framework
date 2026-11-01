@@ -102,6 +102,7 @@ export interface RenderScope {
   environment: Environment;        // where the template's expressions look up names: setup()'s bindings
   globals: ComponentRegistry;      // the app-wide ones
   slots: SlotMap;                  // the content the owning component's tag gave it, by slot name (C9)
+  svg?: boolean;                   // whether this part of the template is inside an <svg> (R13)
 }
 
 // The content a component's tag gives each of its slots (C9), by slot name ("default" for what isn't in a

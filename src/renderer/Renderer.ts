@@ -1,6 +1,6 @@
 import { isMember, unreachable } from "#internal/core";
 import { resolveComponent } from "#internal/component";
-import { ARTEFACT_TAGS, isHTMLTag } from "#internal/element";
+import { ARTEFACT_TAGS, isHTMLTag, isSvgTag } from "#internal/element";
 import type { TemplateNode, TemplateNodeMap, TemplateTag } from "#parser";
 import { TemplateParser } from "#parser";
 import type {
@@ -54,23 +54,32 @@ export default class Renderer {
       return new ConditionalEntity(node, scope, inherited);
     },
     // The lexer already applied C1's lookup order, so a component node is looked up (local, then
-    // app-wide). One that isn't registered falls back to an element.
+    // app-wide). One that isn't registered falls back to an element. `<svg>`, and a lowercase tag inside
+    // one, is an SVG element, never looked up (R13).
     component(node, scope, inherited) {
       const { name, tagName: tag } = node.startTag;
+
+      if(isSvgTag(tag, scope.svg === true))
+        return new ElementEntity(tag, scope, node, inherited);
+
       const definition = resolveComponent(scope, name);
 
       if(definition)
         return new ComponentEntity(definition, scope, { usage: node, inherited });
 
       // An unregistered <Button> quietly becomes <button>; anything else is probably a mistake,
-      // or a custom element, so it's built as-is with a warning.
+      // or a custom element, so it's built as-is with a warning (inside an <svg>, it isn't an SVG element).
       if(!isHTMLTag(name))
-        console.warn(`[mana] <${tag}> isn't a registered component; rendering it as an element.`);
+        console.warn(scope.svg === true
+          ? `[mana] <${tag}> isn't an SVG element or a registered component; rendering it as an HTML element.`
+          : `[mana] <${tag}> isn't a registered component; rendering it as an element.`);
 
       return new ElementEntity(name, scope, node, inherited);
     },
     element(node, scope, inherited) {
-      return new ElementEntity(node.startTag.name, scope, node, inherited);
+      const { name, tagName: tag } = node.startTag;
+
+      return new ElementEntity(isSvgTag(tag, scope.svg === true) ? tag : name, scope, node, inherited);
     },
     interpolation(node, scope) {
       return new InterpolationEntity(node.value, scope);

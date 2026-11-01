@@ -1,12 +1,14 @@
 import type { ApplicationPlugin } from "#!";
 import type Application from "#/Application";
-import { compileRoute, matchRoute, ROUTER } from "#internal/router";
+import { buildUrl, compileRoutes, matchRoute, ROUTER, routeMiddleware } from "#internal/router";
 import { Signal } from "#reactivity";
 import type {
   CompiledRoute,
+  Middleware,
   NavigationGuard,
   NavigationResult,
   RouteLocation,
+  RouteParams,
   RouterOptions,
   RouteTarget,
 } from "#router";
@@ -24,8 +26,10 @@ const REDIRECT_LIMIT = 10;
 const START: RouteLocation = Object.freeze({
   fullPath: "",
   hash: "",
+  chain: [],
   matched: null,
   meta: {},
+  name: null,
   params: {},
   path: "",
   query: {},
@@ -46,6 +50,8 @@ export default class Router implements ApplicationPlugin {
   private readonly current: Signal<RouteLocation>;
   private readonly guards: NavigationGuard[];
   private latest;
+  private readonly middlewares: Map<string, Middleware>;
+  private readonly names: ReadonlyMap<string, CompiledRoute>;
   private readonly ready: Promise<void>;
   private readonly routes: readonly CompiledRoute[];
   private readonly settle: () => void;
@@ -55,7 +61,26 @@ export default class Router implements ApplicationPlugin {
     this.current = new Signal(START);
     this.guards = [];
     this.latest = 0;
-    this.routes = options.routes.map(compileRoute);
+    this.middlewares = new Map();
+    this.routes = compileRoutes(options.routes);
+
+    {
+      const names = new Map<string, CompiledRoute>();
+
+      for(const route of this.routes) {
+        const { name } = route.record;
+
+        if(name === undefined)
+          continue;
+
+        if(names.has(name))
+          console.warn(`[mana] Two routes are named "${name}"; router.url("${name}") leads to the first.`);
+        else
+          names.set(name, route);
+      }
+
+      this.names = names;
+    }
 
     {
       const { promise, resolve } = Promise.withResolvers<void>();
@@ -102,6 +127,21 @@ export default class Router implements ApplicationPlugin {
     window.history.go(delta);
   }
 
+  // Registers middleware under a name (Laravel's route middleware), for the routes that list it: those run
+  // it, after the beforeEach() guards, with the parameters they wrote after the name. A name registered
+  // again is replaced. The function it returns removes it.
+  middleware(name: string, handler: Middleware) {
+    if(this.middlewares.has(name))
+      console.warn(`[mana] The middleware "${name}" was registered already; the new one replaces it.`);
+
+    this.middlewares.set(name, handler);
+
+    return () => {
+      if(this.middlewares.get(name) == handler)
+        this.middlewares.delete(name);
+    };
+  }
+
   // Provides the router to the app and registers its components. The first app to install it also follows
   // the browser's back and forward buttons (popstate), and makes the first navigation, to where the page
   // was opened, through the guards.
@@ -140,7 +180,7 @@ export default class Router implements ApplicationPlugin {
   // Where `target` leads, without going there: its URL (relative to the current one, as a link's href is)
   // and the route it matches. <router-link> uses it for its href.
   resolve(target: RouteTarget): RouteLocation {
-    const url = new URL(typeof target == "string" ? target : target.path, window.location.href);
+    const url = new URL(typeof target == "string" ? target : "name" in target ? this.url(target.name, target.params) : target.path, window.location.href);
 
     if(typeof target != "string") {
       for(const [key, value] of Object.entries(target.query ?? {}))
@@ -151,19 +191,37 @@ export default class Router implements ApplicationPlugin {
 
     const match = matchRoute(this.routes, url.pathname);
 
+    const chain = match?.route.chain ?? [];
+
     return {
+      chain,
       fullPath: url.pathname + url.search + url.hash,
       hash: url.hash,
-      matched: match?.record ?? null,
-      meta: match?.record.meta ?? {},
+      matched: match?.route.record ?? null,
+      // A nested route's meta includes its parents', the innermost winning (C11).
+      meta: Object.assign({}, ...chain.map(record => record.meta ?? {})),
+      name: match?.route.record.name ?? null,
       params: match?.params ?? {},
       path: url.pathname,
       query: Object.fromEntries(url.searchParams),
     };
   }
 
-  // Asks the guards, in order, and follows their redirects. Each navigation is numbered: one that's
-  // overtaken by a newer one while a guard waits gives up. Only then does the URL change (for "pop",
+  // The path to the route named `name`, with `params` filled in, as Laravel's route() helper builds it:
+  // router.url("accounts.show", { id: 42 }) is "/accounts/42". A required param must be given (an optional
+  // one may be left out) and fit its `where` constraint; params the path doesn't have go in the query
+  // string. A name no route has throws.
+  url(name: string, params?: RouteParams) {
+    const route = this.names.get(name);
+
+    if(!route)
+      throw new Error(`[mana] No route is named "${name}".`);
+
+    return buildUrl(name, route, params);
+  }
+
+  // Asks the guards, then the route's middleware, in order, and follows their redirects. Each navigation
+  // is numbered: one that's overtaken by a newer one while a check waits gives up. Only then does the URL change (for "pop",
   // it already has: a cancelled one puts the URL back, a redirected one replaces it) and the route with it.
   private async navigate(target: RouteTarget, mode: NavigationMode, redirects = 0): Promise<boolean> {
     const id = ++this.latest;
@@ -173,8 +231,8 @@ export default class Router implements ApplicationPlugin {
     if(to.fullPath == from.fullPath)
       return false;
 
-    for(const guard of [...this.guards]) {
-      const result = await this.ask(guard, to, from);
+    for(const check of this.checks(to, from)) {
+      const result = await this.ask(check);
 
       if(id != this.latest)
         return false;
@@ -211,12 +269,35 @@ export default class Router implements ApplicationPlugin {
     return true;
   }
 
-  // One guard's answer, in the app's context. A guard that throws cancels the navigation.
-  private async ask(guard: NavigationGuard, to: RouteLocation, from: RouteLocation): Promise<NavigationResult> {
+  // What a navigation to `to` asks, in order: the beforeEach() guards, then the middleware its route's
+  // chain lists. Middleware that isn't registered cancels the navigation, since letting it through would
+  // skip whatever it was there to check.
+  private checks(to: RouteLocation, from: RouteLocation) {
+    const guards = this.guards.map(guard => ({ label: "A navigation guard", run: () => guard(to, from) }));
+    const middleware = routeMiddleware(to.chain).map(({ name, parameters }) => {
+      const handler = this.middlewares.get(name);
+      return {
+        label: `The middleware "${name}"`,
+        run: () => {
+          if(handler)
+            return handler(to, from, ...parameters);
+
+          console.error(`[mana] The route "${to.path}" lists the middleware "${name}", which isn't registered (router.middleware("${name}", …)); the navigation is cancelled.`);
+
+          return false;
+        },
+      };
+    });
+
+    return [...guards, ...middleware];
+  }
+
+  // One check's answer, in the app's context. A check that throws cancels the navigation.
+  private async ask({ label, run }: { label: string; run: () => NavigationResult | Promise<NavigationResult> }): Promise<NavigationResult> {
     try {
-      return await (this.app ? this.app.runWithContext(() => guard(to, from)) : guard(to, from));
+      return await (this.app ? this.app.runWithContext(run) : run());
     } catch(error) {
-      console.error("[mana] A navigation guard threw; the navigation is cancelled.", error);
+      console.error(`[mana] ${label} threw; the navigation is cancelled.`, error);
 
       return false;
     }

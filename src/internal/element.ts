@@ -30,6 +30,77 @@ export const ARTEFACT_TAGS = setOf([
   "template",
 ]);
 
+export const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
+// The SVG elements (SVG 2, with the filter, gradient and animation ones), as written: their case matters.
+// A few share a name with an HTML element (`a`, `script`, `style`, `title`); inside an `<svg>` they're
+// the SVG ones.
+export const SVG_TAGS = setOf([
+  "a",
+  "animate",
+  "animateMotion",
+  "animateTransform",
+  "circle",
+  "clipPath",
+  "defs",
+  "desc",
+  "ellipse",
+  "feBlend",
+  "feColorMatrix",
+  "feComponentTransfer",
+  "feComposite",
+  "feConvolveMatrix",
+  "feDiffuseLighting",
+  "feDisplacementMap",
+  "feDistantLight",
+  "feDropShadow",
+  "feFlood",
+  "feFuncA",
+  "feFuncB",
+  "feFuncG",
+  "feFuncR",
+  "feGaussianBlur",
+  "feImage",
+  "feMerge",
+  "feMergeNode",
+  "feMorphology",
+  "feOffset",
+  "fePointLight",
+  "feSpecularLighting",
+  "feSpotLight",
+  "feTile",
+  "feTurbulence",
+  "filter",
+  "foreignObject",
+  "g",
+  "image",
+  "line",
+  "linearGradient",
+  "marker",
+  "mask",
+  "metadata",
+  "mpath",
+  "path",
+  "pattern",
+  "polygon",
+  "polyline",
+  "radialGradient",
+  "rect",
+  "script",
+  "set",
+  "stop",
+  "style",
+  "svg",
+  "switch",
+  "symbol",
+  "text",
+  "textPath",
+  "title",
+  "tspan",
+  "use",
+  "view",
+]);
+
 // Artefacts are written like components, in PascalCase (`<Slot>`) or kebab-case (`<slot>`), and they're
 // looked up first: before native elements, so `<template>` and `<slot>` are always artefacts, and before
 // components, so none can be registered under their names.
@@ -54,4 +125,11 @@ export function normaliseTag(name: string) {
     return name.replace(/(?<=[A-Za-z\d])[A-Z]/g, "-$&").toLowerCase();
 
   return name.toLowerCase();
+}
+
+// Whether a tag makes an SVG element where it stands (R13): `<svg>` itself, or one of the SVG elements
+// inside an `<svg>` (`rect`, `text`, `linearGradient`). Inside an `<svg>`, components are written in
+// PascalCase as usual; `<foreignObject>`'s children are HTML again.
+export function isSvgTag(tag: string, insideSvg: boolean) {
+  return tag == "svg" || (insideSvg && isMember(SVG_TAGS, tag));
 }

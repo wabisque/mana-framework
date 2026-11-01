@@ -4,37 +4,66 @@ export { default as Router } from "#router/Router";
 export { default as RouterLink } from "#router/RouterLink";
 export { default as RouterView } from "#router/RouterView";
 
-// One route (C5): a path and the component shown there. A path is matched segment by segment: a plain
-// segment matches itself, `:name` matches any one segment and passes it on as `params.name`, and `*` on
-// its own matches any path, for a "not found" page. Routes are tried in the order written. `meta` is
-// anything the app wants to know about the route, for its guards (`{ signedIn: true }`).
+// One route (C5): a path and the component shown there. Paths are written Laravel's way: a plain segment
+// matches itself, `{id}` matches any one segment and passes it on as `params.id`, `{id?}` the same but may
+// be left out (`/reports/{year?}` matches /reports and /reports/2026), and `*` on its own matches any
+// path, for a "not found" page (a last segment `*` matches the rest). Routes are tried in the order
+// written.
+// - `where` constrains params with regular expressions, as Laravel's ->where() does: `{ id: "\\d+" }`
+//   only matches digits, so /accounts/new can go elsewhere. `".*"` lets a last param take slashes too.
+// - `name` lets the app refer to the route without its path: router.url("accounts.show", { id: 42 }),
+//   push({ name, params }), <RouterLink :to="{ name, params }">.
+// - `middleware` names what runs before the route is entered (router.middleware()), in order, after the
+//   beforeEach() guards: `"auth"`, or `["auth", "role:admin"]` (a name, then parameters after `:`).
+// - `meta` is anything else the app wants to know about the route (`{ title: "Accounts" }`).
+// A route can have `children` (C11): their paths continue the parent's (`""` is the parent's own path,
+// `"accounts"` under `"/"` is `/accounts`; one starting with `/` stands alone), and the parent's component
+// shows the child's through a nested <RouterView>. They're the parent's group: its middleware runs for
+// them first, its `where` applies to their params, and its meta to them (a child's own winning where both
+// set the same key). A child is tried before its parent.
 export interface RouteRecord {
   path: string;
   component: Component;
+  name?: string;
+  where?: Readonly<Record<string, string>>;
+  middleware?: string | readonly string[];
   meta?: RouteMeta;
+  children?: readonly RouteRecord[];
 }
 
 export type RouteMeta = Readonly<Record<string, unknown>>;
 
+// The params given for a named route: numbers are written as they print.
+export type RouteParams = Readonly<Record<string, string | number>>;
+
 // Where the app is, as `useRoute()` gives it. `path` is the URL's path as written (still encoded);
-// `params` are decoded. `matched` is the route that matched, or null when none did (and before the
-// first navigation), and `meta` is its meta (empty without one).
+// `params` are decoded (an optional one that was left out is missing). `matched` is the route that
+// matched, or null when none did (and before the first navigation), and `name` is its name; `chain` is it
+// with the routes it's nested in, outermost first (each <RouterView> shows one of them, by depth); and
+// `meta` is the chain's meta, merged (empty without any).
 export interface RouteLocation {
+  chain: readonly RouteRecord[];
   fullPath: string;
   hash: string;
   matched: RouteRecord | null;
   meta: RouteMeta;
+  name: string | null;
   params: Readonly<Record<string, string>>;
   path: string;
   query: Readonly<Record<string, string>>;
 }
 
-// Where to go: a URL ("/accounts?page=2#top", or relative to the current one, like a link's href), or the
-// same in parts.
+// Where to go: a URL ("/accounts?page=2#top", or relative to the current one, like a link's href), the
+// same in parts, or a named route with its params.
 export type RouteTarget = string | {
   path: string;
-  query?: Readonly<Record<string, string>>;
-  hash?: string;
+  query?: Readonly<Record<string, string>> | undefined;
+  hash?: string | undefined;
+} | {
+  name: string;
+  params?: RouteParams | undefined;
+  query?: Readonly<Record<string, string>> | undefined;
+  hash?: string | undefined;
 };
 
 // Runs before every navigation, the first one included (C5). It says where the navigation goes by what it
@@ -43,15 +72,28 @@ export type RouteTarget = string | {
 // Guards run in the app's context, so inject() works at their start, as in setup().
 export type NavigationGuard = (to: RouteLocation, from: RouteLocation) => NavigationResult | Promise<NavigationResult>;
 
+// A guard registered under a name (router.middleware()), for the routes that list it. It answers as a
+// guard does, and gets the parameters the route wrote after the name (`"role:admin,owner"`).
+export type Middleware = (to: RouteLocation, from: RouteLocation, ...parameters: string[]) => NavigationResult | Promise<NavigationResult>;
+
 export type NavigationResult = boolean | RouteTarget | undefined | void;
 
 export interface RouterOptions {
   routes: readonly RouteRecord[];
 }
 
-// A route with its path compiled into a pattern, and the names of the params it captures, in order.
+// A route with its full path read into segments and compiled into a pattern, and the routes it's nested
+// in, itself last.
 export interface CompiledRoute {
-  keys: readonly string[];
+  chain: readonly RouteRecord[];
   pattern: RegExp;
   record: RouteRecord;
+  segments: readonly RouteSegment[];
 }
+
+// One segment of a compiled route's path: text, `*`, or a param, with the group that captures it and
+// its `where` constraint, if any.
+export type RouteSegment =
+  | { type: "text"; text: string }
+  | { type: "rest" }
+  | { type: "param"; constraint: RegExp | null; group: string; name: string; optional: boolean };

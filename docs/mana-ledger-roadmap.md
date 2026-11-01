@@ -86,7 +86,9 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 
 **Progress (2026-10-31):** the dashboard is wireframed with its open questions (D1–D10) and the framework problems it surfaces (R12–R14, C11).
 
-**Next:** build the framework pieces the dashboard needs, one step at a time — `onMounted`/`onUnmounted` (R14), `resource()` (R12), SVG (R13), nested routes and prefix-active links (C11) — then the dashboard on a stubbed API, and Create account's Currency field (D5). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`. Then the dashboard, with rendering outside a component (C7). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`.
+**Milestone (2026-11-01): the framework pieces the dashboard needs are built** — `onMounted`/`onUnmounted` (R14), `resource()` (R12), SVG (R13), and nested routes (C11), with routes now written Laravel's way: `{param}` paths, `where` constraints, named routes and named middleware.
+
+**Next:** the dashboard on a stubbed API (sidebar layout, figures, chart, recent entries, the first-run checklist), and Create account's Currency field (D5). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
 
 ### Earlier iteration (before the reset)
 Reference only — none of it carries over, and each piece is an open problem again below. The reactivity core (Signal/Ref/Computed/Effect, `watch`/`watchEffect`, collection instrumentation) is in this repo's history before commit `9eeb96b`. The `htmlparser2`-based template parser and the Vite SFC plugin lived in separate packages. Directives covered `m-if`/`m-else`, keyed `m-for` and native `m-model`.
@@ -121,7 +123,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | R10 | How are template expressions (interpolations, directive values) understood and evaluated — handed to `new Function` as raw source, or parsed into a tree first? Which syntax is supported in the no-build-step stage: JavaScript only, or TypeScript too? `m-for`'s `item in list` isn't a JavaScript expression at all. **Decided** (parsed into a tree first, evaluated by walking the tree; a JavaScript subset) — see log. | Auth |
 | R11 | Should attribute values and text in templates decode HTML entities (`&quot;`, `&amp;`, `&lt;`)? Today they stay literal, so `:style="'url(&quot;…&quot;)'"` keeps the `&quot;`. | Framework (found 2026-10-26) |
 | R12 | How does a page load the data it shows — where does the request start, what shows while it's in flight or after it fails, and what happens to an answer that arrives after the page has gone? (Async data orchestration is left to userland; the framework's part is what the page needs from it.) **Decided** (2026-10-31) — a `resource(() => fetch…)` helper: reactive `data`, `loading`, `error` and `reload()`; it fetches again when what it reads changes, and ignores answers that arrive late or after its component has gone. | Dashboard |
-| R13 | How does a template render SVG (charts, icons)? Its elements have to be created in the SVG namespace, and `isHTMLTag` doesn't know SVG tags. **Decided** (2026-10-31) — everything inside an `<svg>` is created in the SVG namespace, as browsers parse it; `<foreignObject>` switches back to HTML; attributes keep their case. | Dashboard |
+| R13 | How does a template render SVG (charts, icons)? Its elements have to be created in the SVG namespace, and `isHTMLTag` doesn't know SVG tags. **Decided** (2026-10-31) — `<svg>` and the SVG elements inside it are created in the SVG namespace; `<foreignObject>` switches back to HTML; attributes keep their case. *Revised 2026-11-01:* only names on the SVG 2 element list count as SVG inside an `<svg>`. | Dashboard |
 | R14 | Does a component need lifecycle hooks (after it's mounted, before it goes) — for timers, measuring the DOM, or cleaning up something that isn't an effect? **Decided** (2026-10-31) — `onMounted()` and `onUnmounted()`, called in setup(). | Dashboard |
 
 #### Components and app structure
@@ -137,7 +139,7 @@ No proposed answers — just the questions themselves, and which module first ra
 | C8 | Do event modifiers (`.prevent`, `.stop`, etc.) belong in the framework, or in component code? **Decided** — in the framework, described by `m-on`'s definition: Vue's event, key, system-key and mouse-button modifiers, and any key in kebab-case — see R5 and the loose ends in the log. | Auth |
 | C9 | How does a parent pass markup into a component (a field whose label row carries a "Forgot password?" link)? **Decided** (slots) — see log. | Auth |
 | C10 | What happens to attributes passed to a component that it doesn't declare (`id`, `autocomplete`, `aria-*`) — do they land on its root element, an inner element, or nowhere? **Decided** (Vue's fallthrough) — see log. | Auth |
-| C11 | How do pages share a layout (today each signed-in page wraps itself in `<AppLayout>`)? Does the router need nested or layout routes, and how does navigation mark the current section (`/accounts/42` under Accounts)? **Decided** (2026-10-31) — nested routes (`children`; a layout renders a nested `<RouterView>`, and meta and guards apply to the whole branch), and `router-link-active` by path prefix (`/accounts` is active on `/accounts/42`; `/` only exactly). | Dashboard |
+| C11 | How do pages share a layout (today each signed-in page wraps itself in `<AppLayout>`)? Does the router need nested or layout routes, and how does navigation mark the current section (`/accounts/42` under Accounts)? **Decided** (2026-10-31) — nested routes (`children`; a layout renders a nested `<RouterView>`, and meta, middleware and `where` constraints apply to the whole branch), and `router-link-active` by path prefix (`/accounts` is active on `/accounts/42`; `/` only exactly). | Dashboard |
 
 ### Explicitly out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
@@ -176,7 +178,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
 
 ### Dashboard
-**Status:** Wireframed and decided (D1–D10, 2026-10-31); nothing built. Building it needs the framework problems it surfaces (R12–R14, C11) settled, stub data from Accounts and Transactions, and Create account's Currency field (D5). `/` today is the auth module's placeholder inside `AppLayout`.
+**Status:** Wireframed and decided (D1–D10, 2026-10-31); the framework pieces it needs (R12–R14, C11) are built (2026-11-01); the page itself isn't. It still needs stub data from Accounts and Transactions, and Create account's Currency field (D5). `/` (named `dashboard`) today is the auth module's placeholder inside `AppLayout`.
 
 **Wireframe:** [`wireframe/ledger-dashboard-wireframe.html`](../wireframe/ledger-dashboard-wireframe.html) — the signed-in shell with navigation (sidebar or tabs), and the dashboard with data, for a new organization, loading, and failed to load; no open questions left on it.
 
@@ -570,6 +572,49 @@ As in Vue. `<slot>` and `<template>` are artefacts (exact lowercase names, `ARTE
 - **Ledger (A4):** a toast store (`error`, `dismiss`, `clear`; cleared on navigation) and `ToastHost` in App, teleported to `<body>`. Non-field rejections are toasts; field ones stay on the field.
 - Verified with 11 checks (`teleport.mjs`) and the Ledger end-to-end tests.
 
+### R14 — Lifecycle hooks
+*Decided 2026-10-31.*
+
+- `onMounted(callback)` and `onUnmounted(callback)`, called in `setup()` (elsewhere they warn and do nothing). `collectHooks()` (`internal/lifecycle.ts`) gathers a setup's hooks onto its component.
+- **Mounted** runs once the component's DOM is in the page: `Entity.settle()` runs pending mounted hooks innermost first, called after `app.mount()`, and when `m-if`, `m-for` or `<Component :is>` builds something new. **Unmounted** runs when the component goes.
+- A store's setup collects no hooks (`collectHooks(null, …)`), so a store built in a component's setup doesn't tie itself to that component.
+- Verified with 9 checks (`lifecycle.mjs`).
+
+### R12 — Loading a page's data
+*Decided 2026-10-31.*
+
+- `resource(fetcher)` (`reactivity/Resource.ts`): reactive `data` (the last answer), `loading` and `error`, and `reload()`. It fetches now, and again when something the fetcher read before its first `await` changes (a period, a route param).
+- Only the latest request counts: an answer that arrives after a newer request started, or after its scope has gone, is ignored. While a new request is in flight, `data` keeps the last answer, so a page can keep showing figures while it refreshes.
+- Async orchestration beyond that (caching, retries) stays in userland.
+- Verified with 13 checks (`resource.mjs`).
+
+### R13 — SVG
+*Decided 2026-10-31; revised 2026-11-01.*
+
+- `<svg>` is created with `createElementNS`, and so is every SVG element inside it; the render scope carries `svg`, components inside an `<svg>` inherit it, and `<foreignObject>` switches its children back to HTML. `<Component :is>` accepts SVG tags.
+- *Revised 2026-11-01 (Wesley):* "inside an `<svg>`, everything is SVG" was too loose. `SVG_TAGS` (`internal/element.ts`, built with `setOf()`) lists the SVG 2 elements in their own case (`clipPath`, `linearGradient`, `feGaussianBlur`…); `isSvgTag(tag, insideSvg)` is `svg` anywhere, or a listed name inside an `<svg>`. Anything else inside one is an HTML element, and an unregistered tag warns that it isn't an SVG element or a registered component.
+- Verified with 11 checks (`svg.mjs`).
+
+### C11 — Nested routes and the current section
+*Decided 2026-10-31.*
+
+- A route can have `children`: their paths continue the parent's (`""` is the parent's own path; one starting with `/` stands alone), and children are tried before their parent. `compileRoutes()` flattens the tree; each compiled route keeps its `chain`, outermost first.
+- `<RouterView>` shows the chain by depth: each one injects its depth and provides the next, so a layout's nested `<RouterView>` shows the child, and the layout (and its state) stays while the child changes.
+- `route.chain`, and `route.meta` merged down the chain, the innermost winning.
+- `router-link-active` by path prefix (`isActivePath`): `/accounts` is active on `/accounts/42`; `/` only on itself. `router-link-exact-active` and `aria-current` stay exact.
+- **Ledger:** the signed-in pages are children of `AppLayout`, which renders a nested `<RouterView>` instead of each page wrapping itself.
+- Verified with 10 checks (`nested.mjs`).
+
+### C5 — Routing, step 4: Laravel-style routes
+*Decided 2026-11-01.* Wesley chose Laravel's route format over Vue's; route objects with `children` stay.
+
+- **Params:** `{id}`, and `{id?}` for one that may be left out (`/reports/{year?}` matches `/reports` and `/reports/2026`; a missing param is absent from `params`, not `""`). A param is a whole segment. `:id` throws, pointing at `{id}`; a param named twice throws. `*` stays for "not found".
+- **`where`:** `{ id: "\\d+" }`, regular expressions as strings, as in Laravel's `->where()`; applies to the children's params too (theirs winning). `".*"` lets a last param take slashes. Each param is captured by a named group, so a constraint's own groups don't shift the others. A constraint that isn't a regex throws; one naming a param no route has warns.
+- **Names:** `name` on a route; `router.url(name, params)` builds the path as Laravel's `route()` does — a missing required param, or one that breaks its constraint, throws; a missing optional one drops its segment; params the path doesn't have go in the query string. `push({ name, params, query, hash })`, `<RouterLink :to="{ name, params }">` (checked by `routeTarget()`, no casts), `route.name`. Two routes with one name warn.
+- **Middleware:** `router.middleware(name, handler)` (returns a remover); routes list `middleware: "auth"` or `["auth", "role:admin,owner"]` — parameters after `:` reach the handler. It runs after the `beforeEach()` guards, outermost first, each entry once, and answers as a guard does. Middleware that isn't registered cancels the navigation with an error, rather than skipping its check.
+- **Ledger:** routes are named with Laravel's own auth names (`login`, `register`, `password.request`, `password.reset`, `verification.verify`), the signed-in page is `dashboard`, and `auth`/`guest` middleware replace the `signedIn`/`signedOut` meta and the guard. Redirects in code go by name; template links still use paths.
+- Verified with 33 checks (`laravel.mjs`), the updated router, nested and Ledger suites, and every earlier suite.
+
 ### C1 (rest) — Registration and resolution
 *Decided 2026-10-23.*
 
@@ -633,7 +678,7 @@ Directive values (and later interpolations) are read by an expression parser Wes
 - **Operators,** in the one precedence table with JavaScript's numbers: arithmetic `-` `*` `/` `%` `**` (`**` groups right to left via `RIGHT_TO_LEFT`), logical `&&` `||` `??` (their own `logical` node, so the right side is only evaluated, and tracked, when needed), and the prefixes `+`, `-` and `typeof` (`+` and `-` are binary or prefix by position; `typeof` arrives as a keyword and is looked up in the same table). As in JavaScript, `-a ** 2` and `??` next to `&&`/`||` without brackets are errors. Evaluation follows JavaScript's conversions (`evaluateUnary`, `arithmetic` in `internal/evaluation.ts`); mixing a BigInt with a number throws.
 - **Arrays and access:** array literals (trailing commas fine, holes not supported), computed members (`a[b]`, `ScriptComputedMember`, next to `ScriptNamedMember`), and optional chaining (`a?.b`, `a?.[b]`, `f?.()`; `?.` followed by a digit stays a conditional). A skipped chain passes a private `skipped` marker up through its members and calls, and `exec()` turns it into undefined where the chain's value is used, so `(a?.b).c` still throws and nothing after the `?.` is evaluated or tracked. Assigning to an optional chain is an error. Calls evaluate the callee before the arguments, as in JavaScript.
 - **Statements** in body code and function bodies: `return`, `let`/`const` (several declarators; a const needs a value), `if`/`else` (chains, the dangling `else` binding to the inner `if`) and blocks; `{` at the start of a statement is a block, so an object literal there needs brackets. `ScriptBody.statements` is `ScriptStatement[]`. The stage has `block`, `declaration`, `if` and `return` frames; `if` needs one token of lookahead for `else`, which `ScriptParser.refine` gives it through `stage.anticipate(token)`. Bodies and blocks get their own scope (`Environment.declare`; assigning a const or declaring twice throws), and a body gives what it returns.
-- **Not yet:** loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, hoisting and the temporal dead zone, numeric object keys.
+- **Not yet:** loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`, hoisting and the temporal dead zone, numeric object keys.
 - Verified with 72 + 39 + 44 checks.
 
 ### Void elements

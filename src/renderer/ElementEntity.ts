@@ -1,5 +1,6 @@
 import { applyAttribute } from "#internal/attribute";
 import { CONTROL_VALUE_NAMES, setControlValue } from "#internal/control";
+import { isSvgTag, SVG_NAMESPACE } from "#internal/element";
 import type { AttributeMerger, DirectiveDefinition } from "#internal/directive";
 import {
   attributeMerger,
@@ -30,10 +31,17 @@ export default class ElementEntity extends TagEntity {
   // an effect each, which runs at once) and its listeners, then its children, and m-model last, once a
   // select has its options and a bound `:type` has been applied. At a component's root, it also takes
   // what the component's tag passes on (C10), evaluated where that tag was written.
+  // Inside an `<svg>` (and for `<svg>` itself), the element and its children are SVG elements, created
+  // in the SVG namespace under their name as written (R13); `<foreignObject>`'s children are HTML again.
   constructor(name: string, scope: RenderScope, usage: TagUsage, inherited: readonly InheritedParameters[] = []) {
     super();
 
-    this.root = document.createElement(name);
+    const svg = isSvgTag(name, scope.svg === true);
+    const inside = svg && name != "foreignObject";
+
+    this.root = svg
+      ? document.createElementNS(SVG_NAMESPACE, name)
+      : document.createElement(name);
     this.effects = [];
     this.listeners = new AbortController();
     this.observers = [];
@@ -51,7 +59,7 @@ export default class ElementEntity extends TagEntity {
       }
     }
 
-    this.children = Renderer.exec(usage.children, scope);
+    this.children = Renderer.exec(usage.children, inside == (scope.svg === true) ? scope : { ...scope, svg: inside });
 
     for(const child of this.children)
       child.mount(this.root);

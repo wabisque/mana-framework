@@ -500,6 +500,8 @@ export default class ComponentEntity extends TagEntity {
       }),
       globals: scope.globals,
       slots,
+      // A component used inside an <svg> renders SVG (R13).
+      svg: "environment" in scope && scope.svg === true,
     }, definition.inheritAttrs === false ? [] : passed, tag)));
   }
 

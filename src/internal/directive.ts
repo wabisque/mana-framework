@@ -14,15 +14,17 @@ import {
 import type {
   ScriptBody,
   ScriptExtract,
-  ScriptNode,
   ScriptIteration,
+  ScriptNode,
   ScriptSyntax,
   ScriptValue,
   SourceSpan,
   TemplateDirectiveDraft,
   TemplateDirectiveModifiers,
+  TemplateForDirective,
   TemplateParameter,
   TemplateStartTag,
+  TemplateTag,
   TemplateTagKind,
 } from "#parser";
 
@@ -81,6 +83,7 @@ export const DIRECTIVE_DEFINITIONS = {
       element: {
         argument: "forbidden",
         tags: [
+          "dialog",
           "input",
           "select",
           "textarea",
@@ -471,4 +474,39 @@ export function resolveDirectiveAlias(alias: string): DirectiveName {
     throw new Error(`Unknown directive alias: ${alias}`);
 
   return DIRECTIVE_ALIASES[alias];
+}
+
+// The m-for directive and the `:key` expression (or a plain `key` attribute) on a tag.
+export function forParts(node: TemplateTag) {
+  let directive: TemplateForDirective | null = null;
+  let key: ScriptNode | string | null = null;
+
+  for(const parameter of node.parameters) {
+    if(parameter.type == "attribute" && parameter.key == "key")
+      key = parameter.value ?? "";
+    else if(isForDirective(parameter))
+      directive = parameter;
+    else if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == "key")
+      key = parameter.value.node;
+  }
+
+  if(!directive)
+    throw new Error(`<${node.startTag.tagName}> at ${node.start} has no m-for.`);
+
+  return { directive, key };
+}
+
+// Whether a parameter is m-for.
+export function isForDirective(parameter: TemplateParameter): parameter is TemplateForDirective {
+  return parameter.type == "directive" && !parameter.isCustom && parameter.name == "for";
+}
+
+// Whether a tag carries m-for.
+export function hasForDirective(node: TemplateTag) {
+  return node.parameters.some(isForDirective);
+}
+
+// The m-if, m-else-if or m-else on a tag, if any. cap() already made sure there's at most one.
+export function branchDirective(tag: TemplateTag) {
+  return tag.parameters.find(parameter => isGroupedDirective(parameter, "selection")) ?? null;
 }

@@ -1,6 +1,6 @@
 import { applyAttribute } from "#internal/attribute";
 import { CONTROL_VALUE_NAMES, setControlValue } from "#internal/control";
-import { isSvgTag, SVG_NAMESPACE } from "#internal/element";
+import { isMember } from "#internal/core";
 import type { AttributeMerger, DirectiveDefinition } from "#internal/directive";
 import {
   attributeMerger,
@@ -8,6 +8,8 @@ import {
   isReservedAttribute,
   normaliseDirectiveSegment,
 } from "#internal/directive";
+import { isSvgTag, SVG_NAMESPACE } from "#internal/element";
+import { safely } from "#internal/evaluation";
 import { batch, untrack } from "#internal/tracking";
 import type { TemplateBindDirective, TemplateModelDirective, TemplateOnDirective } from "#parser";
 import { Effect } from "#reactivity";
@@ -262,7 +264,7 @@ export default class ElementEntity extends TagEntity {
           continue;
         }
 
-        const listener = (value: Event) => Evaluator.safely(`the "${event}" listener`, () => Reflect.apply(handler, undefined, [value]));
+        const listener = (value: Event) => safely(`the "${event}" listener`, () => Reflect.apply(handler, undefined, [value]));
 
         this.root.addEventListener(event, listener, { signal: this.listeners.signal });
         current.set(event, { handler, listener });
@@ -275,7 +277,7 @@ export default class ElementEntity extends TagEntity {
   // and false-value are only for m-model, so they don't show on the element.
   // A written value stays an attribute, as written.
   private apply(name: string, value: unknown, written = false) {
-    if(CONTROL_VALUE_NAMES.has(name))
+    if(isMember(CONTROL_VALUE_NAMES, name))
       setControlValue(this.root, name, value);
 
     if(name == "true-value" || name == "false-value")
@@ -386,8 +388,8 @@ export default class ElementEntity extends TagEntity {
   }
 
   // `m-model="target"` (R8): an effect shows the target's value in the control, and the control's event
-  // writes the new value back. How each kind of control does that (text, checkbox, radio, select) comes
-  // from m-model's definition, worked out again each time, since a bound `:type` can change the kind.
+  // writes the new value back. How each kind of control does that (text, checkbox, radio, select, and a
+  // <dialog>'s being open, C15) comes from m-model's definition, worked out again each time, since a bound `:type` can change the kind.
   // Its modifiers come from there too: `.lazy` swaps `input` for `change`, `.trim` and `.number`
   // transform the text. While an input method is composing (Japanese, Chinese…), typing waits until
   // it's done, as in Vue.
@@ -453,6 +455,7 @@ export default class ElementEntity extends TagEntity {
 
     this.root.addEventListener("input", () => update("input"), options);
     this.root.addEventListener("change", () => update("change"), options);
+    this.root.addEventListener("close", () => update("close"), options);
     this.root.addEventListener("compositionstart", () => composing = true, options);
     this.root.addEventListener("compositionend", () => {
       composing = false;

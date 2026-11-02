@@ -1,5 +1,6 @@
 import type { Component } from "#!";
 import { injectionKey } from "#internal/injection";
+import { destroyKeptView } from "#internal/keep-alive";
 import type { KeepAliveRules, KeepAliveKeptTree, KeepAliveKeptView } from "#renderer";
 
 // The components a <KeepAlive> keeps (C14), by definition, least recently shown first. The `<Component :is>`
@@ -20,7 +21,7 @@ export default class KeepAliveCache {
   // their scopes disposed.
   clear() {
     for(const kept of this.entries.values())
-      KeepAliveCache.destroy(kept);
+      destroyKeptView(kept);
 
     this.entries.clear();
   }
@@ -45,7 +46,7 @@ export default class KeepAliveCache {
     for(const [component, kept] of [...this.entries]) {
       if(!this.keeps(component)) {
         this.entries.delete(component);
-        KeepAliveCache.destroy(kept);
+        destroyKeptView(kept);
       }
     }
 
@@ -61,13 +62,6 @@ export default class KeepAliveCache {
     return kept ?? null;
   }
 
-  private static destroy({ children, view }: KeepAliveKeptView) {
-    for(const child of children)
-      child.unmount();
-
-    view.dispose();
-  }
-
   // `max` counts the page showing, which isn't in the cache.
   private trim() {
     for(const [component, kept] of this.entries) {
@@ -75,7 +69,7 @@ export default class KeepAliveCache {
         break;
 
       this.entries.delete(component);
-      KeepAliveCache.destroy(kept);
+      destroyKeptView(kept);
     }
   }
 }

@@ -1,5 +1,6 @@
 import { unreachable } from "#internal/core";
 import type { ScriptBinaryOperator, ScriptPrefixOperator } from "#internal/script";
+import { batch, untrack } from "#internal/tracking";
 
 // The globals a template may use. Anything else outside the component's bindings is undefined, as in
 // Vue: templates see what setup() hands them, not the whole window.
@@ -200,4 +201,18 @@ function assertNotBigInt(value: unknown) {
     throw new TypeError("Can't mix a BigInt with other types; convert it explicitly.");
 
   return value;
+}
+
+// Runs what an event does: untracked, in one batch, with a failure (or a promise that rejects later)
+// reported instead of thrown. handle() uses it, and so do listeners given as functions (`m-on="{ … }"`,
+// `onClick` in a spread).
+export function safely(context: string, work: () => unknown) {
+  try {
+    const result = batch(() => untrack(work));
+
+    if(result instanceof Promise)
+      result.catch((error: unknown) => console.error(`[mana] ${context} failed:`, error));
+  } catch(error) {
+    console.error(`[mana] Couldn't run ${context}:`, error);
+  }
 }

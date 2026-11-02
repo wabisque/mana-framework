@@ -1,11 +1,7 @@
+import { forParts } from "#internal/directive";
 import { iterationEntries } from "#internal/evaluation";
 import { untrack } from "#internal/tracking";
-import type {
-  ScriptNode,
-  TemplateForDirective,
-  TemplateParameter,
-  TemplateTag,
-} from "#parser";
+import type { ScriptNode, TemplateTag } from "#parser";
 import { Effect, Scope } from "#reactivity";
 import type { ForRow, InheritedParameters, RenderScope } from "#renderer";
 import Entity from "#renderer/Entity";
@@ -15,29 +11,6 @@ import Renderer from "#renderer/Renderer";
 // `m-for="item in list"` (R7): the tag once per item, each row with its aliases as local names. An empty
 // comment is the anchor: rows go in before it, so the list keeps its place among its siblings.
 export default class ListEntity extends Entity {
-  // The m-for directive and the `:key` expression (or a plain `key` attribute) on a tag.
-  private static parts(node: TemplateTag) {
-    let directive: TemplateForDirective | null = null;
-    let key: ScriptNode | string | null = null;
-
-    for(const parameter of node.parameters) {
-      if(parameter.type == "attribute" && parameter.key == "key")
-        key = parameter.value ?? "";
-      else if(ListEntity.isFor(parameter))
-        directive = parameter;
-      else if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == "key")
-        key = parameter.value.node;
-    }
-
-    if(!directive)
-      throw new Error(`<${node.startTag.tagName}> at ${node.start} has no m-for.`);
-
-    return { directive, key };
-  }
-
-  private static isFor(parameter: TemplateParameter): parameter is TemplateForDirective {
-    return parameter.type == "directive" && !parameter.isCustom && parameter.name == "for";
-  }
 
   private readonly anchor;
   private readonly effect;
@@ -48,7 +21,7 @@ export default class ListEntity extends Entity {
   constructor(node: TemplateTag, scope: RenderScope, inherited: readonly InheritedParameters[]) {
     super();
 
-    const { directive, key } = ListEntity.parts(node);
+    const { directive, key } = forParts(node);
     const { aliases, iterable } = directive.value.node;
     const context = directive.source.trim();
 

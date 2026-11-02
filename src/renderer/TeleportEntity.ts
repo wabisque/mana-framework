@@ -1,13 +1,9 @@
+import { findAttributeParameter, readAttributeParameter } from "#internal/attribute";
 import { untrack } from "#internal/tracking";
-import type {
-  TemplateArtefact,
-  TemplateAttribute,
-  TemplateBindDirective,
-} from "#parser";
+import type { TemplateArtefact } from "#parser";
 import { Effect } from "#reactivity";
 import type { RenderScope } from "#renderer";
 import ArtefactEntity from "#renderer/ArtefactEntity";
-import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
 
 // `<Teleport to="body">`: renders its children somewhere else in the page (C7), at the end of the element
@@ -17,21 +13,6 @@ import Renderer from "#renderer/Renderer";
 // with `disabled`, the children render there instead. `to` and `disabled` can be bound, and the children
 // move when they change. A target that can't be found renders in place, with a warning.
 export default class TeleportEntity extends ArtefactEntity {
-  // The parameter that sets `name`, written or bound.
-  private static parameter(node: TemplateArtefact, name: string) {
-    return node.parameters.find((parameter): parameter is TemplateAttribute | TemplateBindDirective => parameter.type == "attribute"
-      ? parameter.key == name
-      : !parameter.isCustom && parameter.name == "bind" && parameter.argument == name);
-  }
-
-  private static read(parameter: TemplateAttribute | TemplateBindDirective | undefined, scope: RenderScope) {
-    if(!parameter)
-      return undefined;
-
-    return parameter.type == "attribute"
-      ? parameter.value ?? ""
-      : Evaluator.attempt(parameter.value.node, scope.environment, parameter.source.trim());
-  }
 
   private readonly anchor;
   private readonly effect;
@@ -44,8 +25,8 @@ export default class TeleportEntity extends ArtefactEntity {
     this.children = Renderer.exec(node.children, scope);
     this.target = { to: undefined, disabled: false };
 
-    const to = TeleportEntity.parameter(node, "to");
-    const disabled = TeleportEntity.parameter(node, "disabled");
+    const to = findAttributeParameter(node, "to");
+    const disabled = findAttributeParameter(node, "disabled");
 
     if(!to)
       console.warn(`[mana] <Teleport> at ${node.startTag.start} has no "to", so its children render in place.`);
@@ -53,8 +34,8 @@ export default class TeleportEntity extends ArtefactEntity {
     // The effect only reads `to` and `disabled`; moving the children is untracked.
     this.effect = new Effect(() => {
       const target = {
-        to: TeleportEntity.read(to, scope),
-        disabled: disabled != null && (disabled.type == "attribute" || Boolean(TeleportEntity.read(disabled, scope))),
+        to: readAttributeParameter(to, scope),
+        disabled: disabled != null && (disabled.type == "attribute" || Boolean(readAttributeParameter(disabled, scope))),
       };
 
       untrack(() => {

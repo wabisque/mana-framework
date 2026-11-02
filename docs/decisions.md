@@ -1,6 +1,6 @@
 # Mana & Ledger — Decision log
 
-_Last updated: 2026-11-01_
+_Last updated: 2026-11-02_
 
 When a problem in the [roadmap](roadmap.md) is settled, it's recorded here by ID — the decision, the options weighed, and why — and its row in the roadmap is marked *Decided*, with a one-line summary linking back here. Entries are grouped by area and ordered by ID; a problem settled in steps has one entry per step. How the code is laid out is in [architecture.md](architecture.md).
 
@@ -43,6 +43,7 @@ When a problem in the [roadmap](roadmap.md) is settled, it's recorded here by ID
 - [C11 — Nested routes and the current section](#c11--nested-routes-and-the-current-section)
 - [C13 — Lazy route components](#c13--lazy-route-components)
 - [C14 — Keeping a page alive](#c14--keeping-a-page-alive)
+- [C15 — Dialogs](#c15--dialogs)
 
 **Across several problems**
 - [Loose ends](#loose-ends)
@@ -532,6 +533,18 @@ Surfaced by the dashboard, which lost its period and figures when you left and c
 - **Not yet:** a `<Teleport>` inside a kept page leaves its content at the target while the page is put away.
 - **Ledger:** `AppLayout` has `<RouterView keep-alive="dashboard" />`; the dashboard (now named `Dashboard`) reloads its figures in the background on return, dimmed until they arrive.
 - Verified with 29 checks (`keepalive.mjs`), 3 more in `ledger-dashboard.mjs`, and every earlier suite.
+
+### C15 — Dialogs
+*Decided and built 2026-11-02.*
+
+Surfaced by Accounts, whose accounts are added and changed in a dialog over the list (G4).
+- **Built on the native `<dialog>`:** `showModal()` puts it in the top layer (no `<Teleport>` or z-index), makes the page behind it inert, moves focus in, closes on Escape, and gives focus back when it closes, in every current browser. Mana only connects it to state.
+- Weighed: Mana's own (a `<Teleport>` to `<body>`, a focus trap, an inert page, Escape handling, focus return) — rebuilding what browsers do, easy to get subtly wrong.
+- **`m-model` on `<dialog>`:** `<dialog m-model="editing">` — true opens it with `showModal()`, false closes it, and when the browser closes it (Escape, a `<form method="dialog">`) the model becomes false. A dialog control beside the input, checkbox, radio and select ones (`internal/control.ts`), listening for `close`; `<dialog>` joins m-model's hosts. A dialog whose model starts true opens once it's in the page (`showModal()` refuses one that isn't), by the next microtask.
+- Weighed: a directive of its own (`m-modal`); a `<Modal>` artefact (it couldn't be `<Dialog>`: artefacts resolve before native elements, so it would capture every `<dialog>`).
+- **Dismissal, per dialog:** the standard `closedby` attribute, written or bound — `any` (Escape or a click on the backdrop), `closerequest` (Escape, a modal's default), `none` (neither: it must be answered). Browsers that support it (Chromium 134, Firefox 141) handle it; elsewhere (Safari, so far) m-model fills it in: `none` prevents the cancel event, `any` closes on a click outside the dialog's box. Read on each event, so a bound `:closedby` can change.
+- Weighed: m-model modifiers (`.backdrop`, `.persistent`) — Mana's own names for what HTML now has an attribute for; Escape only, or Escape and backdrop, for every dialog.
+- Verified with 15 checks in jsdom (`dialog.mjs`, against a stand-in for the browser's dialog, the fill-in included) and 12 in real Chromium (modal, inert page, Tab kept inside, Escape, focus returned, each `closedby` value, `<form method="dialog">`), and every earlier suite.
 
 ---
 

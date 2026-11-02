@@ -1,14 +1,9 @@
 import type { Component } from "#!";
-import { isComponentDefinition, resolveComponent } from "#internal/component";
-import { isHTMLTag, isSvgTag, normaliseTag } from "#internal/element";
+import { findAttributeParameter, isAttributeParameter } from "#internal/attribute";
+import { resolveDynamicTarget } from "#internal/component";
 import { provide } from "#internal/injection";
 import { untrack } from "#internal/tracking";
-import type {
-  TemplateArtefact,
-  TemplateAttribute,
-  TemplateBindDirective,
-  TemplateParameter,
-} from "#parser";
+import type { TemplateArtefact } from "#parser";
 import { Effect, Scope } from "#reactivity";
 import type {
   ComponentUsage,
@@ -31,40 +26,6 @@ import KeepAliveCache from "#renderer/KeepAliveCache";
 // Directly inside a <KeepAlive> (C14), it's given the <KeepAlive>'s cache: a component it leaves that the
 // <KeepAlive> keeps is put away, DOM and state, and shown again as it was when `is` names it again.
 export default class DynamicEntity extends ArtefactEntity implements KeepAliveKeptTree {
-  // Whether a parameter is `is="…"` or `:is="…"`.
-  private static names(parameter: TemplateParameter): parameter is TemplateAttribute | TemplateBindDirective {
-    return parameter.type == "attribute"
-      ? parameter.key == "is"
-      : !parameter.isCustom && parameter.name == "bind" && parameter.argument == "is";
-  }
-
-  // What `is` names, decided the way a tag's kind is (C1): an HTML tag's name is that element
-  // ("button"), any other name is a component, looked up locally and then app-wide ("TextField" or
-  // "text-field"), and a definition is used as it is. A name nothing is registered under is built as an
-  // element, with a warning; null and undefined render nothing.
-  private static resolve(value: unknown, scope: RenderScope): Component | string | null {
-    if(value == null)
-      return null;
-
-    if(typeof value == "string") {
-      if(isHTMLTag(value) || isSvgTag(value, scope.svg === true))
-        return value;
-
-      const definition = resolveComponent(scope, normaliseTag(value));
-
-      if(!definition)
-        console.warn(`[mana] <Component is="${value}">: no component is registered as "${value}"; rendering it as an element.`);
-
-      return definition ?? value;
-    }
-
-    if(isComponentDefinition(value))
-      return value;
-
-    console.warn(`[mana] <Component :is> needs a component or a name, not ${typeof value}.`);
-
-    return null;
-  }
 
   // Whether the kept target showing has heard it's shown (onActivated()), so it hears it once per showing.
   private activated;
@@ -88,10 +49,10 @@ export default class DynamicEntity extends ArtefactEntity implements KeepAliveKe
 
     this.view = null;
 
-    const is = node.parameters.find(DynamicEntity.names);
+    const is = findAttributeParameter(node, "is");
     const usage: ComponentUsage & TagUsage = {
       startTag: node.startTag,
-      parameters: node.parameters.filter(parameter => !DynamicEntity.names(parameter)),
+      parameters: node.parameters.filter(parameter => !isAttributeParameter(parameter, "is")),
       children: node.children,
     };
 
@@ -102,7 +63,7 @@ export default class DynamicEntity extends ArtefactEntity implements KeepAliveKe
       const value = is?.type == "attribute"
         ? is.value
         : is && Evaluator.attempt(is.value.node, scope.environment, is.source.trim());
-      const target = DynamicEntity.resolve(value, scope);
+      const target = resolveDynamicTarget(value, scope);
 
       if(target !== this.target)
         untrack(() => this.show(target, usage, scope, inherited));

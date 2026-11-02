@@ -1,4 +1,9 @@
-import { assertDirectiveHost, assertTagParameters, directiveLabel, isGroupedDirective } from "#internal/directive";
+import {
+  assertDirectiveHost,
+  assertTagParameters,
+  branchDirective,
+  directiveLabel,
+} from "#internal/directive";
 import type {
   TemplateConditional,
   TemplateEndTag,
@@ -13,10 +18,6 @@ import type {
 import Stage from "#parser/Stage";
 
 export default class TemplateStage extends Stage<TemplateExtract> {
-  // The m-if, m-else-if or m-else on a tag, if any. cap() already made sure there's at most one.
-  private static branch(tag: TemplateTag) {
-    return tag.parameters.find(parameter => isGroupedDirective(parameter, "selection")) ?? null;
-  }
 
   private buffer: TemplateTagHead | null;
   private readonly roots: TemplateNode[];
@@ -194,7 +195,7 @@ export default class TemplateStage extends Stage<TemplateExtract> {
 
       node.children = this.group(node.children);
 
-      const directive = TemplateStage.branch(node);
+      const directive = branchDirective(node);
 
       if(directive?.name == "elseIf" || directive?.name == "else") {
         if(!chain)

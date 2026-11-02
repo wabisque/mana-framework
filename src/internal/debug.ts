@@ -1,4 +1,7 @@
+import type { ComponentBindings, ComponentProps } from "#!";
 import type Application from "#/Application";
+import { isRef } from "#internal/reactivity";
+import { Effect, Signal } from "#reactivity";
 import type { ComponentSnapshot, Entity } from "#renderer";
 import { ComponentEntity } from "#renderer";
 import type { StoreRegistry, StoreSnapshot } from "#store";
@@ -136,4 +139,44 @@ function print(snapshot: ComponentSnapshot, open = false) {
     print(child);
 
   console.groupEnd();
+}
+
+// The console's views of an instance, bound both ways. Each is a proxy over a plain copy that an effect
+// keeps up to date, so the console shows the current values (refs unwrapped), and writing a key writes
+// the instance (`state.email = "…"` updates the page). A binding that isn't a ref can't be written
+// (nothing would notice), and props belong to the parent, except one m-model links (C4).
+export function componentViews(bindings: ComponentBindings, props: ComponentProps): Pick<ComponentSnapshot, "props" | "state"> {
+  const state: Record<string, unknown> = {};
+  const shown: Record<string, unknown> = {};
+
+  new Effect(() => {
+    for(const [key, value] of Object.entries(bindings))
+      state[key] = isRef(value) ? value.value : value;
+
+    for(const key of Object.keys(props))
+      shown[key] = props[key];
+  });
+
+  return {
+    state: new Proxy(state, {
+      set(_target, key, next) {
+        const binding = typeof key == "string" && Object.hasOwn(bindings, key) ? bindings[key] : undefined;
+
+        if(binding instanceof Signal)
+          binding.value = next;
+        else
+          console.warn(`[mana] "${String(key)}" isn't a ref, so changing it wouldn't update the page.`);
+
+        return true;
+      },
+    }),
+    props: new Proxy(shown, {
+      set(_target, key, next) {
+        if(!Reflect.set(props, key, next))
+          console.warn(`[mana] "${String(key)}" is a prop: the parent decides it.`);
+
+        return true;
+      },
+    }),
+  };
 }

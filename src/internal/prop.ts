@@ -1,4 +1,16 @@
-import type { ComponentPropDefinition, PropType } from "#!";
+import type { Component, ComponentPropDefinition, ComponentProps, PropType } from "#!";
+import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
+import { batch, untrack } from "#internal/tracking";
+import type {
+  ScriptNode,
+  TemplateAttribute,
+  TemplateBindDirective,
+  TemplateModelDirective,
+  TemplateParameter,
+} from "#parser";
+import { Effect, Signal } from "#reactivity";
+import type { Environment, InheritedParameters } from "#renderer";
+import { Evaluator } from "#renderer";
 
 // A prop's types as a list: none (anything goes), one, or several.
 export function propTypes(definition: ComponentPropDefinition): readonly PropType[] {
@@ -94,4 +106,141 @@ function describeValue(value: unknown) {
     return value.constructor?.name ?? "an object";
 
   return `${typeof value} ${String(value)}`;
+}
+
+// The instance's props (C2). Each declared prop is a signal behind a getter, so reading one is
+// tracked and nothing can assign to it. Its value comes from the tag: a plain attribute gives text, and
+// `:prop` is an effect that evaluates the expression where the tag was written, so it stays live.
+// A prop the tag doesn't pass takes its default. Problems are warnings, as in Vue.
+// `m-model="target"` fills the `modelValue` prop (`m-model:title` fills `title`) and links it (C4): it
+// reads the target like `:prop` does, and writing it, from the child's template or setup(), writes
+// the target in the parent. That's the only prop that can be written.
+// At another component's root, what that component passes on can fill props too (C10); it wins over
+// the tag's own, as later groups do.
+export function componentProps(definition: Component, groups: readonly InheritedParameters[]): ComponentProps {
+  const props: Record<string, unknown> = {};
+  const passed = new Map<string, { parameter: TemplateAttribute | TemplateBindDirective | TemplateModelDirective; environment: Environment; order: number }>();
+  const spreads: { node: ScriptNode; environment: Environment; context: string; order: number; name: ScriptNode | null }[] = [];
+  let order = 0;
+
+  for(const { parameters, scope: { environment } } of groups) {
+    for(const parameter of parameters) {
+      const name = propName(parameter);
+
+      order++;
+
+      // `m-bind="object"` can fill any prop its object has a key for, unless a later parameter does. A
+      // dynamic `:[name]` can fill the prop it names, only if nothing else does.
+      if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == null)
+        spreads.push({ node: parameter.value.node, environment, context: parameter.source.trim(), order, name: parameter.dynamic?.node ?? null });
+
+      if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model" && parameter.dynamic) {
+        console.warn(`[mana] ${parameter.source.trim()}: m-model with a dynamic argument isn't supported (at ${parameter.start}).`);
+        continue;
+      }
+
+      if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model" && name != null && !Object.hasOwn(definition.props ?? {}, name))
+        console.warn(`[mana] ${parameter.source.trim()} needs the component to declare a "${name}" prop (at ${parameter.start}).`);
+
+      if(name != null && (parameter.type == "attribute" || (!parameter.isCustom && (parameter.name == "bind" || parameter.name == "model"))))
+        passed.set(name, { parameter, environment, order });
+    }
+  }
+
+  for(const [name, prop] of Object.entries(definition.props ?? {})) {
+    const source = passed.get(name) ?? null;
+    const signal = new Signal<unknown>(undefined);
+    let fallback: { value: unknown } | null = null;
+
+    // The default is worked out once per instance, the first time it's needed.
+    const settle = (value: unknown, given: boolean) => {
+      const resolved = resolveProp(prop, value, given, () => (fallback ??= { value: propDefault(prop) }).value);
+      const problem = checkProp(name, prop, resolved);
+
+      if(problem)
+        console.warn(`[mana] ${problem}`);
+
+      signal.value = resolved;
+    };
+
+    // In the order written, the last parameter that gives the prop a value wins: its own, or a spread's key.
+    const spreading = spreads.filter(spread => spread.name == null && spread.order > (source?.order ?? 0));
+    const fallbacks = spreads.filter(spread => spread.name != null);
+
+    if(source?.parameter.type == "directive" || spreading.length || fallbacks.length) {
+      new Effect(() => {
+        let value: unknown = undefined;
+        let given = source != null;
+
+        if(source?.parameter.type == "directive")
+          value = Evaluator.attempt(source.parameter.value.node, source.environment, source.parameter.source.trim());
+        else if(source)
+          value = source.parameter.value ?? "";
+
+        for(const spread of spreading) {
+          const object = Evaluator.attempt(spread.node, spread.environment, spread.context);
+
+          for(const [key, item] of typeof object == "object" && object != null ? Object.entries(object) : []) {
+            if(normaliseDirectiveSegment(key) == name) {
+              value = item;
+              given = true;
+            }
+          }
+        }
+
+        for(const { context, environment, name: key, node } of fallbacks) {
+          if(!given && key && normaliseDirectiveSegment(String(Evaluator.attempt(key, environment, context))) == name) {
+            value = Evaluator.attempt(node, environment, context);
+            given = true;
+          }
+        }
+
+        settle(value, given);
+      });
+    } else
+      settle(source ? source.parameter.value ?? "" : undefined, source != null);
+
+    if(source?.parameter.type == "directive" && source.parameter.name == "model") {
+      const { environment, parameter: { value } } = source;
+
+      Object.defineProperty(props, name, {
+        enumerable: true,
+        get: () => signal.value,
+        set: (next: unknown) => batch(() => untrack(() => Evaluator.assign(value.node, environment, () => next))),
+      });
+    } else if(prop.model) {
+      // A two-way prop the tag didn't link keeps its own value, as Vue's defineModel() does.
+      Object.defineProperty(props, name, {
+        enumerable: true,
+        get: () => signal.value,
+        set: (next: unknown) => {
+          signal.value = next;
+        },
+      });
+    } else
+      Object.defineProperty(props, name, {
+        enumerable: true,
+        get: () => signal.value,
+      });
+  }
+
+  return Object.freeze(props);
+}
+
+// The prop a parameter would fill: `placeholder-text` and `:placeholder-text` fill `placeholderText`,
+// and m-model fills `modelValue` (or its argument). Anything else fills none.
+export function propName(parameter: TemplateParameter) {
+  if(parameter.type == "attribute")
+    return isReservedAttribute(parameter.key) ? null : normaliseDirectiveSegment(parameter.key);
+
+  if(parameter.isCustom)
+    return null;
+
+  if(parameter.name == "bind")
+    return parameter.argument == null || isReservedAttribute(parameter.argument) ? null : normaliseDirectiveSegment(parameter.argument);
+
+  if(parameter.name == "model")
+    return normaliseDirectiveSegment(parameter.argument ?? "modelValue");
+
+  return null;
 }

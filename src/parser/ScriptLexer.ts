@@ -1,3 +1,4 @@
+import { regexGroup } from "#internal/regex";
 import {
   cookScriptString,
   isScriptKeyword,
@@ -7,8 +8,8 @@ import {
   opensArrowParameters,
   resolveScriptNumber,
   resolveScriptPunctuator,
+  terminatorReader,
 } from "#internal/script";
-import { regexGroup } from "#internal/regex";
 import type {
   ScriptCursorMode,
   ScriptLexOptions,
@@ -169,29 +170,6 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
     },
   ];
 
-  // Builds the reader for a value's closing terminator ("}}" or the quote it opened with).
-  // It goes first in the list, so the terminator wins over every other reader.
-  private static closing(value: string): ScriptReader {
-    return function terminator(cursor) {
-      const match = cursor.check(value);
-
-      if(match == null)
-        return null;
-
-      const start = cursor.index;
-
-      cursor.advance(match.length);
-
-      return {
-        type: "terminator",
-        value: match,
-        source: match,
-        start,
-        end: start + match.length,
-      };
-    };
-  }
-
   // Splits one script value into tokens, stopping at `terminator` if one is given.
   static exec(source: string, options: ScriptLexOptions = {}) {
     return new ScriptLexer(source, options.start ?? 0, options.terminator ?? null).execute();
@@ -206,7 +184,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
 
     this.readers = terminator == null
       ? ScriptLexer.readers
-      : [ScriptLexer.closing(terminator), ...ScriptLexer.readers];
+      : [terminatorReader(terminator), ...ScriptLexer.readers];
     this.start = start;
     this.terminator = terminator;
   }

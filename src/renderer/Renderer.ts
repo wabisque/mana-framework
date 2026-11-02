@@ -1,5 +1,6 @@
-import { isMember, unreachable } from "#internal/core";
 import { resolveComponent } from "#internal/component";
+import { isMember, unreachable } from "#internal/core";
+import { hasForDirective } from "#internal/directive";
 import { ARTEFACT_TAGS, isHTMLTag, isSvgTag } from "#internal/element";
 import type { TemplateNode, TemplateNodeMap, TemplateTag } from "#parser";
 import { TemplateParser } from "#parser";
@@ -15,9 +16,9 @@ import ConditionalEntity from "#renderer/ConditionalEntity";
 import DynamicEntity from "#renderer/DynamicEntity";
 import ElementEntity from "#renderer/ElementEntity";
 import InterpolationEntity from "#renderer/InterpolationEntity";
+import KeepAliveEntity from "#renderer/KeepAliveEntity";
 import ListEntity from "#renderer/ListEntity";
 import SlotEntity from "#renderer/SlotEntity";
-import KeepAliveEntity from "#renderer/KeepAliveEntity";
 import TeleportEntity from "#renderer/TeleportEntity";
 import TemplateEntity from "#renderer/TemplateEntity";
 import TextEntity from "#renderer/TextEntity";
@@ -105,7 +106,7 @@ export default class Renderer {
   // One node, given what its component passes on (an m-if branch at a component's root). A tag with
   // m-for becomes a list of rows (R7); inside an m-if chain, the branch is decided first, as in Vue.
   static node(node: TemplateNode, scope: RenderScope, inherited: readonly InheritedParameters[]): Entity {
-    if((node.type == "artefact" || node.type == "component" || node.type == "element") && Renderer.loops(node))
+    if((node.type == "artefact" || node.type == "component" || node.type == "element") && hasForDirective(node))
       return new ListEntity(node, scope, inherited);
 
     return Renderer.build(node.type, node, scope, inherited);
@@ -114,11 +115,6 @@ export default class Renderer {
   // One m-for row: the tag itself, without looping again.
   static row(node: TemplateTag, scope: RenderScope, inherited: readonly InheritedParameters[]) {
     return Renderer.build(node.type, node, scope, inherited);
-  }
-
-  // Whether a tag carries m-for.
-  static loops(node: TemplateTag) {
-    return node.parameters.some(parameter => parameter.type == "directive" && !parameter.isCustom && parameter.name == "for");
   }
 
   // A component's template (C10): built like any other, except that what the component passes on goes
@@ -131,7 +127,7 @@ export default class Renderer {
     // An m-for root is several rows, so it doesn't count as a single root. `<Component :is>` stands for
     // the component or element it renders, so it counts as one, and so does a `<KeepAlive>` around one.
     const element = root?.type == "element" || root?.type == "component" || (root?.type == "artefact" && (root.startTag.name == "component" || root.startTag.name == "keep-alive")) ? root : null;
-    const single = roots.length == 1 && (root?.type == "conditional" || (element != null && !Renderer.loops(element)));
+    const single = roots.length == 1 && (root?.type == "conditional" || (element != null && !hasForDirective(element)));
 
     if(!single && inherited.some(group => group.parameters.length)) {
       const names = inherited.flatMap(group => group.parameters.map(parameter => parameter.source.trim().split("=")[0]));

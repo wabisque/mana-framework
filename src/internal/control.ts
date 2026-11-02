@@ -1,8 +1,11 @@
+import { setOf } from "#internal/core";
+
 // How m-model talks to a form control (R8): the event that says the user changed it, how the model's
 // value is shown, and how the new value is read back. `read` gets the model's current value, because a
-// checkbox bound to an array adds or removes its own value rather than replacing the array.
+// checkbox bound to an array adds or removes its own value rather than replacing the array. A <dialog>
+// counts as a control too (C15): whether it's open.
 export interface FormControl {
-  event: "change" | "input";
+  event: "change" | "close" | "input";
   // Whether m-model's text modifiers (`.trim`, `.number`, `.lazy`) apply.
   textual: boolean;
   read(current: unknown): unknown;
@@ -13,7 +16,7 @@ export interface FormControl {
 // and `:false-value` were bound to, kept as they are rather than as text.
 const CONTROL_VALUES = new WeakMap<Element, Map<string, unknown>>();
 
-export const CONTROL_VALUE_NAMES: ReadonlySet<string> = new Set([
+export const CONTROL_VALUE_NAMES = setOf([
   "false-value",
   "true-value",
   "value",
@@ -61,6 +64,75 @@ function checkboxControl(element: HTMLInputElement): FormControl {
       }
     },
   };
+}
+
+// The dialogs whose `closedby` m-model fills in, in a browser that doesn't support it, and whether each
+// should be open: a dialog that isn't in the page yet opens once it is.
+const DIALOGS_FILLED = new WeakSet<HTMLDialogElement>();
+const DIALOGS_WANTED = new WeakMap<HTMLDialogElement, boolean>();
+
+// A <dialog> (C15) is open or not. True opens it as a modal (showModal()): above everything else, the page
+// behind it inert, focus moved into it, and given back when it closes. False closes it. When the browser
+// closes it — Escape, a `<form method="dialog">` — the model becomes false. How it may be dismissed is the
+// standard `closedby` attribute: "any" (Escape or a click on the backdrop), "closerequest" (Escape, a
+// modal's default) or "none" (neither: it must be answered); see fillClosedBy().
+function dialogControl(element: HTMLDialogElement): FormControl {
+  fillClosedBy(element);
+
+  return {
+    event: "close",
+    textual: false,
+    read: () => element.open,
+    write(value) {
+      const open = Boolean(value);
+
+      DIALOGS_WANTED.set(element, open);
+
+      if(open == element.open)
+        return;
+
+      if(!open)
+        return element.close();
+
+      if(element.isConnected)
+        return element.showModal();
+
+      // Not in the page yet (the model was shown while its template was being built): once it is, which
+      // is before the next microtask for a template mounted as soon as it's built.
+      queueMicrotask(() => {
+        if(DIALOGS_WANTED.get(element) && element.isConnected && !element.open)
+          element.showModal();
+      });
+    },
+  };
+}
+
+// `closedby` where the browser doesn't support it (Safari, so far): "none" stops Escape closing the dialog
+// (its cancel event is prevented), and "any" closes it on a click on the backdrop (a click on the dialog
+// itself that lands outside its box). Read on each event, so a bound `:closedby` can change. Where the
+// browser supports it, it does all this itself, and nothing is added.
+function fillClosedBy(element: HTMLDialogElement) {
+  if("closedBy" in HTMLDialogElement.prototype || DIALOGS_FILLED.has(element))
+    return;
+
+  DIALOGS_FILLED.add(element);
+
+  const closedBy = () => element.getAttribute("closedby")?.trim().toLowerCase();
+
+  element.addEventListener("cancel", event => {
+    if(closedBy() == "none")
+      event.preventDefault();
+  });
+
+  element.addEventListener("click", event => {
+    if(closedBy() != "any" || event.target != element)
+      return;
+
+    const box = element.getBoundingClientRect();
+
+    if(event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)
+      element.close();
+  });
 }
 
 // What a control's `:value`, `:true-value` or `:false-value` was bound to, or the fallback.
@@ -185,6 +257,9 @@ export function looseEqual(a: unknown, b: unknown): boolean {
 // The control for an element, worked out each time it's used: a bound `:type` can turn a text input into
 // a checkbox (or a password field into a text one, as TextField's toggle does).
 export function formControl(element: Element): FormControl | null {
+  if(element instanceof HTMLDialogElement)
+    return dialogControl(element);
+
   if(element instanceof HTMLSelectElement)
     return selectControl(element);
 

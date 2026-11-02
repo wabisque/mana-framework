@@ -1,6 +1,6 @@
 # Mana & Ledger — Roadmap
 
-_Last updated: 2026-11-01_
+_Last updated: 2026-11-02_
 
 ## Contents
 - [Approach](#approach)
@@ -34,11 +34,12 @@ IDs stay fixed, so a problem can be referred to in discussion and commits: **R**
 ## Where things stand
 
 ### Next
-Settle C15 (dialogs), then build Accounts (G1–G10, wireframed); Transactions next. Open: C12 (typed object and array props), C15 (dialogs). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
+Build Accounts (G1–G10, wireframed); Transactions next. Open: C12 (typed object and array props). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
 
 ### Milestones
 Newest first.
 
+- 2026-11-02 · Progress — Dialogs (C15): the native `<dialog>` with `m-model` and `closedby`, checked in real Chromium. Static methods that don't rely on their class moved to `src/internal/`.
 - 2026-11-01 · Progress — Accounts planned (G1–G10) and wireframed; it surfaces C15 (dialogs).
 - 2026-11-01 · Progress — Keeping pages alive (C14): `<RouterView keep-alive>` and `<KeepAlive>`, with `onActivated()`/`onDeactivated()`; Ledger's dashboard is as you left it when you come back, refreshing its figures in the background.
 - 2026-11-01 · Progress — Lazy route components (C13): each page loads when it's first visited; every Ledger page but Sign in is lazy.
@@ -103,7 +104,7 @@ Each problem's question, its status, and — once decided — the decision in on
 | C12 | How does a prop declare a specific object or array type (a chart's series, a table's rows), so `setup()` gets it typed, without a cast? Today `type: Array` gives `unknown[]`; Vue's `type: Array as PropType<Series[]>` is a cast. (The dashboard's chart is drawn in the page's own template meanwhile.) | **Open** | — | Dashboard |
 | C13 | As pages multiply, should a page's code load only when it's first visited? Where does lazy loading work — routes only, or any component — and what shows while it downloads, or if it fails? | Decided 2026-11-01 | Route records take a loader; the router loads it while navigating, after guards and middleware, keeping the current page until it's there; failures go to `router.onError()`. [log](decisions.md#c13--lazy-route-components) | Ledger (more pages) |
 | C14 | How does a page keep its state across navigation (the dashboard resets when you come back)? Which pages are kept, how many, and what does a kept page do while it's hidden? | Decided and built 2026-11-01 | `<RouterView keep-alive="dashboard, /settings*" :max="5">` picks pages by route name or path, as Laravel's `routeIs()`/`is()` do; `<KeepAlive include exclude max>` keeps what a `<Component :is>` directly inside it switches between; kept pages keep running, with `onActivated()`/`onDeactivated()`. [log](decisions.md#c14--keeping-a-page-alive) | Dashboard |
-| C15 | How does a page show a dialog over itself (adding or editing an account, G4)? Focus kept inside while it's open, Escape and a close button to dismiss it, focus returned to what opened it, the page behind it inert: the native `<dialog>` with `showModal()`, a component, or both? | **Open** | — | Accounts |
+| C15 | How does a page show a dialog over itself (adding or editing an account, G4)? Focus kept inside while it's open, Escape and a close button to dismiss it, focus returned to what opened it, the page behind it inert: the native `<dialog>` with `showModal()`, a component, or both? | Decided and built 2026-11-02 | The native `<dialog>`, opened and closed with `m-model` (`<dialog m-model="editing">`: true calls `showModal()`, the browser closing it sets the model false); dismissal per dialog with the standard `closedby` attribute, filled in where the browser lacks it (Safari). [log](decisions.md#c15--dialogs) | Accounts |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
@@ -172,7 +173,7 @@ A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
 A working dashboard also depends on the Accounts and Transactions modules (for its figures), and surfaces R12–R14 and C11.
 
 ### Accounts — the chart of accounts (G)
-**Status:** Planned and wireframed (2026-11-01): G1–G10 decided; next, C15 (dialogs), then the build. The dashboard already leans on it: its figures are worked out from account types (D4), its checklist asks a new organization to review a chart of accounts started from a template (D9), and its sidebar links to `/accounts` (a placeholder today).
+**Status:** Planned and wireframed (2026-11-01): G1–G10 decided, and C15 (dialogs) built; next, the build. The dashboard already leans on it: its figures are worked out from account types (D4), its checklist asks a new organization to review a chart of accounts started from a template (D9), and its sidebar links to `/accounts` (a placeholder today).
 
 **Wireframe:** [`wireframe/ledger-accounts-wireframe.html`](../wireframe/ledger-accounts-wireframe.html) — the accounts list (with the review banner, search and Show archived), the New and Edit account dialog (fields locked once an account has transactions, a system account's notice), the archive or delete confirmation, and an account's page; no open questions left on it.
 

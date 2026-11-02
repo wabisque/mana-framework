@@ -1,4 +1,12 @@
-import type { ScriptLiteral, ScriptNode, ScriptPunctuatorType, ScriptStatement } from "#parser";
+import { isMember, setOf } from "#internal/core";
+import type {
+  ScriptLiteral,
+  ScriptNode,
+  ScriptPunctuatorType,
+  ScriptReader,
+  ScriptStatement,
+  SourceSpan,
+} from "#parser";
 
 const ESCAPES: Readonly<Record<string, string>> = {
   "0": "\0",
@@ -10,7 +18,7 @@ const ESCAPES: Readonly<Record<string, string>> = {
   v: "\v",
 };
 
-export const KEYWORDS: ReadonlySet<string> = new Set([
+export const KEYWORDS = setOf([
   "await",
   "break",
   "case",
@@ -107,7 +115,7 @@ export const OPERATORS = {
 } as const satisfies Record<string, Record<string, number>>;
 
 // Binary operators that group right to left: `a ** b ** c` is `a ** (b ** c)`.
-export const RIGHT_TO_LEFT: ReadonlySet<string> = new Set(["**"]);
+export const RIGHT_TO_LEFT = setOf(["**"]);
 
 export const PUNCTUATORS = {
   "{": "openBrace",
@@ -186,7 +194,7 @@ export function resolveScriptValueKeyword(word: keyof typeof VALUE_KEYWORDS) {
 }
 
 export function isScriptKeyword(word: string) {
-  return KEYWORDS.has(word);
+  return isMember(KEYWORDS, word);
 }
 
 // The operator starting at `index`, taking the longest one that fits.
@@ -267,4 +275,43 @@ export function isScriptExpression(statement: ScriptStatement): statement is Scr
     default:
       return true;
   }
+}
+
+// Builds the reader for a value's closing terminator ("}}" or the quote it opened with).
+// It goes first in the list, so the terminator wins over every other reader.
+export function terminatorReader(value: string): ScriptReader {
+  return function terminator(cursor) {
+    const match = cursor.check(value);
+
+    if(match == null)
+      return null;
+
+    const start = cursor.index;
+
+    cursor.advance(match.length);
+
+    return {
+      type: "terminator",
+      value: match,
+      source: match,
+      start,
+      end: start + match.length,
+    };
+  };
+}
+
+// Whether a member or call is part of an optional chain (`a?.b.c`), which can't be assigned to.
+export function isOptionalChain(node: ScriptNode): boolean {
+  switch(node.type) {
+    case "member":
+      return node.optional || isOptionalChain(node.object);
+    case "call":
+      return node.optional || isOptionalChain(node.callee);
+    default:
+      return false;
+  }
+}
+
+export function unexpectedToken(span: SourceSpan) {
+  return new Error(`Unexpected "${span.source}" at ${span.start}.`)
 }

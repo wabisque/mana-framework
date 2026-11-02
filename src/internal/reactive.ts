@@ -1,3 +1,4 @@
+import { isMember, setOf } from "#internal/core";
 import { batch, untrack } from "#internal/tracking";
 import type { DeepReadonly } from "#reactivity";
 import { Signal } from "#reactivity";
@@ -21,7 +22,7 @@ const READONLY_VIEWS = new WeakMap<object, object>();
 const READONLY_SET = new WeakSet<object>();
 
 // The Map and Set methods that write; a read-only view's versions only warn.
-const COLLECTION_WRITERS: ReadonlySet<PropertyKey> = new Set([
+const COLLECTION_WRITERS = setOf([
   "add",
   "clear",
   "delete",
@@ -30,7 +31,7 @@ const COLLECTION_WRITERS: ReadonlySet<PropertyKey> = new Set([
 
 // Array methods that write: they run untracked (`push` reads `length`, and an effect that pushes mustn't
 // depend on what it changes) and in one batch, so whoever read the array runs once, afterwards.
-const ARRAY_WRITERS: ReadonlySet<PropertyKey> = new Set([
+const ARRAY_WRITERS = setOf([
   "copyWithin",
   "fill",
   "pop",
@@ -44,7 +45,7 @@ const ARRAY_WRITERS: ReadonlySet<PropertyKey> = new Set([
 
 // Array methods that compare by identity. The array's items are read through proxies, so a raw object
 // isn't found among them; a miss is tried again on the raw array, as Vue does.
-const ARRAY_SEARCHES: ReadonlySet<PropertyKey> = new Set([
+const ARRAY_SEARCHES = setOf([
   "includes",
   "indexOf",
   "lastIndexOf",
@@ -135,11 +136,11 @@ function changeKey(target: object, key: PropertyKey, value: unknown) {
 function objectProxy<TValue extends object>(target: TValue) {
   return new Proxy(target, {
     get(target, key, receiver) {
-      if(Array.isArray(target) && (ARRAY_WRITERS.has(key) || ARRAY_SEARCHES.has(key))) {
+      if(Array.isArray(target) && typeof key == "string" && (isMember(ARRAY_WRITERS, key) || isMember(ARRAY_SEARCHES, key))) {
         const method: unknown = Reflect.get(Array.prototype, key);
 
         if(typeof method == "function")
-          return ARRAY_WRITERS.has(key)
+          return isMember(ARRAY_WRITERS, key)
             ? (...args: unknown[]) => batch(() => untrack(() => Reflect.apply(method, receiver, args)))
             : (...args: unknown[]) => {
               const result: unknown = Reflect.apply(method, receiver, args);
@@ -402,7 +403,7 @@ function warnReadonly(key: PropertyKey) {
 function readonlyObject(target: object) {
   return new Proxy(target, {
     get(target, key, receiver) {
-      if(Array.isArray(target) && ARRAY_WRITERS.has(key))
+      if(Array.isArray(target) && typeof key == "string" && isMember(ARRAY_WRITERS, key))
         return () => warnReadonly(key);
 
       return readonly(Reflect.get(target, key, receiver));
@@ -425,7 +426,7 @@ function readonlyObject(target: object) {
 function readonlyCollection(target: Map<unknown, unknown> | Set<unknown>) {
   const view: object = new Proxy(target, {
     get(target, key) {
-      if(COLLECTION_WRITERS.has(key))
+      if(typeof key == "string" && isMember(COLLECTION_WRITERS, key))
         return () => {
           warnReadonly(key);
 

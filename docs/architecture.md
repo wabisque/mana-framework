@@ -1,6 +1,6 @@
 # Mana — Architecture
 
-_Last updated: 2026-11-01_
+_Last updated: 2026-11-02_
 
 How Mana's code is laid out today, piece by piece. Why each piece is the way it is lives in the [decision log](decisions.md); what's next is in the [roadmap](roadmap.md).
 
@@ -34,6 +34,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 - **Where code lives.** Everything is defined either in a main folder (`parser/`, `renderer/`, `reactivity/`, and the core at the top of `src/`) or in `src/internal/`.
   - `src/utilities/` only exposes things to code outside the package, with one file per main folder: `core.ts`, `parser.ts`, `renderer.ts` and `reactivity.ts`. Each re-exports selected names from `internal/`, and nothing inside the package imports from `#utilities`.
   - `#internal/*` is an import path only, not one of the package's public exports.
+  - **Classes** (2026-11-02): a class file has only its default export — its types go in the folder's `index.ts` — and a class keeps only what relies on it: a static method that uses no instance, constructor or static data of its class is a function in `src/internal/`, by subject (`internal/component.ts`, `prop.ts`, `attribute.ts`, `directive.ts`, `script.ts`, `keepalive.ts`, …). What stays static: the parsers' `exec()` entry points, and `Renderer` and `Evaluator`, which use their builder and evaluator tables.
   - DOM helpers are split by subject (2026-10-24): `internal/element.ts` (tags), `internal/attribute.ts` (applying, merging and normalising attributes) and `internal/event.ts` (m-on's guards).
 - **Console tools** (`internal/debug.ts`, 2026-10-24) — once an app mounts, `__MANA__` is on the page: `__MANA__.tree()` logs every app's components as a tree with their props and state; `__MANA__.inspect(target)` logs and returns the component that rendered an element (a node, `$0` in the browser's devtools, or a selector); `__MANA__.apps` lists the mount targets. What they log is bound both ways: each component keeps a pair of views (`state`, `props`), proxies over plain copies an effect keeps current, so they follow the page, and writing a key writes the component (`temp1.email = "x"` after "Store as global variable"); a binding that isn't a ref, or a prop other than an m-model one, warns instead. `__MANA__.stores()` (2026-10-29) logs every app's stores — `state` (private `_` bindings included) and `getters` — and returns their snapshots by name; setting a ref's key in `state` sets the store. Components are named by an optional `name`, then the tag they're used at. `Entity` has `entities` and `owns(node)` for this; `ComponentEntity.inspect()` gives the snapshot. Always on until there's a production build.
 - **Options objects** (2026-10-24) — several optional parameters are gathered into an options type: `ScriptParser.exec(source, { start, terminator, syntax })`, `ScriptLexer.exec(source, { start, terminator })`, `new Environment(bindings, { props, locals, parent })`, `new ComponentEntity(definition, scope, { usage, inherited })`.
@@ -53,7 +54,8 @@ Each of these has its full description in its log entry.
 - **Artefacts** — `<Slot>`, `<Template>`, `<Component :is>` (`DynamicEntity`), `<Teleport>` (`TeleportEntity`) and `<KeepAlive>` (`KeepAliveEntity`, with `KeepAliveCache`), written in PascalCase and resolved before native elements and components. See C1, C5/C6 step 1, C7, C9, [C14](decisions.md#c14--keeping-a-page-alive).
 - **Lifecycle and data** — `onMounted()`/`onUnmounted()` (`internal/lifecycle.ts`, run by `Entity.settle()`), `onActivated()`/`onDeactivated()` for kept pages (run by `Entity.activate()`/`deactivate()`), `resource()` (`reactivity/Resource.ts`). See R12, R14, C14.
 - **SVG** — `isSvgTag()` and `SVG_TAGS` in `internal/element.ts`; the render scope carries `svg`. See R13.
-- **Typed sets** — `setOf()`, `isMember()` and `unreachable()` in `internal/core.ts`, used wherever a fixed list of names is switched over.
+- **Typed sets** — `setOf()`, `isMember()` and `unreachable()` in `internal/core.ts`. A fixed set of names — a constant (`KEYWORDS`, `SVG_TAGS`, `CONTROL_VALUE_NAMES`) — is made with `setOf()` and checked with `isMember()` (2026-11-02); any set built at runtime uses `new Set`.
+- **Dialogs** — `m-model` on `<dialog>`, a control in `internal/control.ts`, with the `closedby` fill-in. See [C15](decisions.md#c15--dialogs).
 
 ## Built-in directives
 

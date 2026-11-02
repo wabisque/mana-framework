@@ -1,4 +1,7 @@
 import { isMember, setOf, unreachable } from "#internal/core";
+import type { TemplateArtefact, TemplateAttribute, TemplateBindDirective, TemplateParameter } from "#parser";
+import type { RenderScope } from "#renderer";
+import { Evaluator } from "#renderer";
 
 // One inline style declaration, as the browser reads it: its value and its priority ("important" or "").
 export type StyleDeclaration = {
@@ -192,4 +195,28 @@ function styleProperty(name: string) {
   return name.startsWith("--")
     ? name
     : name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+}
+
+// Whether a parameter sets the attribute `name` on an artefact, written (`to="body"`) or bound
+// (`:to="target"`): how `<Component :is>`, `<Teleport>` and `<KeepAlive>` read their own attributes.
+export function isAttributeParameter(parameter: TemplateParameter, name: string): parameter is TemplateAttribute | TemplateBindDirective {
+  return parameter.type == "attribute"
+    ? parameter.key == name
+    : !parameter.isCustom && parameter.name == "bind" && parameter.argument == name;
+}
+
+// The parameter on an artefact that sets `name`, written or bound, if any.
+export function findAttributeParameter(node: TemplateArtefact, name: string) {
+  return node.parameters.find((parameter): parameter is TemplateAttribute | TemplateBindDirective => isAttributeParameter(parameter, name));
+}
+
+// What such a parameter gives: the text written, or the bound expression's value, evaluated where the
+// artefact was written. A missing one gives undefined.
+export function readAttributeParameter(parameter: TemplateAttribute | TemplateBindDirective | undefined, scope: RenderScope) {
+  if(!parameter)
+    return undefined;
+
+  return parameter.type == "attribute"
+    ? parameter.value ?? ""
+    : Evaluator.attempt(parameter.value.node, scope.environment, parameter.source.trim());
 }

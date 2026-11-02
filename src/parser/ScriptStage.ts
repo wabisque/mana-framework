@@ -1,13 +1,16 @@
+import { isMember } from "#internal/core";
+import type { ScriptPrefixOperator } from "#internal/script";
 import {
   CONDITIONAL_PRECEDENCE,
+  isOptionalChain,
   isScriptExpression,
   isScriptOperator,
   isScriptValueKeyword,
   resolveScriptValueKeyword,
   RIGHT_TO_LEFT,
   scriptOperatorPrecedence,
+  unexpectedToken,
 } from "#internal/script";
-import type { ScriptPrefixOperator } from "#internal/script";
 import type {
   ScriptArrayFrame,
   ScriptArrow,
@@ -52,21 +55,6 @@ import type {
 import Stage from "#parser/Stage";
 
 export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
-  // Whether a member or call is part of an optional chain (`a?.b.c`), which can't be assigned to.
-  private static chained(node: ScriptNode): boolean {
-    switch(node.type) {
-      case "member":
-        return node.optional || ScriptStage.chained(node.object);
-      case "call":
-        return node.optional || ScriptStage.chained(node.callee);
-      default:
-        return false;
-    }
-  }
-
-  private static unexpected(span: SourceSpan) {
-    return new Error(`Unexpected "${span.source}" at ${span.start}.`)
-  }
 
   private readonly root: ScriptRootFrame;
   private readonly source;
@@ -133,7 +121,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const waiting = frame.pending.at(-1);
 
     if(frame.mode != "operator" || frame.value?.type != "identifier" || (waiting && waiting.kind != "assignment"))
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     const arrow: ScriptFunctionFrame = {
       kind: "function",
@@ -203,7 +191,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(frame.kind != "object")
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     if(frame.mode != "key")
       this.commit(frame, token);
@@ -247,7 +235,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
-    throw ScriptStage.unexpected(token);
+    throw unexpectedToken(token);
   }
 
   // `,` separates a function's parameters, or finishes an object property and waits for the next key.
@@ -282,7 +270,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(frame.kind != "object")
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     this.commit(frame, token);
 
@@ -318,7 +306,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(frame.mode != "operand")
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     this.stack.push({
       kind: "object",
@@ -350,7 +338,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(token.name == "else") {
       if(frame.kind != "if" || frame.phase != "else")
-        throw ScriptStage.unexpected(token);
+        throw unexpectedToken(token);
 
       frame.phase = "alternate";
       frame.mode = "operand";
@@ -415,7 +403,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     this.guard("add to");
 
     if(this.frame.mode != "operand")
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     this.place({
       type: "literal",
@@ -434,7 +422,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const frame = this.frame;
 
     if(frame.mode != "operator" || !frame.value)
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     frame.mode = "property";
     this.optional = true;
@@ -464,7 +452,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const optional = frame.mode == "property" && this.optional;
 
     if((frame.mode != "operator" && !optional) || !frame.value)
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     this.stack.push({
       kind: "index",
@@ -507,7 +495,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(frame.kind != "index")
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     if(frame.mode != "operator" || !frame.value)
       throw new Error(`Expected an expression at ${token.start}.`);
@@ -537,7 +525,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const frame = this.frame;
 
     if(frame.mode != "operator")
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     frame.mode = "property";
   }
@@ -560,7 +548,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.mode == "operand") {
       if(!isScriptOperator("prefix", symbol))
-        throw ScriptStage.unexpected(token);
+        throw unexpectedToken(token);
 
       this.prefix(symbol, token.start);
 
@@ -568,7 +556,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(frame.mode != "operator" || !frame.value)
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     if(isScriptOperator("assignment", symbol)) {
       const precedence = scriptOperatorPrecedence("assignment", symbol);
@@ -581,7 +569,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       if(target.type != "identifier" && target.type != "member")
         throw new Error(`Can't assign to "${target.source}" (at ${target.start}).`);
 
-      if(ScriptStage.chained(target))
+      if(isOptionalChain(target))
         throw new Error(`Can't assign to an optional chain, "${target.source}" (at ${target.start}).`);
 
       frame.pending.push({
@@ -599,7 +587,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
       // Left to right: an earlier operator at the same level is folded first, so `a === b === c` is
       // `(a === b) === c`. Right to left (`**`): it keeps waiting, so `a ** b ** c` is `a ** (b ** c)`.
-      this.reduce(frame, RIGHT_TO_LEFT.has(symbol) ? precedence + 1 : precedence);
+      this.reduce(frame, isMember(RIGHT_TO_LEFT, symbol) ? precedence + 1 : precedence);
 
       frame.pending.push({
         kind: "binary",
@@ -619,7 +607,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         left: frame.value,
       });
     } else
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     frame.value = null;
     frame.mode = "operand";
@@ -682,7 +670,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const optional = frame.mode == "property" && this.optional;
 
     if((frame.mode != "operator" && !optional) || !frame.value)
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     // Like `.`, a call takes the bare value before it, without folding anything pending: so `!f()`
     // is `!(f())` and `a + f()` is `a + (f())`. The frame waits for the finished call as its value.
@@ -766,7 +754,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(frame.kind != "call")
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     // Nothing after `(` or after a trailing comma means there's no argument to add.
     if(frame.mode != "operand" || frame.pending.length)
@@ -793,7 +781,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const frame = this.frame;
 
     if(frame.mode != "operator" || !frame.value)
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     // `?` binds looser than every binary and prefix operator, so all of those become the test. An
     // assignment before it keeps waiting: in `a = b ? c : d`, the whole conditional is assigned.
@@ -823,7 +811,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     // m-for's aliases: one name, or up to three in brackets; then `of` (a name, not a keyword) works like `in`.
     if(frame.kind == "root" && (frame.mode == "alias" || frame.mode == "parameter")) {
       if(node.type != "identifier")
-        throw ScriptStage.unexpected(node);
+        throw unexpectedToken(node);
 
       if(frame.aliases.some(alias => alias.name == node.name))
         throw new Error(`"${node.name}" is already a name in this m-for (at ${node.start}).`);
@@ -849,7 +837,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     // In a declaration, a name is what's declared.
     if(frame.kind == "declaration" && frame.mode == "name") {
       if(node.type != "identifier")
-        throw ScriptStage.unexpected(node);
+        throw unexpectedToken(node);
 
       frame.name = node;
       frame.mode = "separator";
@@ -860,7 +848,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     // In a function's header, a name is the function's own name or a parameter.
     if(frame.kind == "function" && (frame.mode == "name" || frame.mode == "parameter")) {
       if(node.type != "identifier")
-        throw ScriptStage.unexpected(node);
+        throw unexpectedToken(node);
 
       if(frame.mode == "name") {
         frame.name = node;
@@ -875,7 +863,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.mode == "property") {
       if(node.type != "identifier" || !frame.value)
-        throw ScriptStage.unexpected(node);
+        throw unexpectedToken(node);
 
       // Wrap the value the `.` (or `?.`) followed; the frame stays in "operator" for further chaining.
       frame.value = {
@@ -933,7 +921,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(!this.holdsStatements(frame))
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     this.endStatement(frame, token.start);
   }
@@ -942,7 +930,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     this.guard("add to");
 
     if(this.terminator)
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
 
     this.finish(token.start);
 
@@ -1214,7 +1202,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(!this.holdsStatements(frame) || frame.kind == "if")
-      throw ScriptStage.unexpected(statement);
+      throw unexpectedToken(statement);
 
     frame.statements.push(statement);
   }
@@ -1359,7 +1347,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     if(frame.mode != "operator" || !frame.value)
       throw frame.mode == "operand" && frame.pending.length
         ? new Error(`Expected an expression at ${token.start}.`)
-        : ScriptStage.unexpected(token);
+        : unexpectedToken(token);
 
     this.reduce(frame);
 
@@ -1376,7 +1364,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     if(frame.mode != "operator" || !frame.value)
       throw frame.mode == "operand" && !frame.pending.length
         ? new Error(`Empty array slots aren't supported (at ${token.start}).`)
-        : ScriptStage.unexpected(token);
+        : unexpectedToken(token);
 
     this.reduce(frame);
 
@@ -1415,7 +1403,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         end: value.end,
       });
     } else {
-      throw ScriptStage.unexpected(token);
+      throw unexpectedToken(token);
     }
 
     frame.key = null;
@@ -1505,7 +1493,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const frame = this.frame;
 
     if(frame.mode != "operand")
-      throw ScriptStage.unexpected(node);
+      throw unexpectedToken(node);
 
     frame.value = node;
     frame.mode = "operator";

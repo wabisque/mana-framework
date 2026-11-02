@@ -23,7 +23,10 @@ export function defineComponent<
 // checks its cases. Viewing the set as a ReadonlySet<string> isn't a cast — has() is a method, and
 // TypeScript compares method parameters loosely.
 export function isMember<T extends string>(set: ReadonlySet<T>, value: string): value is T {
-  return (set as ReadonlySet<string>).has(value);
+  // A set of T is a set of strings, so it can be read as one: has() then takes any string.
+  const members: ReadonlySet<string> = set;
+
+  return members.has(value);
 }
 
 // A read-only set that keeps its members' literal types: setOf(["a", "b"]) is a ReadonlySet<"a" | "b">,

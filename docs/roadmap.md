@@ -34,11 +34,15 @@ IDs stay fixed, so a problem can be referred to in discussion and commits: **R**
 ## Where things stand
 
 ### Next
-Build Accounts (G1–G10, wireframed); Transactions next. Open: C12 (typed object and array props). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
+Plan Transactions (journal entries): problems, then a wireframe. It fills in what Accounts and the dashboard leave as placeholders — an account's entries, the opening balance entry (G6), New journal entry and each entry's page. Open: C12 (typed object and array props). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
 
 ### Milestones
 Newest first.
 
+- **2026-11-02 · Milestone** — **Accounts is done** (G1–G10) on a stub API — the chart of accounts grouped by type, with search and Show archived; the New and Edit account dialog with suggested codes; an account's page; archive, delete and restore; and the review banner that ticks off the dashboard checklist's step. Entries and opening balances wait for Transactions.
+- 2026-11-02 · Progress — Accounts, step 4: archive, delete and restore (G5) — Archive for an account with entries, Delete for one without, neither for the system's own, each confirmed in a dialog; Restore on the account's page and on archived rows in the list.
+- 2026-11-02 · Progress — Accounts, step 3: an account's page (G9) — its details, balance (in the base currency too, for a foreign account) and description, with Edit opening the account dialog; its entries a placeholder until Transactions.
+- 2026-11-02 · Progress — Accounts, steps 1–2: the chart of accounts grouped by type, with search and Show archived (G1–G3, G7, G8); the New and Edit account dialog, with the next free code and, once an account has entries, its type, sub-type and currency locked (G2, G4).
 - 2026-11-02 · Progress — Dialogs (C15): the native `<dialog>` with `m-model` and `closedby`, checked in real Chromium. Static methods that don't rely on their class moved to `src/internal/`.
 - 2026-11-01 · Progress — Accounts planned (G1–G10) and wireframed; it surfaces C15 (dialogs).
 - 2026-11-01 · Progress — Keeping pages alive (C14): `<RouterView keep-alive>` and `<KeepAlive>`, with `onActivated()`/`onDeactivated()`; Ledger's dashboard is as you left it when you come back, refreshing its figures in the background.
@@ -173,7 +177,7 @@ A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
 A working dashboard also depends on the Accounts and Transactions modules (for its figures), and surfaces R12–R14 and C11.
 
 ### Accounts — the chart of accounts (G)
-**Status:** Planned and wireframed (2026-11-01): G1–G10 decided, and C15 (dialogs) built; next, the build. The dashboard already leans on it: its figures are worked out from account types (D4), its checklist asks a new organization to review a chart of accounts started from a template (D9), and its sidebar links to `/accounts` (a placeholder today).
+**Status:** Done on a stub API (2026-11-02): G1–G10 decided and built, in five steps, with C15 (dialogs) in the framework. An account's entries and the opening balance entry (G6) wait for Transactions. The dashboard already leans on it: its figures are worked out from account types (D4), its checklist asks a new organization to review a chart of accounts started from a template (D9), and its sidebar links to `/accounts` (a placeholder today).
 
 **Wireframe:** [`wireframe/ledger-accounts-wireframe.html`](../wireframe/ledger-accounts-wireframe.html) — the accounts list (with the review banner, search and Show archived), the New and Edit account dialog (fields locked once an account has transactions, a system account's notice), the archive or delete confirmation, and an account's page; no open questions left on it.
 

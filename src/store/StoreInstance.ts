@@ -1,8 +1,7 @@
 import type Application from "#/Application";
 import { collectHooks } from "#internal/lifecycle";
 import { findUnserializable, resolveStorage, restoreBinding } from "#internal/persistence";
-import { traverse } from "#internal/reactive";
-import { isRef } from "#internal/reactivity";
+import { isRef, watch } from "#internal/reactivity";
 import { own, untrack } from "#internal/tracking";
 import { Effect, Scope, Signal } from "#reactivity";
 import type {
@@ -102,30 +101,17 @@ export default class StoreInstance {
     return stop;
   }
 
-  // Calls `callback` with the state after each change, through an effect that reads all of it (version
-  // included, so a reset counts). The effect belongs to the scope it was called in, so it stops with it;
-  // the first run only reads. The callback runs untracked, and what it throws is reported, not raised.
+  // Calls `callback` with the state after each change: a deep watch (R15) of all of it (version included,
+  // so a reset counts), belonging to the scope it was called in, so it stops with it. What the callback
+  // throws is reported, not raised.
   subscribe(callback: (state: Readonly<Record<string, unknown>>) => void) {
-    let first = true;
-
-    const effect = new Effect(() => {
-      const state = this.state();
-
-      traverse(state);
-
-      if(first)
-        return void (first = false);
-
-      untrack(() => {
-        try {
-          callback(state);
-        } catch(error) {
-          console.error(`[mana] A subscriber of the "${this.id}" store threw.`, error);
-        }
-      });
-    });
-
-    return () => effect.dispose();
+    return watch(() => this.state(), state => {
+      try {
+        callback(state);
+      } catch(error) {
+        console.error(`[mana] A subscriber of the "${this.id}" store threw.`, error);
+      }
+    }, { deep: true });
   }
 
   // Keeps the state in storage (C6): what's saved is put back now, then a subscription in the app's scope

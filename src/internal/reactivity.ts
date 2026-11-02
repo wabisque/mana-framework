@@ -1,9 +1,20 @@
+import { traverse } from "#internal/reactive";
+import { own, untrack } from "#internal/tracking";
 import {
   Computed,
   Effect,
   Ref,
   Resource,
   Signal,
+} from "#reactivity";
+import type {
+  Disposable,
+  WatchCallback,
+  WatchCleanup,
+  WatchOptions,
+  WatchSource,
+  WatchSourceValues,
+  WatchStop,
 } from "#reactivity";
 
 export function computed<TValue>(getter: () => TValue) {
@@ -27,3 +38,94 @@ export function ref<TValue>(value: TValue) {
 export function resource<TValue>(fetcher: () => TValue | PromiseLike<TValue>) {
   return new Resource(fetcher);
 }
+
+// Calls `callback` when what `source` gives changes (R15): a getter, a ref, a signal or a computed value,
+// or a list of them. Only the source is tracked; the callback runs untracked, with the new value, the
+// previous one, and onCleanup() to register what to undo before it runs again or when the watch stops.
+// Options: `immediate` calls it once at the start too (with no previous value), `deep` reads everything
+// inside the value, so a change anywhere in it counts, and `once` stops after the first call. It
+// belongs to the scope it's created in, so it stops with it, or earlier through the function it returns.
+//   watch(() => route.path, () => menuOpen.value = false)
+//   watch([period, () => props.id], ([period, id], [lastPeriod, lastId]) => …)
+export function watch<const TSources extends readonly WatchSource<unknown>[]>(sources: TSources, callback: WatchCallback<WatchSourceValues<TSources>>, options?: WatchOptions): WatchStop;
+export function watch<TValue>(source: WatchSource<TValue>, callback: WatchCallback<TValue>, options?: WatchOptions): WatchStop;
+// The overloads type the callback; here it's only called, so it's taken as any function.
+export function watch(source: WatchSource<unknown> | readonly WatchSource<unknown>[], callback: (...args: never[]) => void, options: WatchOptions = {}): WatchStop {
+  const { deep = false, immediate = false, once = false } = options;
+  const read = isWatchSourceList(source) ? () => source.map(readWatchSource) : () => readWatchSource(source);
+  const same = isWatchSourceList(source) ? sameItems : Object.is;
+
+  let cleanup: (() => void) | null = null;
+  let previous: unknown;
+  let runner: Effect | null = null;
+  let started = false;
+  let stopped = false;
+
+  function clean() {
+    const undo = cleanup;
+
+    cleanup = null;
+    undo?.();
+  }
+
+  // The cleanup also runs when the scope goes, not only when the callback runs again.
+  const tidy: Disposable = { dispose: clean };
+  const scope = own(tidy);
+
+  function stop() {
+    stopped = true;
+    runner?.dispose();
+    clean();
+    scope?.release(tidy);
+  }
+
+  runner = effect(() => {
+    if(stopped)
+      return;
+
+    const value = read();
+
+    if(deep)
+      traverse(value);
+
+    untrack(() => {
+      const first = !started;
+      const last = previous;
+
+      started = true;
+      previous = value;
+
+      // An unchanged value doesn't call it, unless it's watched deeply: then it's the inside that changed.
+      if(first ? !immediate : !deep && same(value, last))
+        return;
+
+      clean();
+      const onCleanup: WatchCleanup = undo => void (cleanup = undo);
+
+      Reflect.apply(callback, undefined, [value, first ? undefined : last, onCleanup]);
+
+      if(once)
+        stop();
+    });
+  });
+
+  // Stopped during its first run (immediate and once): the effect only exists now.
+  if(stopped)
+    runner.dispose();
+
+  return stop;
+}
+
+function isWatchSourceList(source: WatchSource<unknown> | readonly WatchSource<unknown>[]): source is readonly WatchSource<unknown>[] {
+  return Array.isArray(source);
+}
+
+function readWatchSource(source: WatchSource<unknown>) {
+  return typeof source == "function" ? source() : source.value;
+}
+
+// Whether two lists of watched values hold the same values, in order.
+function sameItems(a: unknown, b: unknown) {
+  return Array.isArray(a) && Array.isArray(b) && a.length == b.length && a.every((item, index) => Object.is(item, b[index]));
+}
+

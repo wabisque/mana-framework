@@ -41,7 +41,7 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 - **Package layout** — `#`-prefixed internal imports and public subpath exports, compiled from `src/` to `build/` by `tsc` under `strict` and `noUncheckedIndexedAccess`.
 
 - **Reactivity** (`src/reactivity/`). See R3 in the log.
-  - `Signal` is the one primitive. On top of it sit `Ref` (makes plain-object values reactive), `Computed` (lazy), `Effect` and `Scope` (ownership). The shared tracking state is in `internal/tracking.ts`, the `reactive` implementation (plain objects only, until R7) in `internal/reactive.ts`, and the helpers in `internal/reactivity.ts`. All of them are exposed through `utilities/reactivity.ts`.
+  - `Signal` is the one primitive. On top of it sit `Ref` (makes plain-object values reactive), `Computed` (lazy), `Effect` and `Scope` (ownership). The shared tracking state is in `internal/tracking.ts`, the `reactive` implementation (plain objects only, until R7) in `internal/reactive.ts`, and the helpers in `internal/reactivity.ts`, among them `watch()`, built on `Effect` (R15). All of them are exposed through `utilities/reactivity.ts`.
   - Wired into components: each `ComponentEntity` runs `setup()` untracked, inside a `Scope` of its own (a child component's scope belongs to its parent's), and puts the bindings in its template's `RenderScope`. `unmount()` disposes the scope. The bindings reach the template through an `Environment` (`RenderScope.environment`).
 
 ## Added since (outline)

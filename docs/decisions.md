@@ -22,6 +22,7 @@ When a problem in the [roadmap](roadmap.md) is settled, it's recorded here by ID
 - [R12 — Loading a page's data](#r12--loading-a-pages-data)
 - [R13 — SVG](#r13--svg)
 - [R14 — Lifecycle hooks](#r14--lifecycle-hooks)
+- [R15 — Watching a change](#r15--watching-a-change)
 
 **Components and app structure**
 - [C1 (partial) — Lookup order](#c1-partial--lookup-order)
@@ -330,6 +331,21 @@ Directive values (and later interpolations) are read by an expression parser Wes
 - **Mounted** runs once the component's DOM is in the page: `Entity.settle()` runs pending mounted hooks innermost first, called after `app.mount()`, and when `m-if`, `m-for` or `<Component :is>` builds something new. **Unmounted** runs when the component goes.
 - A store's setup collects no hooks (`collectHooks(null, …)`), so a store built in a component's setup doesn't tie itself to that component.
 - Verified with 9 checks (`lifecycle.mjs`).
+
+### R15 — Watching a change
+*Decided and built 2026-11-02.*
+
+Surfaced by Ledger code reacting to one change by hand: `effect()` reading the source, then `untrack()` around the reaction (toasts, `AccountDialog`, `VerifyEmail`), or a value read only to subscribe (`void route.path` in `AppLayout`). `effect()` was already Vue's `watchEffect` in all but name: it belongs to the scope it's created in and stops with it. What was missing was Vue's `watch`; the pre-restart core had one.
+
+- **Names:** `watch()` beside `effect()`, which keeps its name. *Rejected:* renaming `effect` to `watchEffect` (Vue's name), or offering both.
+- **Sources:** a getter, a ref (or any signal), a computed value, or a list of them: `watch([period, () => props.id], ([period, id], [lastPeriod, lastId]) => …)`. Not a reactive object on its own: `watch(() => form, …, { deep: true })` says what's meant.
+- **The callback** gets the new value, the old one, and `onCleanup()`. Only the source is tracked; the callback runs untracked, inside the watch's scope. It's called only when the value changes (`Object.is`, item by item for a list), so writes that end where they started don't call it.
+- **Options:** `immediate` (called once at the start too, with no old value), `deep` (reads everything inside the value with `traverse()`, and calls on any change inside it, even when it's the same object) and `once` (stops after the first call).
+- **Stopping:** it returns a function that stops it; it also stops with its scope (a component going, an `m-if` branch switching). Either way the last cleanup runs, so an answer that arrives for an old value, or after the page has gone, can be ignored (`VerifyEmail` does this).
+- **Built** on `Effect` (`watch()` in `internal/reactivity.ts`, types in `reactivity/index.ts`): the effect reads the source, then runs the rest untracked; a small disposable in the scope runs the cleanup when the scope goes. The overloads type the callback for each kind of source; the implementation takes it as any function and calls it with `Reflect.apply`, since an implementation has to accept every overload's callback.
+- A store's `$subscribe()` is now a deep watch of its state.
+- Not yet: a way to reach the cleanup without naming the old value (Vue's `onWatcherCleanup()`), so `VerifyEmail` writes `(token, _previous, onCleanup)`; a `flush` option (a watch runs with the other effects, before the batch that triggered it returns).
+- Verified with 26 checks (`watch.mjs`); Ledger's suites cover the five places now using it.
 
 ---
 

@@ -1,3 +1,6 @@
+import type Computed from "#reactivity/Computed";
+import type Signal from "#reactivity/Signal";
+
 export { default as Computed } from "#reactivity/Computed";
 export { default as Effect } from "#reactivity/Effect";
 export { default as Ref } from "#reactivity/Ref";
@@ -37,3 +40,30 @@ export interface ReactiveSource {
   readonly version: number;
   refresh(): void;
 }
+
+// What watch() calls (R15): with the new value, the previous one (none on an immediate first call), and
+// onCleanup() to register what to undo before it's called again or when the watch stops.
+export type WatchCallback<TValue> = (value: TValue, oldValue: TValue | undefined, onCleanup: WatchCleanup) => void;
+
+export type WatchCleanup = (cleanup: () => void) => void;
+
+export interface WatchOptions {
+  // Reads everything inside the value, so a change anywhere in it calls the callback.
+  deep?: boolean;
+  // Calls the callback once at the start too.
+  immediate?: boolean;
+  // Stops after the first call.
+  once?: boolean;
+}
+
+// What watch() watches: a getter, or a ref, signal or computed value.
+export type WatchSource<TValue> = (() => TValue) | Computed<TValue> | Signal<TValue>;
+
+// The values of a list of sources, in order: watch([period, () => props.id], ([period, id]) => …).
+export type WatchSourceValues<TSources extends readonly WatchSource<unknown>[]> = {
+  [TKey in keyof TSources]: TSources[TKey] extends WatchSource<infer IValue> ? IValue : never;
+};
+
+// Stops a watch before its scope does.
+export type WatchStop = () => void;
+

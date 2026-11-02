@@ -6,7 +6,7 @@ _Last updated: 2026-11-02_
 - [Approach](#approach)
 - [Where things stand](#where-things-stand) — [next](#next), [milestones](#milestones)
 - [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [out of scope](#out-of-framework-scope)
-- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [not yet planned](#not-yet-planned)
+- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [not yet planned](#not-yet-planned)
 
 ---
 
@@ -34,11 +34,13 @@ IDs stay fixed, so a problem can be referred to in discussion and commits: **R**
 ## Where things stand
 
 ### Next
-Plan Transactions (journal entries): problems, then a wireframe. It fills in what Accounts and the dashboard leave as placeholders — an account's entries, the opening balance entry (G6), New journal entry and each entry's page. Open: C12 (typed object and array props). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
+Wireframe Transactions (T1–T12 decided): the list, an entry's page, the journal form, the opening balances page and an account's entries; then C16 (a searchable picker) and the build. It fills in what Accounts and the dashboard leave as placeholders — an account's entries, the opening balance entry (G6), New journal entry and each entry's page. Open: C12 (typed object and array props). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
 
 ### Milestones
 Newest first.
 
+- 2026-11-02 · Progress — Transactions planned (T1–T12); it surfaces C16 (a searchable picker).
+- 2026-11-02 · Progress — Watching a change (R15): `watch()` beside `effect()`; Ledger's hand-built watches and a store's `$subscribe()` use it.
 - **2026-11-02 · Milestone** — **Accounts is done** (G1–G10) on a stub API — the chart of accounts grouped by type, with search and Show archived; the New and Edit account dialog with suggested codes; an account's page; archive, delete and restore; and the review banner that ticks off the dashboard checklist's step. Entries and opening balances wait for Transactions.
 - 2026-11-02 · Progress — Accounts, step 4: archive, delete and restore (G5) — Archive for an account with entries, Delete for one without, neither for the system's own, each confirmed in a dialog; Restore on the account's page and on archived rows in the list.
 - 2026-11-02 · Progress — Accounts, step 3: an account's page (G9) — its details, balance (in the base currency too, for a foreign account) and description, with Edit opening the account dialog; its entries a placeholder until Transactions.
@@ -90,6 +92,7 @@ Each problem's question, its status, and — once decided — the decision in on
 | R12 | How does a page load the data it shows — where does the request start, what shows while it's in flight or after it fails, and what happens to an answer that arrives after the page has gone? (Orchestration beyond that is userland's.) | Decided 2026-10-31 | `resource()`: reactive `data`, `loading`, `error` and `reload()`; refetches when what it reads changes; late answers are ignored. [log](decisions.md#r12--loading-a-pages-data) | Dashboard |
 | R13 | How does a template render SVG (charts, icons)? Its elements have to be created in the SVG namespace. | Decided 2026-10-31, revised 2026-11-01 | `<svg>` and the SVG 2 elements inside it in the SVG namespace; `<foreignObject>` switches back to HTML. [log](decisions.md#r13--svg) | Dashboard |
 | R14 | Does a component need lifecycle hooks (after it's mounted, before it goes) — for timers, measuring the DOM, or cleaning up something that isn't an effect? | Decided 2026-10-31 | `onMounted()` and `onUnmounted()`, called in `setup()`. [log](decisions.md#r14--lifecycle-hooks) | Dashboard |
+| R15 | How does code react to one particular change — the route, a prop, a field — without tracking what its reaction reads? Until now that was `effect()` plus `untrack()` by hand, or a value read only to subscribe (`void route.path`). Is there a `watch(source, callback)`, what can it watch, does the callback get the old value, run at once, return a stop function, go deep? And is `effect` the name components use, or `watchEffect`? | Decided and built 2026-11-02 | `watch(source, callback, { immediate, deep, once })` beside `effect()`: a getter, a ref, a computed value or a list of them; the callback gets the new value, the old one and `onCleanup()`; it returns a stop function and stops with its scope. [log](decisions.md#r15--watching-a-change) | Accounts, Transactions |
 
 ### Components and app structure (C)
 | ID | Problem | Status | Decision | Surfaced by |
@@ -109,6 +112,7 @@ Each problem's question, its status, and — once decided — the decision in on
 | C13 | As pages multiply, should a page's code load only when it's first visited? Where does lazy loading work — routes only, or any component — and what shows while it downloads, or if it fails? | Decided 2026-11-01 | Route records take a loader; the router loads it while navigating, after guards and middleware, keeping the current page until it's there; failures go to `router.onError()`. [log](decisions.md#c13--lazy-route-components) | Ledger (more pages) |
 | C14 | How does a page keep its state across navigation (the dashboard resets when you come back)? Which pages are kept, how many, and what does a kept page do while it's hidden? | Decided and built 2026-11-01 | `<RouterView keep-alive="dashboard, /settings*" :max="5">` picks pages by route name or path, as Laravel's `routeIs()`/`is()` do; `<KeepAlive include exclude max>` keeps what a `<Component :is>` directly inside it switches between; kept pages keep running, with `onActivated()`/`onDeactivated()`. [log](decisions.md#c14--keeping-a-page-alive) | Dashboard |
 | C15 | How does a page show a dialog over itself (adding or editing an account, G4)? Focus kept inside while it's open, Escape and a close button to dismiss it, focus returned to what opened it, the page behind it inert: the native `<dialog>` with `showModal()`, a component, or both? | Decided and built 2026-11-02 | The native `<dialog>`, opened and closed with `m-model` (`<dialog m-model="editing">`: true calls `showModal()`, the browser closing it sets the model false); dismissal per dialog with the standard `closedby` attribute, filled in where the browser lacks it (Safari). [log](decisions.md#c15--dialogs) | Accounts |
+| C16 | How does a page offer a searchable picker — a line's account in a journal entry (T2): type a name or code, choose from the matches grouped by type, all by keyboard too? A component in Mana's core, or Ledger's own on top of something smaller? How does it follow the ARIA combobox pattern (a listbox, the active option, announcements), and where does its list show — under the field, inside a scrolling table? | **Open** | — | Transactions |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
@@ -202,7 +206,34 @@ A working dashboard also depends on the Accounts and Transactions modules (for i
 | G9 | What does one account's page show — its balance and the entries that moved it — and is it part of the first version, given it needs Transactions? | Decided 2026-11-01 | Yes: `/accounts/{id}` shows the account's details and balance, with Edit and Archive; its entries, with a running balance, are a placeholder until Transactions. A row in the list opens it. |
 | G10 | Which accounts does the small-business template (D9) start with, and what makes the checklist's "Review your chart of accounts" step done? | Decided 2026-11-01 | About 25 accounts: cash on hand, a bank account, mobile money, receivables, inventory, equipment, payables, VAT payable, a loan, owner's equity, retained earnings, opening balance equity, sales, service and other income, cost of goods sold, and everyday expenses. While the checklist step is open, a banner on the list explains the template and offers Done reviewing, which ticks the step off. |
 
+### Transactions — journal entries (T)
+**Status:** Planned (2026-11-02): T1–T12 decided; it surfaces C16 (a searchable picker). Next, the wireframe. It fills in what Accounts and the dashboard leave as placeholders: an account's entries (G9), the opening balance entry (G6), New journal entry and each entry's page (D8).
+
+**What it needs to do:**
+- **Record what happened** — every movement of money as a balanced journal entry
+- **Find and read entries** — the list, one entry, one account's entries
+- **Start the books** from where an organization already stands
+- **Keep the books trustworthy** — what can change after an entry is saved, and who did what
+
+**Problems:**
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| T1 | What makes up a journal entry: date, reference (numbered automatically, `JE-0142`, or typed), description, and two or more lines (account, debit or credit, an optional memo)? Is there also a simpler money in / money out form for everyday entries, or only the journal form? | Decided 2026-11-02 | The journal form only: date, a reference numbered for you (`JE-0143`, editable), description, and two or more lines — account, debit or credit, an optional memo. A quicker money in / money out form may come later, on top of it. |
+| T2 | Where is an entry recorded — a page (`/transactions/new`, which the dashboard links to) or a dialog? How are lines added and removed, how are the totals and the difference shown, and what stops an entry that doesn't balance? How is an account picked: searching by name or code, archived ones left out (G5)? | Decided 2026-11-02 | Its own page, `/transactions/new` (editing at `/transactions/{id}/edit`): lines added and removed freely, the totals and the difference shown as you type, Save refused until it balances. An account is picked with a searchable picker — by name or code, grouped by type, archived accounts left out (a new framework problem, C16). |
+| T3 | How are amounts typed ("1,250.50"), checked and kept (minor units, as now)? Is each line a debit or a credit, never both, never negative? | Decided 2026-11-02 | Debit and Credit columns; typing in one clears the other. Amounts are read leniently (commas, spaces: "1,250.50") and kept in minor units; zero and negatives are refused. |
+| T4 | A line on an account in another currency (D5, G7): it records a rate, prefilled with the last one used. Does the entry balance in the base currency? Can one entry mix currencies? | Decided 2026-11-02 | An entry may have lines on accounts in one other currency: it records one rate, prefilled with the last used, shows those lines in both currencies, and must balance in the base currency. |
+| T5 | Once an entry is saved, can it be edited or deleted, or only reversed by another entry? Is there a draft state? What history is kept — who recorded it and when, who changed it? | Decided 2026-11-02 | Anyone can edit or delete a saved entry; Ledger keeps who recorded it and when, and who last changed it and when. Locking closed periods (T10) comes later. |
+| T6 | What does the list at `/transactions` show, and how is it filtered (date range, account, search)? How are many entries handled — pages or "load more" — and do the filters live in the URL's query? | Decided 2026-11-02 | Date, reference, description, accounts and amount, newest first; filters for a date range, an account and a search, and the page, all in the URL's query (`?from=…&account=…&page=2`), so a filtered list can be bookmarked and survives back and forward. 25 per page. |
+| T7 | What does an entry's page (`/transactions/{id}`) show — its lines and totals, who recorded it, links to each account — and which actions does it offer (from T5)? | Decided 2026-11-02 | Date, reference, description; the lines (account linked, debit, credit, memo) with their totals; who recorded and last changed it, and when; Edit and Delete. |
+| T8 | An account's entries, in place of the placeholder on its page (G9): with a running balance; the same date range and paging as the list? | Decided 2026-11-02 | Date, reference, description, debit, credit and running balance, newest first, with the list's date range and pages. |
+| T9 | The opening balance entry (G6): dated the day the books start, balanced against Opening balance equity. A form listing the balance-sheet accounts? Only one per organization? Reached from the dashboard checklist, or Accounts? | Decided 2026-11-02 | A page of its own listing the balance-sheet accounts, a balance field each, as of the day the books start; it saves one opening entry against Opening balance equity, and reopens to correct it. A step on the dashboard checklist links to it. |
+| T10 | Which dates may an entry have — today by default; in the future; before the books start? Can a period be locked once it's closed, now or later? | Decided 2026-11-02 | Today by default. Future dates are allowed, with a note; dates before the books start (the opening entry's date) aren't. Locking closed periods comes later. |
+| T11 | Which of attachments (receipts), recurring entries and importing a bank statement are in the first version, and which wait? | Decided 2026-11-02 | None in the first version: attachments, recurring entries and bank statement import wait. |
+| T12 | The stub's balances become sums of its entries, so recording one moves the dashboard and account balances (they're fixed numbers today)? | Decided 2026-11-02 | Yes: the stub keeps sample entries for the session, and balances, the dashboard's figures and its chart are worked out from them, so recording an entry moves them everywhere. |
+
+It surfaces C16 (a searchable picker). It will also test lines added and removed inside `m-for` with `m-model`, and filters and pages kept in the URL's query (C5's router).
+
 ### Not yet planned
-- Transactions / journal entries
 - Reports
 - Settings

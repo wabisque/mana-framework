@@ -16,6 +16,7 @@ import type {
 import type Entity from "#renderer/Entity";
 import type Environment from "#renderer/Environment";
 import type KeepAliveCache from "#renderer/KeepAliveCache";
+import type TemplateRefs from "#renderer/TemplateRefs";
 
 export { default as ArtefactEntity } from "#renderer/ArtefactEntity";
 export { default as CommentEntity } from "#renderer/CommentEntity";
@@ -35,6 +36,7 @@ export { default as SlotEntity } from "#renderer/SlotEntity";
 export { default as TagEntity } from "#renderer/TagEntity";
 export { default as TeleportEntity } from "#renderer/TeleportEntity";
 export { default as TemplateEntity } from "#renderer/TemplateEntity";
+export { default as TemplateRefs } from "#renderer/TemplateRefs";
 export { default as TextEntity } from "#renderer/TextEntity";
 
 export type EntityBuilder<TNode extends TemplateNode = TemplateNode> = (node: TNode, scope: RenderScope, inherited: readonly InheritedParameters[]) => Entity;
@@ -132,6 +134,8 @@ export interface RenderScope {
   components: ComponentRegistry;   // the owning component's local components
   environment: Environment;        // where the template's expressions look up names: setup()'s bindings
   globals: ComponentRegistry;      // the app-wide ones
+  loop?: boolean;                  // whether this is inside an m-for row: a ref here holds a list (C17)
+  refs?: TemplateRefs;             // what `ref="name"` fills: the owning component's template refs (C17)
   slots: SlotMap;                  // the content the owning component's tag gave it, by slot name (C9)
   svg?: boolean;                   // whether this part of the template is inside an <svg> (R13)
 }

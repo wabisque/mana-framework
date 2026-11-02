@@ -107,7 +107,7 @@ export default class ListEntity extends Entity {
         key: id,
         values,
         scope: owner,
-        entity: owner.run(() => Renderer.row(node, { ...scope, environment }, inherited)),
+        entity: owner.run(() => Renderer.row(node, { ...scope, environment, loop: true }, inherited)),
       });
     });
 

@@ -39,7 +39,7 @@ export const DIRECTIVE_DEFINITIONS = {
         class: mergeClass,
         style: mergeStyle,
       },
-      reserved: ["key"],
+      reserved: ["key", "ref"],
     },
   },
   else: {
@@ -324,8 +324,8 @@ export function attributeMerger(definition: DirectiveDefinition, argument: strin
     ? (merges[argument] ?? null) : null;
 }
 
-// Whether an attribute name is one the framework keeps for itself (`key`): never put on an element, passed
-// on to a component's root or made a prop.
+// Whether an attribute name is one the framework keeps for itself (`key`, `ref`): never put on an element,
+// passed on to a component's root or made a prop.
 export function isReservedAttribute(name: string) {
   const { attribute }: DirectiveDefinition = DIRECTIVE_DEFINITIONS.bind;
 

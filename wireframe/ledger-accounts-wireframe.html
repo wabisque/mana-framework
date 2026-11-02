@@ -122,7 +122,11 @@
   .balance { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .placeholder-row td { padding: 28px 8px; text-align: center; color: var(--muted); border: 2px dashed var(--line); }
 
-  /* ---------- dialog (C15 decides how it's built) ---------- */
+  /* ---------- the account form, a page (G4) ---------- */
+  .account-form { max-width: 600px; }
+  .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+
+  /* ---------- the archive confirmation, a dialog (C15) ---------- */
   .scrim { position: absolute; inset: 0; z-index: 5; display: grid; place-items: start center; padding: 56px 16px 16px; background: rgba(28, 33, 40, .45); }
   .dialog { width: min(100%, 480px); border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); }
   .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1.5px solid var(--line); }
@@ -263,8 +267,8 @@
           <a href="#" class="back" data-goto="list">← Accounts</a>
           <div class="page-head">
             <div>
-              <h1>GCB current account <span class="tag">1010</span></h1>
-              <p class="meta">Asset · Cash and bank · Ghanaian cedi</p>
+              <h1>Furniture and fittings <span class="tag">1510</span></h1>
+              <p class="meta">Asset · Fixed assets · Ghanaian cedi</p>
             </div>
             <div class="spacer"></div>
             <button type="button" class="btn" data-goto="edit">Edit</button>
@@ -274,11 +278,11 @@
           <div class="grid-2">
             <section class="card" aria-labelledby="balance-title">
               <div class="card-head"><h2 id="balance-title">Balance today</h2></div>
-              <div class="balance">GH₵ 25,668.75</div>
+              <div class="balance">GH₵ 4,200.00</div>
             </section>
             <section class="card" aria-labelledby="about-title">
               <div class="card-head"><h2 id="about-title">Description</h2></div>
-              <p style="margin:0">Main operating account. Card and transfer sales land here.</p>
+              <p style="margin:0">Shop counters, shelving and office furniture.</p>
             </section>
           </div>
 
@@ -293,75 +297,71 @@
             </div>
           </section>
         </main>
-      </div>
 
-      <!-- ===== New / edit account dialog (G4, G5, G7) ===== -->
-      <div class="scrim" id="account-dialog" hidden>
-        <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
-          <div class="dialog-head">
-            <h2 id="dialog-title">New account</h2>
-            <button type="button" class="close" aria-label="Close" data-goto="list">×</button>
+        <!-- ===== New / edit account page (G4, G5, G7) — a page, like the journal form ===== -->
+        <main class="content" id="form-screen" hidden>
+          <a href="#" class="back" id="form-back" data-goto="list">← Accounts</a>
+          <div class="page-head"><h1 id="dialog-title">New account</h1></div>
+          <form class="card account-form" novalidate>
+          <!-- Shown when the account has transactions (G4) or is the system's own (G5). -->
+          <p class="notice" id="locked-notice" hidden>This account has transactions, so its type, sub-type and currency can't change.</p>
+          <p class="notice" id="system-notice" hidden>Ledger uses this account itself: it can be renamed, but not archived or deleted.</p>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="f-type">Type</label>
+              <select id="f-type">
+                <option value="asset">Asset</option>
+                <option value="liability">Liability</option>
+                <option value="equity">Equity</option>
+                <option value="income">Income</option>
+                <option value="expense">Expense</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-sub">Sub-type</label>
+              <select id="f-sub"></select>
+            </div>
           </div>
-          <form class="dialog-body" novalidate>
-            <!-- Shown when the account has transactions (G4) or is the system's own (G5). -->
-            <p class="notice" id="locked-notice" hidden>This account has transactions, so its type, sub-type and currency can't change.</p>
-            <p class="notice" id="system-notice" hidden>Ledger uses this account itself: it can be renamed, but not archived or deleted.</p>
 
-            <div class="field-row">
-              <div class="field">
-                <label for="f-type">Type</label>
-                <select id="f-type">
-                  <option value="asset">Asset</option>
-                  <option value="liability">Liability</option>
-                  <option value="equity">Equity</option>
-                  <option value="income">Income</option>
-                  <option value="expense">Expense</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="f-sub">Sub-type</label>
-                <select id="f-sub"></select>
-              </div>
-            </div>
+          <div class="field">
+            <label for="f-name">Name</label>
+            <input id="f-name" type="text" aria-describedby="f-name-error">
+            <p class="error" id="f-name-error" hidden>Enter the account's name.</p>
+          </div>
 
+          <div class="field-row">
             <div class="field">
-              <label for="f-name">Name</label>
-              <input id="f-name" type="text" aria-describedby="f-name-error">
-              <p class="error" id="f-name-error" hidden>Enter the account's name.</p>
+              <label for="f-code">Code <span class="muted" style="font-weight:400">(optional)</span></label>
+              <input id="f-code" type="text" inputmode="numeric" aria-describedby="f-code-hint">
+              <p class="hint" id="f-code-hint">Next free in Assets: <button type="button" class="link-button" id="use-code">1040</button></p>
             </div>
-
-            <div class="field-row">
-              <div class="field">
-                <label for="f-code">Code <span class="muted" style="font-weight:400">(optional)</span></label>
-                <input id="f-code" type="text" inputmode="numeric" aria-describedby="f-code-hint">
-                <p class="hint" id="f-code-hint">Next free in Assets: <button type="button" class="link-button" id="use-code">1040</button></p>
-              </div>
-              <!-- Assets and liabilities only (G7); fixed once used. -->
-              <div class="field" id="currency-field">
-                <label for="f-currency">Currency</label>
-                <select id="f-currency">
-                  <option value="GHS" selected>Ghanaian cedi (GH₵)</option>
-                  <option value="NGN">Nigerian naira (₦)</option>
-                  <option value="USD">US dollar ($)</option>
-                  <option value="EUR">Euro (€)</option>
-                  <option value="GBP">Pound sterling (£)</option>
-                </select>
-              </div>
+            <!-- Assets and liabilities only (G7); fixed once used. -->
+            <div class="field" id="currency-field">
+              <label for="f-currency">Currency</label>
+              <select id="f-currency">
+                <option value="GHS" selected>Ghanaian cedi (GH₵)</option>
+                <option value="NGN">Nigerian naira (₦)</option>
+                <option value="USD">US dollar ($)</option>
+                <option value="EUR">Euro (€)</option>
+                <option value="GBP">Pound sterling (£)</option>
+              </select>
             </div>
+          </div>
 
-            <div class="field">
-              <label for="f-description">Description <span class="muted" style="font-weight:400">(optional)</span></label>
-              <textarea id="f-description"></textarea>
+          <div class="field">
+            <label for="f-description">Description <span class="muted" style="font-weight:400">(optional)</span></label>
+            <textarea id="f-description"></textarea>
+          </div>
+            <div class="form-foot">
+              <button type="button" class="btn primary" id="save">Add account</button>
+              <button type="button" class="btn" id="form-cancel" data-goto="list">Cancel</button>
+              <div class="spacer"></div>
+              <!-- Edit only: Delete for an unused account, Archive for a used one, neither for a system account (G5). -->
+              <button type="button" class="link-button danger" id="retire" data-goto="archive" hidden>Archive account</button>
             </div>
           </form>
-          <div class="dialog-foot">
-            <!-- Edit only: Delete for an unused account, Archive for a used one, neither for a system account (G5). -->
-            <button type="button" class="link-button danger" id="retire" data-goto="archive" hidden>Archive account</button>
-            <div class="spacer"></div>
-            <button type="button" class="btn" data-goto="list">Cancel</button>
-            <button type="button" class="btn primary" id="save">Add account</button>
-          </div>
-        </section>
+        </main>
       </div>
 
       <!-- ===== Archive (or delete) confirmation (G5) ===== -->
@@ -369,14 +369,14 @@
         <section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="archive-title" aria-describedby="archive-text">
           <div class="dialog-head">
             <h2 id="archive-title">Archive Furniture and fittings?</h2>
-            <button type="button" class="close" aria-label="Close" data-goto="list">×</button>
+            <button type="button" class="close" aria-label="Close" data-goto="account">×</button>
           </div>
           <div class="dialog-body">
             <p id="archive-text">It'll be hidden from your accounts and from account pickers. Its entries stay in your history and reports, and you can restore it from Show archived.</p>
           </div>
           <div class="dialog-foot">
             <div class="spacer"></div>
-            <button type="button" class="btn" data-goto="list">Cancel</button>
+            <button type="button" class="btn" data-goto="account">Cancel</button>
             <button type="button" class="btn danger primary" id="archive-confirm">Archive</button>
           </div>
         </section>
@@ -387,7 +387,8 @@
   <aside class="notes" id="notes" aria-labelledby="notes-title">
     <h2 id="notes-title">Open questions on this screen</h2>
     <p>None: G1–G10 are decided (see docs/roadmap.md).</p>
-    <p>How the dialog is built — focus kept inside, Escape to close, focus returned, the page behind inert — is C15, a framework problem still open.</p>
+    <p>New account and Edit are pages (<code>/accounts/new</code>, <code>/accounts/{id}/edit</code>), like the journal form in Transactions (G4, revised 2026-11-02). Saving goes to the account's page; Cancel goes back.</p>
+    <p>Archive and Delete still confirm in a dialog (C15), as deleting an entry does.</p>
   </aside>
 </main>
 
@@ -528,13 +529,18 @@
 
   function render() {
     const { screen } = state;
-    const onAccount = screen === 'account';
+    const onAccount = ['account', 'archive'].includes(screen);
+    const onForm = ['new', 'edit'].includes(screen);
 
-    $('#list-screen').hidden = onAccount;
+    $('#list-screen').hidden = onAccount || onForm;
     $('#account-screen').hidden = !onAccount;
-    $('#account-dialog').hidden = !['new', 'edit'].includes(screen);
+    $('#form-screen').hidden = !onForm;
     $('#archive-dialog').hidden = screen !== 'archive';
-    $('#url').textContent = onAccount ? '/accounts/1010' : '/accounts';
+    $('#url').textContent = { account: '/accounts/1510', archive: '/accounts/1510', new: '/accounts/new', edit: '/accounts/1510/edit' }[screen] ?? '/accounts';
+
+    // Back and Cancel: to the list from New account, to the account's page from Edit.
+    $('#form-back').textContent = screen === 'edit' ? '← Furniture and fittings' : '← Accounts';
+    $('#form-back').dataset.goto = $('#form-cancel').dataset.goto = screen === 'edit' ? 'account' : 'list';
 
     for (const part of $$('[data-part]')) part.hidden = part.dataset.part !== state.state;
     $('#review-banner').hidden = !state.review || state.state !== 'populated';

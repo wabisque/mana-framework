@@ -10,6 +10,7 @@ import {
 } from "#internal/directive";
 import { isSvgTag, SVG_NAMESPACE } from "#internal/element";
 import { safely } from "#internal/evaluation";
+import { templateRefName } from "#internal/template-ref";
 import { batch, untrack } from "#internal/tracking";
 import type { TemplateBindDirective, TemplateModelDirective, TemplateOnDirective } from "#parser";
 import { Effect } from "#reactivity";
@@ -22,11 +23,13 @@ import type {
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
 import TagEntity from "#renderer/TagEntity";
+import type TemplateRefs from "#renderer/TemplateRefs";
 
 export default class ElementEntity extends TagEntity {
   private readonly effects: Effect[];
   private readonly listeners;
   private readonly observers: MutationObserver[];
+  private readonly ref: { name: string; refs: TemplateRefs; list: boolean } | null;
   private readonly root;
 
   // The element is complete before it's mounted: its attributes first (plain ones set, bound ones with
@@ -70,6 +73,12 @@ export default class ElementEntity extends TagEntity {
       if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model")
         this.model(parameter, scope);
     }
+
+    // `ref="name"` on its own tag gives the element to the template's component (C17), once it's complete.
+    const marked = templateRefName(usage.parameters, name);
+
+    this.ref = marked != null && scope.refs ? { name: marked, refs: scope.refs, list: scope.loop === true } : null;
+    this.ref?.refs.attach(this.ref.name, this.root, this.ref.list);
   }
 
   mount(parent: ParentNode, anchor: Node | null = null) {
@@ -80,10 +89,12 @@ export default class ElementEntity extends TagEntity {
     return this.root.contains(node);
   }
 
-  // Once taken out, the element is done: its bindings stop and its listeners are removed at once.
+  // Once taken out, the element is done: its bindings stop, its listeners are removed at once, and a ref
+  // that held it lets it go.
   protected override release() {
     this.root.remove();
     this.listeners.abort();
+    this.ref?.refs.detach(this.ref.name, this.root, this.ref.list);
 
     for(const observer of this.observers)
       observer.disconnect();
@@ -109,7 +120,7 @@ export default class ElementEntity extends TagEntity {
 
     for(const { parameters, scope } of groups) {
       for(const parameter of parameters) {
-        // `key` and its kind belong to the framework (an m-for row's key), not to the element.
+        // `key` and `ref` belong to the framework (an m-for row's key, a template ref), not to the element.
         if(isReservedAttribute(parameter.type == "attribute" ? parameter.key : parameter.name == "bind" ? parameter.argument ?? "" : ""))
           continue;
 

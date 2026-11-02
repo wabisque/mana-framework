@@ -6,6 +6,7 @@ import {
   componentSlots,
   createComponentRegistry,
   passedOn,
+  publicInstance,
   runSetup,
 } from "#internal/component";
 import { componentViews } from "#internal/debug";
@@ -14,6 +15,7 @@ import { inject } from "#internal/injection";
 import type { LifecycleHooks } from "#internal/lifecycle";
 import { collectHooks } from "#internal/lifecycle";
 import { componentProps } from "#internal/prop";
+import { collectTemplateRefs, templateRefName } from "#internal/template-ref";
 import { currentScope, untrack, within } from "#internal/tracking";
 import { Scope } from "#reactivity";
 import type {
@@ -28,6 +30,7 @@ import Evaluator from "#renderer/Evaluator";
 import KeepAliveCache from "#renderer/KeepAliveCache";
 import Renderer from "#renderer/Renderer";
 import TagEntity from "#renderer/TagEntity";
+import TemplateRefs from "#renderer/TemplateRefs";
 
 // One use of a component: the instance R1 describes. It runs the definition's setup() once and renders
 // its template in a render scope of its own, so the template sees *its* bindings and components.
@@ -40,6 +43,8 @@ export default class ComponentEntity extends TagEntity {
   private readonly hooks: LifecycleHooks;
   private readonly listeners: ComponentListener[];
   private readonly props: ComponentProps;
+  private readonly ref: { name: string; refs: TemplateRefs; list: boolean; instance: object } | null;
+  private readonly refs: TemplateRefs;
   private readonly scope: Scope;
   private settled: boolean;
   private readonly tree: KeepAliveKeptTree | null;
@@ -117,8 +122,15 @@ export default class ComponentEntity extends TagEntity {
     const passed = passedOn(definition, groups);
     const attrs = untrack(() => this.scope.run(() => componentAttrs(passed)));
 
+    // What `ref="name"` in its template fills (C17), and what a ref on its own tag sees: what setup()
+    // passes to expose(), or everything it returns.
+    const exposed: { bindings: Readonly<Record<string, unknown>> | null } = { bindings: null };
+    const expose = (bindings: Readonly<Record<string, unknown>>) => void (exposed.bindings = bindings);
+
+    this.refs = new TemplateRefs(this.name);
     this.hooks = { activated: [], deactivated: [], mounted: [], unmounted: [] };
-    this.bindings = untrack(() => this.scope.run(() => collectHooks(this.hooks, () => runSetup(definition, this.props, { attrs, emit, slots: given }))));
+    this.bindings = untrack(() => this.scope.run(() => collectHooks(this.hooks, () => collectTemplateRefs(this.refs, () => runSetup(definition, this.props, { attrs, emit, expose, slots: given })))));
+    this.refs.adopt(this.bindings);
     this.children = untrack(() => this.scope.run(() => Renderer.root(template ?? "", {
       components: createComponentRegistry(definition.components),
       environment: new Environment(this.bindings, {
@@ -126,10 +138,20 @@ export default class ComponentEntity extends TagEntity {
         locals: new Map<string, unknown>([["$attrs", attrs], ["$emit", emit], ["$slots", given]]),
       }),
       globals: scope.globals,
+      refs: this.refs,
       slots,
       // A component used inside an <svg> renders SVG (R13).
       svg: "environment" in scope && scope.svg === true,
     }, definition.inheritAttrs === false ? [] : passed, tag)));
+
+    // `ref="name"` on its tag gives its public instance to the component whose template the tag is in.
+    const parent = "environment" in scope ? scope : null;
+    const marked = usage?.parameters && parent ? templateRefName(usage.parameters, tag) : null;
+
+    this.ref = marked != null && parent?.refs
+      ? { name: marked, refs: parent.refs, list: parent.loop === true, instance: publicInstance(exposed.bindings ?? this.bindings, tag) }
+      : null;
+    this.ref?.refs.attach(this.ref.name, this.ref.instance, this.ref.list);
   }
 
   // What the console tools show (`__MANA__`). `state` and `props` are made once per instance, the first
@@ -179,10 +201,11 @@ export default class ComponentEntity extends TagEntity {
     this.run("onDeactivated", this.hooks.deactivated);
   }
 
-  // Once its DOM is out, the scope is disposed, which stops every effect the instance owns (R9), the
+  // Once its DOM is out, a ref that held it lets it go and the scope is disposed, which stops every effect the instance owns (R9), the
   // effects keeping its props live included. Its listeners go too, so a late emit() reaches nobody. Then
   // its onUnmounted() hooks run (inner components' have run already), outside any scope.
   protected override release() {
+    this.ref?.refs.detach(this.ref.name, this.ref.instance, this.ref.list);
     this.scope.dispose();
     this.listeners.length = 0;
 

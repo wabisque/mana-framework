@@ -62,6 +62,8 @@ export interface SetupContext<TEvent extends string = string> {
   attrs: Readonly<Record<string, unknown>>;
   // Calls the listeners the parent put on the component's tag for the event (`@close="…"`) with `args`.
   emit(event: TEvent, ...args: unknown[]): void;
+  // Chooses what a ref on the component's tag sees (C17): these, instead of everything setup() returns.
+  expose(bindings: Readonly<Record<string, unknown>>): void;
   // Which slots the component's tag gave content for (C9): `slots.action` is true when it did.
   slots: ComponentSlots;
 }

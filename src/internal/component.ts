@@ -3,9 +3,10 @@ import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/direct
 import { isHTMLTag, isSvgTag, normaliseTag } from "#internal/element";
 import { propName } from "#internal/prop";
 import { reactive } from "#internal/reactive";
+import { isRef } from "#internal/reactivity";
 import { untrack } from "#internal/tracking";
 import type { ScriptIdentifier, TemplateNode, TemplateParameter, TemplateSlotDirective } from "#parser";
-import { Effect } from "#reactivity";
+import { Effect, Signal } from "#reactivity";
 import type {
   ComponentListener,
   ComponentUsage,
@@ -259,3 +260,32 @@ export function resolveDynamicTarget(value: unknown, scope: RenderScope): Compon
 
   return null;
 }
+
+// What a ref on a component's tag holds (C17): its public instance. Everything setup() returned, or only
+// what it passed to expose(), by name, with refs unwrapped as in the template; setting a ref's name sets
+// the ref, and setting anything else warns. Its names are fixed once setup() has run.
+export function publicInstance(bindings: Readonly<Record<string, unknown>>, tag: string) {
+  const instance = {};
+
+  for(const key of Object.keys(bindings)) {
+    Object.defineProperty(instance, key, {
+      enumerable: true,
+      get: () => {
+        const value = bindings[key];
+
+        return isRef(value) ? value.value : value;
+      },
+      set: (next: unknown) => {
+        const value = bindings[key];
+
+        if(value instanceof Signal)
+          value.value = next;
+        else
+          console.warn(`[mana] "${key}" of <${tag}> isn't a ref, so it can't be set from outside.`);
+      },
+    });
+  }
+
+  return instance;
+}
+

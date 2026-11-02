@@ -6,7 +6,7 @@ _Last updated: 2026-11-01_
 - [Approach](#approach)
 - [Where things stand](#where-things-stand) — [next](#next), [milestones](#milestones)
 - [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [out of scope](#out-of-framework-scope)
-- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [not yet planned](#not-yet-planned)
+- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [not yet planned](#not-yet-planned)
 
 ---
 
@@ -25,21 +25,23 @@ Ledger — a sellable, multi-tenant accounting app — is the baseline project d
 - **This roadmap** — where things stand, the problems (framework-wide, then per app module) and their status. Problems that cut across modules are tracked once, centrally, so a problem surfaced by one module stays visible to every later module that runs into it.
 - **[Decision log](decisions.md)** — each settled problem: the decision, the options weighed, and why.
 - **[Architecture](architecture.md)** — how Mana's code is laid out today.
-- **Wireframes** — [auth](../wireframe/ledger-auth-wireframe.html), [dashboard](../wireframe/ledger-dashboard-wireframe.html).
+- **Wireframes** — [auth](../wireframe/ledger-auth-wireframe.html), [dashboard](../wireframe/ledger-dashboard-wireframe.html), [accounts](../wireframe/ledger-accounts-wireframe.html).
 
-IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, and one letter per app module (**A** auth, **D** dashboard).
+IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, and one letter per app module (**A** auth, **D** dashboard, **G** accounts — the general ledger's).
 
 ---
 
 ## Where things stand
 
 ### Next
-Build `<KeepAlive>` (C14), then plan the next module — Accounts (the chart of accounts) or Transactions (journal entries), which the dashboard's links, checklist and figures already point to. Open from the dashboard: C12 (typed object and array props). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
+Settle C15 (dialogs), then build Accounts (G1–G10, wireframed); Transactions next. Open: C12 (typed object and array props), C15 (dialogs). Not yet in the script parser: loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`.
 
 ### Milestones
 Newest first.
 
-- 2026-11-01 · Progress — Lazy route components (C13): each page loads when it's first visited, and every Ledger page is lazy. `<KeepAlive>` (C14) is decided and next.
+- 2026-11-01 · Progress — Accounts planned (G1–G10) and wireframed; it surfaces C15 (dialogs).
+- 2026-11-01 · Progress — Keeping pages alive (C14): `<RouterView keep-alive>` and `<KeepAlive>`, with `onActivated()`/`onDeactivated()`; Ledger's dashboard is as you left it when you come back, refreshing its figures in the background.
+- 2026-11-01 · Progress — Lazy route components (C13): each page loads when it's first visited; every Ledger page but Sign in is lazy.
 - **2026-11-01 · Milestone** — **The dashboard is done** (D1–D10) on a stub API — the sidebar layout, the period's figures, the income and expenses chart, what's owed, recent transactions, the first-run checklist for a new organization, and Create account's Currency field.
 - 2026-11-01 · Progress — The dashboard, steps 1–3 — the sidebar layout with placeholder sections (D1), the figures for a period with their loading and error states (D2–D4, D10), the income and expenses chart in SVG and the Owed card (D6, D7). It surfaced C12.
 - **2026-11-01 · Milestone** — **The framework pieces the dashboard needs are built** — `onMounted`/`onUnmounted` (R14), `resource()` (R12), SVG (R13), and nested routes (C11), with routes now written Laravel's way: `{param}` paths, `where` constraints, named routes and named middleware.
@@ -100,7 +102,8 @@ Each problem's question, its status, and — once decided — the decision in on
 | C11 | How do pages share a layout? Does the router need nested routes, and how does navigation mark the current section (`/accounts/42` under Accounts)? | Decided 2026-10-31 | Nested routes (`children`, a nested `<RouterView>`); links active by path prefix. [log](decisions.md#c11--nested-routes-and-the-current-section) | Dashboard |
 | C12 | How does a prop declare a specific object or array type (a chart's series, a table's rows), so `setup()` gets it typed, without a cast? Today `type: Array` gives `unknown[]`; Vue's `type: Array as PropType<Series[]>` is a cast. (The dashboard's chart is drawn in the page's own template meanwhile.) | **Open** | — | Dashboard |
 | C13 | As pages multiply, should a page's code load only when it's first visited? Where does lazy loading work — routes only, or any component — and what shows while it downloads, or if it fails? | Decided 2026-11-01 | Route records take a loader; the router loads it while navigating, after guards and middleware, keeping the current page until it's there; failures go to `router.onError()`. [log](decisions.md#c13--lazy-route-components) | Ledger (more pages) |
-| C14 | How does a page keep its state across navigation (the dashboard resets when you come back)? Which pages are kept, how many, and what does a kept page do while it's hidden? | Decided 2026-11-01; being built | `<KeepAlive include exclude max>` around `<RouterView>` or `<Component :is>`; kept pages keep running, with `onActivated()`/`onDeactivated()`. [log](decisions.md#c14--keeping-a-page-alive) | Dashboard |
+| C14 | How does a page keep its state across navigation (the dashboard resets when you come back)? Which pages are kept, how many, and what does a kept page do while it's hidden? | Decided and built 2026-11-01 | `<RouterView keep-alive="dashboard, /settings*" :max="5">` picks pages by route name or path, as Laravel's `routeIs()`/`is()` do; `<KeepAlive include exclude max>` keeps what a `<Component :is>` directly inside it switches between; kept pages keep running, with `onActivated()`/`onDeactivated()`. [log](decisions.md#c14--keeping-a-page-alive) | Dashboard |
+| C15 | How does a page show a dialog over itself (adding or editing an account, G4)? Focus kept inside while it's open, Escape and a close button to dismiss it, focus returned to what opened it, the page behind it inert: the native `<dialog>` with `showModal()`, a component, or both? | **Open** | — | Accounts |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
@@ -129,7 +132,7 @@ Left to userland or the ecosystem, matching how Vue itself handles these — wor
 |---|---|---|---|
 | A1 | Does registering create a new organization, join an existing one, or something else — and does that even belong in this module's first version? | Decided 2026-10-29 | A new organization, owned by the person registering; joining by invite comes later. |
 | A2 | Does an unverified email restrict anything, or is verification orthogonal to access? If a banner shows, where does it live and how is it dismissed? | Decided 2026-10-29 | It restricts nothing. A banner under the top bar on every signed-in page asks to confirm, with Resend link; × hides it until the next sign-in, and confirming removes it. The emailed link leads to /verify-email?token=… (open to anyone). |
-| A3 | Where do form fields live — one-off markup, or a reusable component that owns its label, value and error? (If reusable: see C2–C4.) | **Open** | — |
+| A3 | Where do form fields live — one-off markup, or a reusable component that owns its label, value and error? (If reusable: see C2–C4.) | Decided | A reusable `TextField` component that owns its label, input, hint and error, filled through `m-model` (C2–C4), with an `action` slot in its label row (C9). |
 | A4 | Where do errors go — inline, a toast, or both — and where does a server rejection (wrong credentials, email already taken) belong? Does the answer depend on whether C7 exists yet? | Decided 2026-10-29 | Field errors under their fields (a server rejection about one field goes on it); anything else is a toast, with a way on when there is one. |
 | A5 | Is "Forgot password?" part of the first version? If so, it brings at least one more screen. | Decided 2026-10-29 | Yes: /forgot-password (asks for an email, never says whether it has an account) and /reset-password?token=… (new password and confirmation). |
 | A6 | Is a password confirmation field needed, or is show/hide enough? Who enforces password rules: the page, the server, or both? | Decided 2026-10-29 | A confirmation field; the page checks (filled, at least 8 characters, matching) and the server has the final say. |
@@ -168,8 +171,33 @@ A working login/register flow also can't avoid R1–R10, C1–C6 and C9–C10.
 
 A working dashboard also depends on the Accounts and Transactions modules (for its figures), and surfaces R12–R14 and C11.
 
+### Accounts — the chart of accounts (G)
+**Status:** Planned and wireframed (2026-11-01): G1–G10 decided; next, C15 (dialogs), then the build. The dashboard already leans on it: its figures are worked out from account types (D4), its checklist asks a new organization to review a chart of accounts started from a template (D9), and its sidebar links to `/accounts` (a placeholder today).
+
+**Wireframe:** [`wireframe/ledger-accounts-wireframe.html`](../wireframe/ledger-accounts-wireframe.html) — the accounts list (with the review banner, search and Show archived), the New and Edit account dialog (fields locked once an account has transactions, a system account's notice), the archive or delete confirmation, and an account's page; no open questions left on it.
+
+**What it needs to do:**
+- **List the organization's accounts** — what each is for, and where it stands
+- **Add, change and retire accounts** without breaking the books
+- **Start a new organization off** with a usable chart of accounts
+- **Show one account** — its balance and what moved it
+
+**Problems:**
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| G1 | Which account types are there, and do they have sub-types (cash and bank, receivables, inventory, fixed assets, payables, …)? Are they a fixed list, or can an organization add its own? The dashboard's figures depend on them (D4). | Decided 2026-11-01 | Five types — Asset, Liability, Equity, Income, Expense — each with a fixed list of sub-types: Asset (cash and bank, receivables, inventory, fixed assets, other), Liability (payables, credit card, tax, loans, other), Equity (owner's equity, retained earnings, other), Income (operating, other), Expense (cost of sales, operating, other). The dashboard's cash and bank is that sub-type; its income and expenses are the types (D4). |
+| G2 | Do accounts have codes (1000, 4010), and are they required, optional or absent? If there are codes, is there a numbering scheme, and does Ledger suggest the next one? | Decided 2026-11-01 | Optional codes, unique when given. The template's are numbered by type (1xxx assets, 2xxx liabilities, 3xxx equity, 4xxx income, 5xxx–6xxx expenses), and Ledger suggests the next free code in the type. |
+| G3 | Is the chart a flat list (grouped by type), or can accounts have sub-accounts? | Decided 2026-11-01 | Flat, one level: the list groups by type and orders by sub-type. Sub-accounts may come later. |
+| G4 | Where are accounts added and changed: their own pages (`/accounts/new`, `/accounts/{id}/edit`) or a dialog over the list? Which fields, and which can still change once an account has transactions (its type)? | Decided 2026-11-01 | A dialog over the list (a new framework problem, C15): type, sub-type, name, code, currency (assets and liabilities), description. Once an account has transactions, only its name, code and description can change. |
+| G5 | What happens to an account that's no longer wanted: deleted, or archived (hidden, kept for history)? What about one with transactions? Are some accounts the system's own (Accounts receivable and payable, retained earnings), protected from both? | Decided 2026-11-01 | An account without transactions can be deleted; one with transactions can only be archived — hidden from the list (a Show archived toggle) and from pickers, kept in history and reports, restorable. Accounts receivable, Accounts payable, Retained earnings and Opening balance equity are the system's own: they can be renamed, never archived or deleted. |
+| G6 | How are opening balances entered for an organization that isn't starting from zero: per account here, or as an opening journal entry in Transactions? | Decided 2026-11-01 | One opening journal entry in Transactions, dated the day the books start, balanced against Opening balance equity; it waits for Transactions. |
+| G7 | Can an account be in a currency other than the base one (a US dollar bank account, D5)? | Decided 2026-11-01 | Asset and liability accounts may have their own currency, fixed once used; income, expense and equity accounts are in the base currency. A balance in another currency also shows in the base currency, at the latest rate (D5). |
+| G8 | What does the list show (code, name, type, balance as of today?), and can it be searched or filtered? How are balances signed — each by its type's normal side (a liability's credit balance shown as positive), or debits positive? | Decided 2026-11-01 | Grouped by type, ordered by sub-type then code; columns Code, Name, Sub-type and Balance (today, in the account's currency, plus the base currency where it differs). Each balance is positive on its type's normal side. A search box filters by name or code; Show archived brings archived accounts back into the list. |
+| G9 | What does one account's page show — its balance and the entries that moved it — and is it part of the first version, given it needs Transactions? | Decided 2026-11-01 | Yes: `/accounts/{id}` shows the account's details and balance, with Edit and Archive; its entries, with a running balance, are a placeholder until Transactions. A row in the list opens it. |
+| G10 | Which accounts does the small-business template (D9) start with, and what makes the checklist's "Review your chart of accounts" step done? | Decided 2026-11-01 | About 25 accounts: cash on hand, a bank account, mobile money, receivables, inventory, equipment, payables, VAT payable, a loan, owner's equity, retained earnings, opening balance equity, sales, service and other income, cost of goods sold, and everyday expenses. While the checklist step is open, a banner on the list explains the template and offers Done reviewing, which ticks the step off. |
+
 ### Not yet planned
-- Accounts (chart of accounts)
 - Transactions / journal entries
 - Reports
 - Settings

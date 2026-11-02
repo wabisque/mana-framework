@@ -46,12 +46,12 @@ Mana was reset on 2026-10-05 to be rebuilt modularly. What exists today:
 ## Added since (outline)
 
 Each of these has its full description in its log entry.
-- **Router** (`src/router/`, `#router`) — `createRouter`, `Router` (an app plugin), `<RouterView>`, `<RouterLink>`, `useRouter()`/`useRoute()`; route compiling and matching in `internal/router.ts`. Laravel-style `{param}` routes with `where`, names and `router.url()`, guards and named middleware, nested routes, lazy route components. See [C5](decisions.md#c5--c6--routing-step-1-provideinject-and-dynamic-components), [C11](decisions.md#c11--nested-routes-and-the-current-section), [C13](decisions.md#c13--lazy-route-components).
+- **Router** (`src/router/`, `#router`) — `createRouter`, `Router` (an app plugin), `<RouterView>`, `<RouterLink>`, `useRouter()`/`useRoute()`; route compiling and matching in `internal/router.ts`. Laravel-style `{param}` routes with `where`, names and `router.url()`, guards and named middleware, nested routes, lazy route components, `router.is()`, and `<RouterView keep-alive>`. See [C5](decisions.md#c5--c6--routing-step-1-provideinject-and-dynamic-components), [C11](decisions.md#c11--nested-routes-and-the-current-section), [C13](decisions.md#c13--lazy-route-components).
 - **provide/inject** (`internal/injection.ts`) — typed keys that hold their own values per scope; `app.provide()`, `app.use()`, `app.runWithContext()`. See C5/C6, step 1.
 - **Stores** (`src/store/`, `#store`) — `defineStore`, `createStores()` (`StoreRegistry`, an app plugin), `StoreInstance`; persistence in `internal/persistence.ts`; `readonly()`. See C6, steps 1–4.
 - **App events** (`src/event/`, `#event`) — `createEvents()` (`EventBus`, an app plugin), `eventKey()`, `useEvents()`. See C6, step 5.
-- **Artefacts** — `<Slot>`, `<Template>`, `<Component :is>` (`DynamicEntity`) and `<Teleport>` (`TeleportEntity`), written in PascalCase and resolved before native elements and components. See C1, C5/C6 step 1, C7, C9.
-- **Lifecycle and data** — `onMounted()`/`onUnmounted()` (`internal/lifecycle.ts`, run by `Entity.settle()`), `resource()` (`reactivity/Resource.ts`). See R12, R14.
+- **Artefacts** — `<Slot>`, `<Template>`, `<Component :is>` (`DynamicEntity`), `<Teleport>` (`TeleportEntity`) and `<KeepAlive>` (`KeepAliveEntity`, with `KeepAliveCache`), written in PascalCase and resolved before native elements and components. See C1, C5/C6 step 1, C7, C9, [C14](decisions.md#c14--keeping-a-page-alive).
+- **Lifecycle and data** — `onMounted()`/`onUnmounted()` (`internal/lifecycle.ts`, run by `Entity.settle()`), `onActivated()`/`onDeactivated()` for kept pages (run by `Entity.activate()`/`deactivate()`), `resource()` (`reactivity/Resource.ts`). See R12, R14, C14.
 - **SVG** — `isSvgTag()` and `SVG_TAGS` in `internal/element.ts`; the render scope carries `svg`. See R13.
 - **Typed sets** — `setOf()`, `isMember()` and `unreachable()` in `internal/core.ts`, used wherever a fixed list of names is switched over.
 

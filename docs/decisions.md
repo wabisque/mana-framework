@@ -513,17 +513,25 @@ Vue 3's rules. Everything on a component's tag that isn't a declared prop passes
 - **Once:** a loaded component is kept per route; navigations needing it meanwhile share the request; one overtaken by a newer navigation still keeps what it loaded.
 - **Failures:** a failed load cancels the navigation (a cancelled back or forward puts the URL back) and goes to `router.onError((error, to) => …)`, or is logged without a handler; the next visit tries again.
 - **`route.components`:** the chain's components by the same index; `<RouterView>` shows `route.components[depth]`. Only a location from `resolve()` can hold `null` there, for a page not loaded yet.
-- **Ledger:** every page in `routes.ts` is lazy; `AppLayout`, which frames every signed-in page, comes with the app.
+- **Ledger:** every page in `routes.ts` is lazy but Sign in, which comes with the app (Wesley), as `AppLayout`, which frames every signed-in page, does.
 - Verified with 16 checks (`lazy.mjs`) and every earlier suite.
 
 ### C14 — Keeping a page alive
-*Decided 2026-11-01; being built.*
+*Decided and built 2026-11-01; revised the same day.*
 
-Surfaced by the dashboard, which loses its period and figures when you leave and come back.
-- **Form:** a `<KeepAlive>` artefact around `<RouterView>` or a `<Component :is>`: `<KeepAlive include="Dashboard" :max="5"><RouterView /></KeepAlive>`. The nearest dynamic component inside keeps the pages it leaves instead of destroying them. Pages are picked by component name (`include`, `exclude`); `max` drops the least recently used.
-- Weighed: Vue's slot form (`<RouterView #default="{ Component }"><KeepAlive><Component :is="Component" /></KeepAlive></RouterView>`, which needs destructured slot props); a `keepAlive: true` route flag (router-only); keeping the page's state in a store instead.
-- **While hidden:** a kept page keeps running (its effects and resources); `onActivated()` and `onDeactivated()` let it react, refreshing its figures on return, say.
+Surfaced by the dashboard, which lost its period and figures when you left and came back.
+- **First version:** a `<KeepAlive include exclude max>` artefact around `<RouterView>`, reaching the `<Component :is>` inside it through provide/inject. *Revised (Wesley):* its props then described pages it never saw directly, through how `<RouterView>` happens to be built; keeping pages belongs to `<RouterView>`, controlled by its own props.
+- **`<RouterView keep-alive>`:** `keep-alive="dashboard, accounts.*, /settings*"` picks pages as Laravel's `routeIs()` and `is()` do — an entry starting with `/` matches the path, any other the route name, `*` a wildcard (so `/settings/*` doesn't match `/settings`) — so unnamed routes can be kept too; a bare `keep-alive` keeps every page, `false` none. `:max` caps how many, the page showing included. It's bound: pages a new value doesn't pick are dropped. Each `<RouterView>` decides for itself. Internally it's `<KeepAlive>` around its `<Component :is>`, with a test that checks which route each page was last shown for.
+- Weighed: picking by route name only (unnamed routes can't be named); by component name; a `keepAlive: true` flag on the route; a function on the prop; a meta key.
+- **`router.is(...patterns)`:** the same matcher (`routeIs()` in `internal/router.ts`) for the current route, reactive.
+- **`<KeepAlive>`:** only a single `<Component :is>` written directly inside it (anything else warns and keeps nothing); `include` and `exclude` take component names (a list or an array) or a test given the component; `max` drops the least recently shown, the one showing counted. What its component passes on (C10) goes to the `<Component :is>`, and it counts as a single root. As in Vue, which takes one child, since only something that replaces something else in the same place needs keeping.
+- Weighed: Vue's slot form (needs destructured slot props); every direct child that switches (several `<Component :is>`, `m-if` chains between components), each with its own cache — left for later.
+- **How:** `KeepAliveCache` holds the components put away, by definition, least recently shown first. Leaving a kept component moves its entities into a document fragment and keeps its scope; showing it again takes it from the cache (before the one leaving is put away, so that can't drop it) and mounts it back.
+- **While hidden:** a kept page keeps running (its effects and resources follow changes); a kept layout keeps following the route, so its child page is rebuilt on return. `onActivated()` runs when a kept page first mounts and each time it comes back, `onDeactivated()` when it's put away or unmounted while showing — for the page and every component in it, inner ones first (`Entity.activate()`/`deactivate()`); a component built later inside a showing kept page hears `onActivated()` right after `onMounted()` (it injects the `KeepAliveKeptTree`).
 - Weighed: pausing a hidden page's effects and catching up on return (newer ground, more to build).
+- **Not yet:** a `<Teleport>` inside a kept page leaves its content at the target while the page is put away.
+- **Ledger:** `AppLayout` has `<RouterView keep-alive="dashboard" />`; the dashboard (now named `Dashboard`) reloads its figures in the background on return, dimmed until they arrive.
+- Verified with 29 checks (`keepalive.mjs`), 3 more in `ledger-dashboard.mjs`, and every earlier suite.
 
 ---
 

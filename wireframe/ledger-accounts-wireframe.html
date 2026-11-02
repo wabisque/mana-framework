@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger — accounts wireframe</title>
+<style>
+  :root {
+    --page: #EEF0F3;
+    --paper: #FFFFFF;
+    --ink: #1C2128;
+    --muted: #5B6573;
+    --line: #B8C0CC;
+    --line-soft: #DDE2E9;
+    --fill: #E6E9EE;
+    --note: #2B59E0;
+    --note-soft: #EAF0FE;
+    --danger: #B42318;
+    --danger-soft: #FDECEA;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--font); -webkit-text-size-adjust: 100%; }
+  :focus-visible { outline: 2px solid var(--note); outline-offset: 2px; }
+
+  /* ---------- wireframe controls (tooling, not part of the design) ---------- */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
+    padding: 12px 20px; background: var(--paper); border-bottom: 1.5px dashed var(--line); font-size: 13px;
+  }
+  .controls-title { margin: 0; font-weight: 700; color: var(--muted); }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .ctl-label { color: var(--muted); }
+  .seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .seg .opt + .opt { border-left: 1.5px solid var(--ink); }
+  .opt { position: relative; display: block; }
+  .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg .opt span { display: block; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .seg .opt input:checked + span { background: var(--ink); color: #fff; }
+  .seg .opt input:focus-visible + span { outline: 2px solid var(--note); outline-offset: -3px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .check input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
+
+  /* ---------- stage ---------- */
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; max-width: 1380px; margin: 0 auto; padding: 24px 20px 48px; align-items: start; }
+  body.no-notes .stage { grid-template-columns: minmax(0, 1fr); max-width: 1060px; }
+  .frame { position: relative; background: var(--paper); border: 1.5px solid var(--ink); min-width: 0; overflow: hidden; }
+  .chrome { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1.5px solid var(--ink); }
+  .url { min-width: 180px; padding: 2px 14px; border: 1.5px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; }
+
+  /* ---------- app shell (as on the dashboard) ---------- */
+  .app { position: relative; display: flex; flex-direction: column; min-height: 720px; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1.5px solid var(--line); }
+  .logo-ph {
+    width: 28px; height: 28px; border: 1.5px solid var(--ink);
+    background:
+      linear-gradient(to top right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px)),
+      linear-gradient(to bottom right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px));
+  }
+  .brand { font-weight: 700; }
+  .spacer { flex: 1; }
+  .user { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+  .muted { color: var(--muted); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 3px;
+    background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none;
+  }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .btn.danger.primary { background: var(--danger); color: #fff; }
+  .link-button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .link-button.danger { color: var(--danger); }
+  .body { display: flex; flex: 1; min-width: 0; }
+  .nav { flex: none; width: 200px; padding: 16px 10px; border-right: 1.5px solid var(--line); }
+  .nav ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .nav a { display: block; padding: 7px 10px; border-radius: 3px; color: var(--ink); text-decoration: none; font-size: 14px; }
+  .nav a[aria-current] { background: var(--fill); font-weight: 700; }
+  .menu { display: none; }
+  main.content { flex: 1; min-width: 0; padding: 20px; }
+  .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; }
+  .page-head h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+  .card { position: relative; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); min-width: 0; margin-bottom: 16px; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .card-head h2 { margin: 0; font-size: 15px; }
+  .alert { margin-bottom: 16px; padding: 10px 12px; border: 1.5px solid var(--danger); border-radius: 3px; background: var(--danger-soft); font-size: 14px; }
+  .skeleton { display: block; border-radius: 3px; background: var(--fill); }
+
+  /* ---------- accounts list ---------- */
+  .search { width: min(100%, 240px); height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 3px; font: inherit; font-size: 14px; }
+  .list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: -4px 0 16px; font-size: 14px; }
+  .banner {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+    margin-bottom: 16px; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--fill); font-size: 14px;
+  }
+  .banner p { margin: 0; max-width: 62ch; }
+  .total { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; border-bottom: 1.5px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  td a { color: var(--ink); text-underline-offset: 2px; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.code { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* The same columns in every type's card, so they line up down the page. */
+  table.accounts { table-layout: fixed; min-width: 520px; }
+  table.accounts .c-code { width: 72px; }
+  table.accounts .c-sub { width: 26%; }
+  table.accounts .c-balance { width: 22%; }
+  .base { display: block; font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; font-size: 11px; font-weight: 600; color: var(--muted); vertical-align: 1px; }
+  tr.archived td { color: var(--muted); }
+  tr.archived td a { color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  .empty { padding: 24px 8px; text-align: center; color: var(--muted); }
+
+  /* ---------- account page ---------- */
+  .back { display: inline-block; margin-bottom: 8px; color: var(--ink); font-size: 14px; font-weight: 600; text-underline-offset: 2px; }
+  .meta { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+  .balance { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .placeholder-row td { padding: 28px 8px; text-align: center; color: var(--muted); border: 2px dashed var(--line); }
+
+  /* ---------- dialog (C15 decides how it's built) ---------- */
+  .scrim { position: absolute; inset: 0; z-index: 5; display: grid; place-items: start center; padding: 56px 16px 16px; background: rgba(28, 33, 40, .45); }
+  .dialog { width: min(100%, 480px); border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1.5px solid var(--line); }
+  .dialog-head h2 { margin: 0; font-size: 17px; }
+  .close { width: 28px; height: 28px; border: 0; border-radius: 3px; background: none; color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
+  .dialog-body { padding: 14px 16px 4px; }
+  .dialog-body > p { margin: 0 0 14px; font-size: 14px; }
+  .dialog-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1.5px solid var(--line); }
+  .field { display: grid; gap: 6px; margin-bottom: 14px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label, .label { font-size: 14px; font-weight: 600; }
+  input[type="text"], select, textarea {
+    width: 100%; height: 40px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 3px;
+    background: #fff; color: var(--ink); font: inherit; font-size: 14px;
+  }
+  textarea { height: 72px; padding: 8px 12px; resize: vertical; }
+  input:disabled, select:disabled { background: var(--fill); color: var(--muted); }
+  input[aria-invalid="true"] { border-color: var(--danger); }
+  .hint { margin: 0; color: var(--muted); font-size: 13px; }
+  .error { margin: 0; color: var(--danger); font-size: 13px; }
+  .notice { margin: 0 0 14px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--fill); font-size: 13px; }
+
+  /* ---------- annotation layer ---------- */
+  .notes { position: sticky; top: 16px; padding: 16px; border: 1.5px dashed var(--note); background: var(--note-soft); font-size: 14px; }
+  .notes h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--note); }
+  .notes p { margin: 0 0 8px; }
+  .notes p:last-child { margin-bottom: 0; }
+
+  @media (max-width: 1100px) {
+    .stage { grid-template-columns: minmax(0, 1fr); }
+    .notes { position: static; }
+    .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* On a phone the sidebar is a drawer behind the Menu button (D1), and the dialog fills the screen. */
+  @media (max-width: 640px) {
+    .controls { padding: 12px 16px; }
+    .ctl { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+    .seg { max-width: 100%; min-width: 0; overflow-x: auto; }
+    .menu { display: inline-flex; }
+    .nav { display: none; }
+    main.content { padding: 16px; }
+    .search { width: 100%; }
+    .scrim { padding: 0; }
+    .dialog { width: 100%; min-height: 100%; border: 0; border-radius: 0; }
+    .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="controls" id="controls" role="group" aria-label="Wireframe controls">
+  <p class="controls-title">Wireframe controls</p>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-screen">
+    <span class="ctl-label" id="l-screen">Screen</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="screen" value="list" checked><span>Accounts</span></label>
+      <label class="opt"><input type="radio" name="screen" value="new"><span>New account</span></label>
+      <label class="opt"><input type="radio" name="screen" value="edit"><span>Edit account</span></label>
+      <label class="opt"><input type="radio" name="screen" value="archive"><span>Archive</span></label>
+      <label class="opt"><input type="radio" name="screen" value="account"><span>Account page</span></label>
+    </div>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-state">
+    <span class="ctl-label" id="l-state">List</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="state" value="populated" checked><span>Has accounts</span></label>
+      <label class="opt"><input type="radio" name="state" value="loading"><span>Loading</span></label>
+      <label class="opt"><input type="radio" name="state" value="error"><span>Couldn't load</span></label>
+    </div>
+  </div>
+
+  <label class="check"><input type="checkbox" name="review" checked> Review step open (D9)</label>
+  <label class="check"><input type="checkbox" name="used" checked> Account has transactions</label>
+  <label class="check"><input type="checkbox" name="system"> System account</label>
+  <label class="check"><input type="checkbox" name="notes" checked> Annotations</label>
+</div>
+
+<main class="stage">
+  <div class="frame">
+    <div class="chrome"><span class="url" id="url">/accounts</span></div>
+
+    <div class="app">
+      <header class="topbar">
+        <button type="button" class="btn small menu" aria-expanded="false" aria-controls="nav">Menu</button>
+        <div class="logo-ph" aria-hidden="true"></div>
+        <span class="brand">Ledger</span>
+        <div class="spacer"></div>
+        <div class="user"><span>Ama Mensah</span><span class="muted">Mensah &amp; Sons Trading</span></div>
+        <button type="button" class="btn small">Sign out</button>
+      </header>
+
+      <div class="body">
+        <nav class="nav" id="nav" aria-label="Main">
+          <ul>
+            <li><a href="#">Dashboard</a></li>
+            <li><a href="#" aria-current="page">Accounts</a></li>
+            <li><a href="#">Transactions</a></li>
+            <li><a href="#">Reports</a></li>
+            <li><a href="#">Settings</a></li>
+          </ul>
+        </nav>
+
+        <!-- ===== Accounts list (G1–G3, G5, G8, G10) ===== -->
+        <main class="content" id="list-screen">
+          <div class="page-head">
+            <h1>Accounts</h1>
+            <div class="spacer"></div>
+            <input class="search" id="search" type="search" placeholder="Search by name or code" aria-label="Search accounts">
+            <button type="button" class="btn primary" data-goto="new">New account</button>
+          </div>
+
+          <div class="list-tools">
+            <label class="check"><input type="checkbox" id="show-archived"> Show archived</label>
+          </div>
+
+          <!-- While the dashboard's "Review your chart of accounts" step is open (D9, G10). -->
+          <div class="banner" id="review-banner" role="status">
+            <p>Ledger started you off with a chart of accounts for a small business. Look through it: rename or add what you need, and archive what you won't use.</p>
+            <button type="button" class="btn small" id="done-reviewing">Done reviewing</button>
+          </div>
+
+          <div id="groups" data-part="populated"></div>
+
+          <div data-part="loading" hidden aria-busy="true" aria-label="Loading the accounts">
+            <div class="card"><span class="skeleton" style="width:30%;height:14px"></span><span class="skeleton" style="width:100%;height:120px;margin-top:12px"></span></div>
+            <div class="card"><span class="skeleton" style="width:25%;height:14px"></span><span class="skeleton" style="width:100%;height:90px;margin-top:12px"></span></div>
+          </div>
+
+          <div data-part="error" hidden>
+            <div class="alert" role="alert">We couldn't load your accounts. <button type="button" class="link-button">Try again</button>.</div>
+          </div>
+        </main>
+
+        <!-- ===== One account (G9) ===== -->
+        <main class="content" id="account-screen" hidden>
+          <a href="#" class="back" data-goto="list">← Accounts</a>
+          <div class="page-head">
+            <div>
+              <h1>GCB current account <span class="tag">1010</span></h1>
+              <p class="meta">Asset · Cash and bank · Ghanaian cedi</p>
+            </div>
+            <div class="spacer"></div>
+            <button type="button" class="btn" data-goto="edit">Edit</button>
+            <button type="button" class="btn" data-goto="archive">Archive</button>
+          </div>
+
+          <div class="grid-2">
+            <section class="card" aria-labelledby="balance-title">
+              <div class="card-head"><h2 id="balance-title">Balance today</h2></div>
+              <div class="balance">GH₵ 25,668.75</div>
+            </section>
+            <section class="card" aria-labelledby="about-title">
+              <div class="card-head"><h2 id="about-title">Description</h2></div>
+              <p style="margin:0">Main operating account. Card and transfer sales land here.</p>
+            </section>
+          </div>
+
+          <!-- Placeholder until Transactions exists (G9). -->
+          <section class="card" aria-labelledby="entries-title">
+            <div class="card-head"><h2 id="entries-title">Entries</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">Date</th><th scope="col">Reference</th><th scope="col">Description</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Balance</th></tr></thead>
+                <tbody><tr class="placeholder-row"><td colspan="5">The entries that moved this account, with a running balance, will show here once Transactions is built.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <!-- ===== New / edit account dialog (G4, G5, G7) ===== -->
+      <div class="scrim" id="account-dialog" hidden>
+        <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+          <div class="dialog-head">
+            <h2 id="dialog-title">New account</h2>
+            <button type="button" class="close" aria-label="Close" data-goto="list">×</button>
+          </div>
+          <form class="dialog-body" novalidate>
+            <!-- Shown when the account has transactions (G4) or is the system's own (G5). -->
+            <p class="notice" id="locked-notice" hidden>This account has transactions, so its type, sub-type and currency can't change.</p>
+            <p class="notice" id="system-notice" hidden>Ledger uses this account itself: it can be renamed, but not archived or deleted.</p>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="f-type">Type</label>
+                <select id="f-type">
+                  <option value="asset">Asset</option>
+                  <option value="liability">Liability</option>
+                  <option value="equity">Equity</option>
+                  <option value="income">Income</option>
+                  <option value="expense">Expense</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-sub">Sub-type</label>
+                <select id="f-sub"></select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="f-name">Name</label>
+              <input id="f-name" type="text" aria-describedby="f-name-error">
+              <p class="error" id="f-name-error" hidden>Enter the account's name.</p>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="f-code">Code <span class="muted" style="font-weight:400">(optional)</span></label>
+                <input id="f-code" type="text" inputmode="numeric" aria-describedby="f-code-hint">
+                <p class="hint" id="f-code-hint">Next free in Assets: <button type="button" class="link-button" id="use-code">1040</button></p>
+              </div>
+              <!-- Assets and liabilities only (G7); fixed once used. -->
+              <div class="field" id="currency-field">
+                <label for="f-currency">Currency</label>
+                <select id="f-currency">
+                  <option value="GHS" selected>Ghanaian cedi (GH₵)</option>
+                  <option value="NGN">Nigerian naira (₦)</option>
+                  <option value="USD">US dollar ($)</option>
+                  <option value="EUR">Euro (€)</option>
+                  <option value="GBP">Pound sterling (£)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="f-description">Description <span class="muted" style="font-weight:400">(optional)</span></label>
+              <textarea id="f-description"></textarea>
+            </div>
+          </form>
+          <div class="dialog-foot">
+            <!-- Edit only: Delete for an unused account, Archive for a used one, neither for a system account (G5). -->
+            <button type="button" class="link-button danger" id="retire" data-goto="archive" hidden>Archive account</button>
+            <div class="spacer"></div>
+            <button type="button" class="btn" data-goto="list">Cancel</button>
+            <button type="button" class="btn primary" id="save">Add account</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===== Archive (or delete) confirmation (G5) ===== -->
+      <div class="scrim" id="archive-dialog" hidden>
+        <section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="archive-title" aria-describedby="archive-text">
+          <div class="dialog-head">
+            <h2 id="archive-title">Archive Furniture and fittings?</h2>
+            <button type="button" class="close" aria-label="Close" data-goto="list">×</button>
+          </div>
+          <div class="dialog-body">
+            <p id="archive-text">It'll be hidden from your accounts and from account pickers. Its entries stay in your history and reports, and you can restore it from Show archived.</p>
+          </div>
+          <div class="dialog-foot">
+            <div class="spacer"></div>
+            <button type="button" class="btn" data-goto="list">Cancel</button>
+            <button type="button" class="btn danger primary" id="archive-confirm">Archive</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes" id="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">Open questions on this screen</h2>
+    <p>None: G1–G10 are decided (see docs/roadmap.md).</p>
+    <p>How the dialog is built — focus kept inside, Escape to close, focus returned, the page behind inert — is C15, a framework problem still open.</p>
+  </aside>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  const state = { screen: 'list', state: 'populated', review: true, used: true, system: false, notes: true, archived: false, query: '' };
+
+  /* ---------- the chart of accounts, as the template starts it (G10), with sample balances ---------- */
+
+  const TYPES = {
+    asset: { label: 'Assets', one: 'Asset', subs: ['Cash and bank', 'Receivables', 'Inventory', 'Fixed assets', 'Other assets'] },
+    liability: { label: 'Liabilities', one: 'Liability', subs: ['Payables', 'Credit card', 'Tax', 'Loans', 'Other liabilities'] },
+    equity: { label: 'Equity', one: 'Equity', subs: ["Owner's equity", 'Retained earnings', 'Other equity'] },
+    income: { label: 'Income', one: 'Income', subs: ['Operating income', 'Other income'] },
+    expense: { label: 'Expenses', one: 'Expense', subs: ['Cost of sales', 'Operating expenses', 'Other expenses'] },
+  };
+
+  // Balances in pesewas, positive on each type's normal side (G8); income and expenses for the year so far.
+  // They balance: assets = liabilities + equity + income − expenses. Cash and bank, receivables and
+  // payables match the dashboard's figures.
+  const ACCOUNTS = [
+    ['1000', 'Cash on hand', 'asset', 'Cash and bank', 215000],
+    ['1010', 'GCB current account', 'asset', 'Cash and bank', 2566875],
+    ['1020', 'MTN Mobile Money', 'asset', 'Cash and bank', 850000],
+    ['1030', 'Ecobank USD account', 'asset', 'Cash and bank', 600000, { currency: 'USD', amount: 50000 }],
+    ['1100', 'Accounts receivable', 'asset', 'Receivables', 1842000, { system: true }],
+    ['1200', 'Inventory', 'asset', 'Inventory', 3860000],
+    ['1500', 'Equipment', 'asset', 'Fixed assets', 6000000],
+    ['1510', 'Furniture and fittings', 'asset', 'Fixed assets', 420000],
+    ['1520', 'Delivery van (sold)', 'asset', 'Fixed assets', 0, { archived: true }],
+    ['2000', 'Accounts payable', 'liability', 'Payables', 791550, { system: true }],
+    ['2100', 'VAT payable', 'liability', 'Tax', 312000],
+    ['2110', 'PAYE and SSNIT payable', 'liability', 'Tax', 186000],
+    ['2500', 'Bank loan', 'liability', 'Loans', 2000000],
+    ['3000', "Owner's equity", 'equity', "Owner's equity", 5000000],
+    ['3100', 'Retained earnings', 'equity', 'Retained earnings', 1508790, { system: true }],
+    ['3900', 'Opening balance equity', 'equity', 'Other equity', 0, { system: true }],
+    ['4000', 'Sales', 'income', 'Operating income', 26800000],
+    ['4100', 'Service income', 'income', 'Operating income', 2746000],
+    ['4900', 'Other income', 'income', 'Other income', 200000],
+    ['5000', 'Cost of goods sold', 'expense', 'Cost of sales', 14260000],
+    ['6000', 'Rent', 'expense', 'Operating expenses', 1800000],
+    ['6010', 'Salaries and wages', 'expense', 'Operating expenses', 4560000],
+    ['6020', 'Utilities', 'expense', 'Operating expenses', 1083465],
+    ['6030', 'Transport and fuel', 'expense', 'Operating expenses', 742000],
+    ['6040', 'Telephone and internet', 'expense', 'Operating expenses', 186000],
+    ['6050', 'Bank and mobile money fees', 'expense', 'Operating expenses', 98000],
+    ['6060', 'Office supplies', 'expense', 'Operating expenses', 121000],
+    ['6070', 'Repairs and maintenance', 'expense', 'Operating expenses', 240000],
+    ['6900', 'Other expenses', 'expense', 'Other expenses', 100000],
+  ].map(([code, name, type, sub, base, extra = {}]) => ({ code, name, type, sub, base, ...extra }));
+
+  const money = (amount, currency = 'GHS') => {
+    const symbol = { GHS: 'GH₵', USD: 'US$' }[currency] ?? currency;
+    return `${amount < 0 ? '−' : ''}${symbol} ${(Math.abs(amount) / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  function renderGroups() {
+    const query = state.query.trim().toLowerCase();
+    const shown = ACCOUNTS.filter(account => (state.archived || !account.archived)
+      && (!query || account.name.toLowerCase().includes(query) || account.code.includes(query)));
+
+    const cards = Object.entries(TYPES).map(([type, { label, subs }]) => {
+      const rows = shown.filter(account => account.type === type)
+        .sort((a, b) => subs.indexOf(a.sub) - subs.indexOf(b.sub) || a.code.localeCompare(b.code));
+
+      if (!rows.length) return '';
+
+      const total = rows.filter(account => !account.archived).reduce((sum, account) => sum + account.base, 0);
+
+      return `<section class="card" aria-labelledby="g-${type}">
+        <div class="card-head"><h2 id="g-${type}">${label}</h2><span class="total">${money(total)}</span></div>
+        <div class="table-wrap"><table class="accounts">
+          <thead><tr><th scope="col" class="c-code">Code</th><th scope="col">Name</th><th scope="col" class="c-sub">Sub-type</th><th scope="col" class="num c-balance">Balance</th></tr></thead>
+          <tbody>${rows.map(account => `<tr class="${account.archived ? 'archived' : ''}">
+            <td class="code">${account.code}</td>
+            <td><a href="#" data-goto="account">${account.name}</a>${account.system ? '<span class="tag">System</span>' : ''}${account.archived ? '<span class="tag">Archived</span> <button type="button" class="link-button" style="font-size:13px">Restore</button>' : ''}</td>
+            <td>${account.sub}</td>
+            <td class="num">${account.currency ? `${money(account.amount, account.currency)}<span class="base">${money(account.base)}</span>` : money(account.base)}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </section>`;
+    }).join('');
+
+    $('#groups').innerHTML = cards || `<div class="card empty">No accounts match “${state.query}”.</div>`;
+  }
+
+  /* ---------- the dialog ---------- */
+
+  function renderDialog() {
+    const editing = state.screen === 'edit';
+    const locked = editing && state.used;
+    const system = editing && state.system;
+    const type = editing ? (system ? 'asset' : 'asset') : $('#f-type').value;
+
+    $('#dialog-title').textContent = editing ? 'Edit account' : 'New account';
+    $('#save').textContent = editing ? 'Save' : 'Add account';
+    $('#locked-notice').hidden = !locked;
+    $('#system-notice').hidden = !system;
+
+    if (editing) {
+      $('#f-type').value = 'asset';
+      $('#f-name').value = system ? 'Accounts receivable' : 'Furniture and fittings';
+      $('#f-code').value = system ? '1100' : '1510';
+      $('#f-description').value = system ? '' : 'Shop counters, shelving and office furniture.';
+    } else {
+      $('#f-name').value = '';
+      $('#f-code').value = '';
+      $('#f-description').value = '';
+    }
+
+    fillSubTypes(editing ? (system ? 'Receivables' : 'Fixed assets') : null);
+
+    for (const id of ['#f-type', '#f-sub', '#f-currency']) $(id).disabled = locked;
+    $('#currency-field').hidden = !['asset', 'liability'].includes($('#f-type').value);
+    $('#f-code-hint').hidden = editing;
+
+    // Delete for an unused account, Archive for a used one, neither for a system account (G5).
+    const retire = $('#retire');
+    retire.hidden = !editing || system;
+    retire.textContent = state.used ? 'Archive account' : 'Delete account';
+  }
+
+  function fillSubTypes(selected) {
+    const type = $('#f-type').value;
+    $('#f-sub').innerHTML = TYPES[type].subs.map(sub => `<option${sub === selected ? ' selected' : ''}>${sub}</option>`).join('');
+    const next = { asset: '1040', liability: '2120', equity: '3010', income: '4010', expense: '6080' }[type];
+    $('#f-code-hint').innerHTML = `Next free in ${TYPES[type].label}: <button type="button" class="link-button" id="use-code">${next}</button>`;
+    $('#currency-field').hidden = !['asset', 'liability'].includes(type);
+  }
+
+  /* ---------- screens ---------- */
+
+  function render() {
+    const { screen } = state;
+    const onAccount = screen === 'account';
+
+    $('#list-screen').hidden = onAccount;
+    $('#account-screen').hidden = !onAccount;
+    $('#account-dialog').hidden = !['new', 'edit'].includes(screen);
+    $('#archive-dialog').hidden = screen !== 'archive';
+    $('#url').textContent = onAccount ? '/accounts/1010' : '/accounts';
+
+    for (const part of $$('[data-part]')) part.hidden = part.dataset.part !== state.state;
+    $('#review-banner').hidden = !state.review || state.state !== 'populated';
+    $('#show-archived').checked = state.archived;
+
+    // The archive confirmation says delete for an account with no transactions (G5).
+    $('#archive-title').textContent = `${state.used ? 'Archive' : 'Delete'} Furniture and fittings?`;
+    $('#archive-text').textContent = state.used
+      ? "It'll be hidden from your accounts and from account pickers. Its entries stay in your history and reports, and you can restore it from Show archived."
+      : "It has no entries, so it'll be removed for good.";
+    $('#archive-confirm').textContent = state.used ? 'Archive' : 'Delete';
+
+    if (['new', 'edit'].includes(screen)) renderDialog();
+
+    document.body.classList.toggle('no-notes', !state.notes);
+    $('#notes').hidden = !state.notes;
+    renderGroups();
+  }
+
+  function go(screen) {
+    state.screen = screen;
+    $(`input[name="screen"][value="${screen}"]`).checked = true;
+    render();
+  }
+
+  $('#controls').addEventListener('change', event => {
+    const { name, value, checked, type } = event.target;
+    if (!(name in state)) return;
+    state[name] = type === 'checkbox' ? checked : value;
+    render();
+  });
+
+  document.addEventListener('click', event => {
+    const target = event.target.closest('[data-goto]');
+    if (target) { event.preventDefault(); go(target.dataset.goto); return; }
+    if (event.target.id === 'use-code') $('#f-code').value = event.target.textContent;
+    if (event.target.id === 'done-reviewing') { state.review = false; $('input[name="review"]').checked = false; render(); }
+  });
+
+  $('#f-type').addEventListener('change', () => fillSubTypes(null));
+  $('#search').addEventListener('input', event => { state.query = event.target.value; renderGroups(); });
+  $('#show-archived').addEventListener('change', event => { state.archived = event.target.checked; renderGroups(); });
+
+  render();
+})();
+</script>
+</body>
+</html>

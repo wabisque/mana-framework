@@ -109,7 +109,7 @@ export default class DynamicEntity extends ArtefactEntity implements KeepAliveKe
     });
   }
 
-  // Whether a target this entity keeps is showing (KeptTree).
+  // Whether a target this entity keeps is showing (KeepAliveKeptTree).
   get active() {
     return this.activated;
   }
@@ -209,9 +209,8 @@ export default class DynamicEntity extends ArtefactEntity implements KeepAliveKe
 
   // Builds the new target in a scope of its own and puts it before the anchor, if that's mounted; or, for
   // one the <KeepAlive> kept, puts it back as it was. Either way, a kept target hears it's shown
-  // (onActivated()) once it's in the page.
-  // What's inside learns which entity keeps it (KeptTree), so a component built later, while the target
-  // shows, hears it's shown too.
+  // (onActivated()) once it's in the page. What's inside learns which entity keeps it (KeepAliveKeptTree),
+  // so a component built later, while the target shows, hears it's shown too.
   private show(target: Component | string | null, usage: ComponentUsage & TagUsage, scope: RenderScope, inherited: readonly InheritedParameters[]) {
     // Taken from the cache before the current target is put away, so putting it away can't drop it.
     const kept = target != null && typeof target != "string" ? this.cache?.take(target) ?? null : null;

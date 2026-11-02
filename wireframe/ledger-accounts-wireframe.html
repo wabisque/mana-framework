@@ -123,7 +123,9 @@
   .placeholder-row td { padding: 28px 8px; text-align: center; color: var(--muted); border: 2px dashed var(--line); }
 
   /* ---------- the account form, a page (G4) ---------- */
-  .account-form { max-width: 600px; }
+  .account-form .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+  .account-form .f-name { grid-column: span 2; }
+  .account-form .f-name.wide { grid-column: 1 / -1; }
   .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 
   /* ---------- the archive confirmation, a dialog (C15) ---------- */
@@ -172,6 +174,8 @@
     .scrim { padding: 0; }
     .dialog { width: 100%; min-height: 100%; border: 0; border-radius: 0; }
     .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .account-form .form-grid { grid-template-columns: minmax(0, 1fr); }
+    .account-form .f-name { grid-column: auto; }
   }
 </style>
 </head>
@@ -307,7 +311,8 @@
           <p class="notice" id="locked-notice" hidden>This account has transactions, so its type, sub-type and currency can't change.</p>
           <p class="notice" id="system-notice" hidden>Ledger uses this account itself: it can be renamed, but not archived or deleted.</p>
 
-          <div class="field-row">
+          <!-- Laid out like the journal form: type, sub-type and code; the name and the currency; the description. -->
+          <div class="form-grid">
             <div class="field">
               <label for="f-type">Type</label>
               <select id="f-type">
@@ -322,19 +327,15 @@
               <label for="f-sub">Sub-type</label>
               <select id="f-sub"></select>
             </div>
-          </div>
-
-          <div class="field">
-            <label for="f-name">Name</label>
-            <input id="f-name" type="text" aria-describedby="f-name-error">
-            <p class="error" id="f-name-error" hidden>Enter the account's name.</p>
-          </div>
-
-          <div class="field-row">
             <div class="field">
               <label for="f-code">Code <span class="muted" style="font-weight:400">(optional)</span></label>
               <input id="f-code" type="text" inputmode="numeric" aria-describedby="f-code-hint">
               <p class="hint" id="f-code-hint">Next free in Assets: <button type="button" class="link-button" id="use-code">1040</button></p>
+            </div>
+            <div class="field f-name" id="name-field">
+              <label for="f-name">Name</label>
+              <input id="f-name" type="text" aria-describedby="f-name-error">
+              <p class="error" id="f-name-error" hidden>Enter the account's name.</p>
             </div>
             <!-- Assets and liabilities only (G7); fixed once used. -->
             <div class="field" id="currency-field">
@@ -354,11 +355,8 @@
             <textarea id="f-description"></textarea>
           </div>
             <div class="form-foot">
-              <button type="button" class="btn primary" id="save">Add account</button>
+              <button type="button" class="btn primary" id="save">Save account</button>
               <button type="button" class="btn" id="form-cancel" data-goto="list">Cancel</button>
-              <div class="spacer"></div>
-              <!-- Edit only: Delete for an unused account, Archive for a used one, neither for a system account (G5). -->
-              <button type="button" class="link-button danger" id="retire" data-goto="archive" hidden>Archive account</button>
             </div>
           </form>
         </main>
@@ -387,7 +385,8 @@
   <aside class="notes" id="notes" aria-labelledby="notes-title">
     <h2 id="notes-title">Open questions on this screen</h2>
     <p>None: G1–G10 are decided (see docs/roadmap.md).</p>
-    <p>New account and Edit are pages (<code>/accounts/new</code>, <code>/accounts/{id}/edit</code>), like the journal form in Transactions (G4, revised 2026-11-02). Saving goes to the account's page; Cancel goes back.</p>
+    <p>New account and Edit are pages (<code>/accounts/new</code>, <code>/accounts/{id}/edit</code>) that look and work like the journal form in Transactions (G4, revised 2026-11-02): a full-width card with its fields in a grid, "Edit &lt;name&gt;", Save account or Save changes. Saving goes to the account's page; Cancel goes back.</p>
+    <p>Archive and Delete are on the account's page only, as Delete is on an entry's page.</p>
     <p>Archive and Delete still confirm in a dialog (C15), as deleting an entry does.</p>
   </aside>
 </main>
@@ -489,8 +488,8 @@
     const system = editing && state.system;
     const type = editing ? (system ? 'asset' : 'asset') : $('#f-type').value;
 
-    $('#dialog-title').textContent = editing ? 'Edit account' : 'New account';
-    $('#save').textContent = editing ? 'Save' : 'Add account';
+    $('#dialog-title').textContent = editing ? `Edit ${system ? 'Accounts receivable' : 'Furniture and fittings'}` : 'New account';
+    $('#save').textContent = editing ? 'Save changes' : 'Save account';
     $('#locked-notice').hidden = !locked;
     $('#system-notice').hidden = !system;
 
@@ -511,10 +510,6 @@
     $('#currency-field').hidden = !['asset', 'liability'].includes($('#f-type').value);
     $('#f-code-hint').hidden = editing;
 
-    // Delete for an unused account, Archive for a used one, neither for a system account (G5).
-    const retire = $('#retire');
-    retire.hidden = !editing || system;
-    retire.textContent = state.used ? 'Archive account' : 'Delete account';
   }
 
   function fillSubTypes(selected) {
@@ -523,6 +518,7 @@
     const next = { asset: '1040', liability: '2120', equity: '3010', income: '4010', expense: '6080' }[type];
     $('#f-code-hint').innerHTML = `Next free in ${TYPES[type].label}: <button type="button" class="link-button" id="use-code">${next}</button>`;
     $('#currency-field').hidden = !['asset', 'liability'].includes(type);
+    $('#name-field').classList.toggle('wide', !['asset', 'liability'].includes(type));
   }
 
   /* ---------- screens ---------- */

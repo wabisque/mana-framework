@@ -66,8 +66,14 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
     semicolon(stage, token) {
       stage.semicolon(token);
     },
+    spread(stage, token) {
+      stage.spread(token);
+    },
     string(stage, token) {
       stage.operand(token);
+    },
+    template(stage, token) {
+      stage.template(token);
     },
     terminator(stage, token) {
       stage.terminate(token);

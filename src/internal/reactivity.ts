@@ -17,6 +17,9 @@ import type {
   WatchStop,
 } from "#reactivity";
 
+// The onCleanup() of the watch callback that's running, for onWatcherCleanup().
+let activeCleanup: WatchCleanup | null = null;
+
 export function computed<TValue>(getter: () => TValue) {
   return new Computed(getter);
 }
@@ -102,7 +105,15 @@ export function watch(source: WatchSource<unknown> | readonly WatchSource<unknow
       clean();
       const onCleanup: WatchCleanup = undo => void (cleanup = undo);
 
-      Reflect.apply(callback, undefined, [value, first ? undefined : last, onCleanup]);
+      const outer = activeCleanup;
+
+      activeCleanup = onCleanup;
+
+      try {
+        Reflect.apply(callback, undefined, [value, first ? undefined : last, onCleanup]);
+      } finally {
+        activeCleanup = outer;
+      }
 
       if(once)
         stop();
@@ -114,6 +125,17 @@ export function watch(source: WatchSource<unknown> | readonly WatchSource<unknow
     runner.dispose();
 
   return stop;
+}
+
+// Registers what to undo before the running watch callback runs again, or when its watch stops (R15) — the
+// callback's onCleanup(), without naming the parameters before it. Called while a watch callback runs,
+// before anything it awaits; anywhere else it warns, unless `failSilently`.
+//   watch(token, token => { const controller = new AbortController(); onWatcherCleanup(() => controller.abort()); … })
+export function onWatcherCleanup(cleanup: () => void, failSilently = false) {
+  if(activeCleanup)
+    activeCleanup(cleanup);
+  else if(!failSilently)
+    console.warn("[mana] onWatcherCleanup() only works while a watch callback runs, before anything it awaits.");
 }
 
 function isWatchSourceList(source: WatchSource<unknown> | readonly WatchSource<unknown>[]): source is readonly WatchSource<unknown>[] {

@@ -1,6 +1,7 @@
 import { unreachable } from "#internal/core";
 import type { ScriptBinaryOperator, ScriptPrefixOperator } from "#internal/script";
 import { batch, untrack } from "#internal/tracking";
+import type { SourceSpan } from "#parser";
 
 // The globals a template may use. Anything else outside the component's bindings is undefined, as in
 // Vue: templates see what setup() hands them, not the whole window.
@@ -126,6 +127,56 @@ export function iterationEntries(value: unknown): unknown[][] {
     return Object.keys(value).map((key, index) => [Reflect.get(value, key), key, index]);
 
   throw new TypeError(`Can't loop over ${typeof value} ${String(value)}.`);
+}
+
+// What `for…of` and an array pattern go through (R16): the value as something to iterate, read lazily as in
+// JavaScript, so a loop that stops early stops reading. A value that can't be iterated throws, naming the
+// code that gave it.
+export function iterableOf(value: unknown, node: SourceSpan): Iterable<unknown> {
+  if(typeof value == "string" || isIterable(value))
+    return value;
+
+  throw new TypeError(`${node.source.trim()} isn't iterable (at ${node.start}).`);
+}
+
+// The keys `for…in` goes through (R16): the value's enumerable string keys, inherited ones included, as in
+// JavaScript; none for null and undefined.
+export function enumerableKeys(value: unknown): string[] {
+  const keys: string[] = [];
+
+  if(value == null)
+    return keys;
+
+  for(const key in Object(value))
+    keys.push(key);
+
+  return keys;
+}
+
+// The items `...value` adds to an array or a call's arguments (R16): everything iterating it gives.
+export function spreadItems(value: unknown, node: SourceSpan): unknown[] {
+  return [...iterableOf(value, node)];
+}
+
+// `{ ...value }` (R16): copies the value's own enumerable properties, symbols included, onto `target`, as
+// JavaScript does; null and undefined copy nothing.
+export function spreadProperties(target: object, value: unknown) {
+  if(value == null)
+    return;
+
+  const source: object = Object(value);
+
+  for(const key of Reflect.ownKeys(source)) {
+    if(Object.prototype.propertyIsEnumerable.call(source, key))
+      Object.defineProperty(target, key, { value: Reflect.get(source, key), writable: true, enumerable: true, configurable: true });
+  }
+}
+
+// A value as `++` and `--` see it (R16): a BigInt stays one, anything else becomes a number.
+export function toNumeric(value: unknown): bigint | number {
+  const primitive = toPrimitive(value);
+
+  return typeof primitive == "bigint" ? primitive : Number(primitive);
 }
 
 function isIterable(value: unknown): value is Iterable<unknown> {

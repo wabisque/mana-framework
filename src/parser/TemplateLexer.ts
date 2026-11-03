@@ -15,6 +15,11 @@ import {
   isVoidHTMLTag,
   normaliseTag,
 } from "#internal/element";
+import {
+  decodeHTMLAttribute,
+  decodeHTMLText,
+  extractDecodedScript,
+} from "#internal/html";
 import { regexGroup } from "#internal/regex";
 import type {
   TemplateCustomDirective,
@@ -40,7 +45,13 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         return null;
 
       const start = cursor.index;
-      const value = ScriptParser.exec(cursor.source, { start: start + match.length, terminator: "}}" });
+      // Read as text, so its character references are decoded (R11): `{{ a &lt; b }}` compares.
+      const value = extractDecodedScript(cursor.source, {
+        start: start + match.length,
+        terminator: "}}",
+        decode: decodeHTMLText,
+        parse: (source, terminator) => ScriptParser.exec(source, { start: start + match.length, terminator }),
+      });
       const end = value.end;
       const source = cursor.source.slice(start, end);
 
@@ -179,8 +190,15 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       if(quote === "")
         throw new Error(`Values must be quoted (at ${offset}).`);
 
+      // Read as an attribute's value, so its character references are decoded first (R11), as an in-DOM
+      // template's `&amp;&amp;` must be.
       const value = quote != null
-        ? ScriptParser.exec(cursor.source, { start: offset, terminator: quote, syntax: directiveSyntax(name) })
+        ? extractDecodedScript(cursor.source, {
+          start: offset,
+          terminator: quote,
+          decode: decodeHTMLAttribute,
+          parse: (source, terminator) => ScriptParser.exec(source, { start: offset, terminator, syntax: directiveSyntax(name) }),
+        })
         : null;
       const end = value?.end ?? offset;
       const source = cursor.source.slice(start, end);
@@ -235,7 +253,9 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       if(unquoted != null)
         throw new Error(`Values must be quoted (at ${end - unquoted.length}).`);
 
-      const value = match.groups?.value ?? null;
+      const written = match.groups?.value;
+      // Decoded as the browser decodes an attribute's value (R11).
+      const value = written == null ? null : decodeHTMLAttribute(written);
 
       cursor.advance(source.length);
 
@@ -315,9 +335,10 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
 
     const source = this.cursor.source.slice(this.notch, end);
 
+    // Decoded as the browser decodes text (R11); `source` stays as written.
     this.tokens.push({
       type: "text",
-      content: source,
+      content: decodeHTMLText(source),
       source,
       start: this.notch,
       end,

@@ -4,6 +4,7 @@ import {
   branchDirective,
   directiveLabel,
 } from "#internal/directive";
+import { isHTMLWhitespace } from "#internal/html";
 import type {
   TemplateConditional,
   TemplateEndTag,
@@ -180,7 +181,7 @@ export default class TemplateStage extends Stage<TemplateExtract> {
 
     for(const node of nodes) {
       // After a branch, whitespace and comments wait: the next tag may continue the chain.
-      if(chain && (node.type == "comment" || (node.type == "text" && !node.content.trim()))) {
+      if(chain && (node.type == "comment" || (node.type == "text" && isHTMLWhitespace(node.content)))) {
         gap.push(node);
         continue;
       }

@@ -19,10 +19,12 @@ When a problem in the [roadmap](roadmap.md) is settled, it's recorded here by ID
 - [R7 — Lists](#r7--lists)
 - [R8 — Native form controls](#r8--native-form-controls)
 - [R10 — Template expressions](#r10--template-expressions)
+- [R11 — HTML entities in templates](#r11--html-entities-in-templates)
 - [R12 — Loading a page's data](#r12--loading-a-pages-data)
 - [R13 — SVG](#r13--svg)
 - [R14 — Lifecycle hooks](#r14--lifecycle-hooks)
 - [R15 — Watching a change](#r15--watching-a-change)
+- [R16 — More of JavaScript](#r16--more-of-javascript)
 
 **Components and app structure**
 - [C1 (partial) — Lookup order](#c1-partial--lookup-order)
@@ -42,6 +44,7 @@ When a problem in the [roadmap](roadmap.md) is settled, it's recorded here by ID
 - [C9 — Slots](#c9--slots)
 - [C10 — Attribute fallthrough](#c10--attribute-fallthrough)
 - [C11 — Nested routes and the current section](#c11--nested-routes-and-the-current-section)
+- [C12 — Typed object and array props](#c12--typed-object-and-array-props)
 - [C13 — Lazy route components](#c13--lazy-route-components)
 - [C14 — Keeping a page alive](#c14--keeping-a-page-alive)
 - [C15 — Dialogs](#c15--dialogs)
@@ -225,6 +228,8 @@ The concepts carry over from the earlier drafts: signals, effects, computed valu
   - Template expressions evaluate to `unknown`, and each use narrows the value itself. `defineComponent` was first set aside here; it arrived with C2 to type `setup()`'s props, which doesn't change templates.
 - The per-feature bindings are logged separately: `:attr` (R4), `@event` (R5), `m-if` (R6), `m-model` (R8, C4).
 
+*Closed 2026-11-03.* What R3 asked is answered by what's built: updates are fine-grained, with no virtual DOM. Each binding (a text's interpolation, an attribute, an `m-if` branch, an `m-for` row) is its own effect, so a change re-runs only the effects that read it and touches only their nodes. Handlers run inside `batch()` (R5), so what they write updates the page once; scopes clean up (R9); arrays, Maps and Sets are reactive (R7).
+
 ### R4 — Attribute bindings
 *Decided 2026-10-24.*
 
@@ -308,8 +313,19 @@ Directive values (and later interpolations) are read by an expression parser Wes
 - **Operators,** in the one precedence table with JavaScript's numbers: arithmetic `-` `*` `/` `%` `**` (`**` groups right to left via `RIGHT_TO_LEFT`), logical `&&` `||` `??` (their own `logical` node, so the right side is only evaluated, and tracked, when needed), and the prefixes `+`, `-` and `typeof` (`+` and `-` are binary or prefix by position; `typeof` arrives as a keyword and is looked up in the same table). As in JavaScript, `-a ** 2` and `??` next to `&&`/`||` without brackets are errors. Evaluation follows JavaScript's conversions (`evaluateUnary`, `arithmetic` in `internal/evaluation.ts`); mixing a BigInt with a number throws.
 - **Arrays and access:** array literals (trailing commas fine, holes not supported), computed members (`a[b]`, `ScriptComputedMember`, next to `ScriptNamedMember`), and optional chaining (`a?.b`, `a?.[b]`, `f?.()`; `?.` followed by a digit stays a conditional). A skipped chain passes a private `skipped` marker up through its members and calls, and `exec()` turns it into undefined where the chain's value is used, so `(a?.b).c` still throws and nothing after the `?.` is evaluated or tracked. Assigning to an optional chain is an error. Calls evaluate the callee before the arguments, as in JavaScript.
 - **Statements** in body code and function bodies: `return`, `let`/`const` (several declarators; a const needs a value), `if`/`else` (chains, the dangling `else` binding to the inner `if`) and blocks; `{` at the start of a statement is a block, so an object literal there needs brackets. `ScriptBody.statements` is `ScriptStatement[]`. The stage has `block`, `declaration`, `if` and `return` frames; `if` needs one token of lookahead for `else`, which `ScriptParser.refine` gives it through `stage.anticipate(token)`. Bodies and blocks get their own scope (`Environment.declare`; assigning a const or declaring twice throws), and a body gives what it returns.
-- **Not yet:** loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`, hoisting and the temporal dead zone, numeric object keys.
+- **Not yet:** loops, `try`/`catch`, `throw`, destructuring, spread, template literals, `new`, `++`/`--`, hoisting and the temporal dead zone, numeric object keys. (All but the last two are coming in with R16, decided 2026-11-03.)
 - Verified with 72 + 39 + 44 checks.
+
+### R11 — HTML entities in templates
+*Decided and built 2026-11-03.*
+
+Found 2026-10-26: `:style="'url(&quot;…&quot;)'"` kept its `&quot;`. Worse, a template read from the page's own HTML (`mount()`'s fallback) comes back from `innerHTML` with `&` written as `&amp;` and `<` as `&lt;`, so `:disabled="busy && !ok"` or `{{ a < b }}` there didn't work at all.
+- **Decoded as Vue decodes them,** wherever the browser would: static text and `{{ }}` as text; attribute values, plain props and directive values as an attribute's value, before the expression is parsed. *Rejected:* numeric references and a short table only (anything else stays literal); not decoding (write the character itself).
+- **By the browser's own parser,** so every named reference works with no table to ship: text through a `<textarea>` (RCDATA: references decoded, no elements), an attribute's value through an attribute of an inert `<template>`. Each keeps its own rules, so the legacy `&copy` in `href="/find?a=1&copy=2"` stays as written. Without a document, or with no `&`, text is left as it is.
+- **Parsing:** a value whose decoding changes nothing is parsed where it is, as before. Otherwise the decoded copy is parsed, with no terminator, since it may hold one (`:title="&quot;Save&quot;"`), and the extract ends at the original's; positions inside it count in the decoded copy. As in Vue, an interpolation with references ends at the first `}}`. A text token keeps its `source` as written; its `content` is decoded.
+- **Whitespace:** a decoded `&nbsp;` isn't whitespace: it ends an `m-if` chain, and counts as a root. `isHTMLWhitespace()` (space, tab, line feed, form feed, carriage return) replaces `trim()` in those checks.
+- **Built:** `decodeHTMLText()`, `decodeHTMLAttribute()`, `extractDecodedScript()` and `isHTMLWhitespace()` in `internal/html.ts`, used by `TemplateLexer`.
+- Verified with 15 checks (`entities.mjs`, an in-DOM template among them), in real Chromium, and every earlier suite.
 
 ### R12 — Loading a page's data
 *Decided 2026-10-31.*
@@ -346,10 +362,41 @@ Surfaced by Ledger code reacting to one change by hand: `effect()` reading the s
 - **Stopping:** it returns a function that stops it; it also stops with its scope (a component going, an `m-if` branch switching). Either way the last cleanup runs, so an answer that arrives for an old value, or after the page has gone, can be ignored (`VerifyEmail` does this).
 - **Built** on `Effect` (`watch()` in `internal/reactivity.ts`, types in `reactivity/index.ts`): the effect reads the source, then runs the rest untracked; a small disposable in the scope runs the cleanup when the scope goes. The overloads type the callback for each kind of source; the implementation takes it as any function and calls it with `Reflect.apply`, since an implementation has to accept every overload's callback.
 - A store's `$subscribe()` is now a deep watch of its state.
-- Not yet: a way to reach the cleanup without naming the old value (Vue's `onWatcherCleanup()`), so `VerifyEmail` writes `(token, _previous, onCleanup)`; a `flush` option (a watch runs with the other effects, before the batch that triggered it returns).
+- **`onWatcherCleanup(cleanup, failSilently?)`** (2026-11-03) registers a cleanup from inside a watch callback without naming the parameters before `onCleanup`; it works while the callback runs, before anything it awaits, and warns anywhere else unless `failSilently`. A watch set off inside another's callback keeps its own. `VerifyEmail` and the Transactions search use it. `effect()` has no cleanup of its own yet.
+- Not yet: a `flush` option (a watch runs with the other effects, before the batch that triggered it returns), left out since effects are synchronous (R3).
 - Verified with 26 checks (`watch.mjs`); Ledger's suites cover the five places now using it.
 
 ---
+
+### R16 — More of JavaScript
+*Decided 2026-11-03; built in three steps, the same day.*
+
+R10 settled a JavaScript subset and listed what it left out. All of it comes in, so a handler or a body reads like the JavaScript it is:
+- **Step 2:** template literals (with `${}` and nesting), `++`/`--` (prefix and postfix, onto a name or member, as assignment is), `new` (with or without arguments), and spread in calls, array literals and object literals.
+- **Step 3:** destructuring — object and array patterns, defaults, rest — in `let`/`const`, function and arrow parameters, and `m-for` aliases (`m-for="({ id, name }, i) in rows"`).
+- **Step 4:** loops (`for`, `for…of`, `for…in`, `while`, `do…while`, with `break` and `continue`), `try`/`catch`/`finally`, and `throw`.
+- *Rejected:* declaring the subset final (logic in setup() only).
+
+*Step 2, built 2026-11-03.*
+- **Template literals:** the lexer reads one whole, as it reads a string: `scriptLiteralEnd()` finds its closing backtick, skipping each `${…}` to the `}` that closes it (`closingBrace()`, which skips strings, nested literals and braces), and each expression is parsed as a value of its own. So `${ { a: 1 }.a }`, `${ '}' }` and nested literals work, and an interpolation can hold `}}` inside one. The node, `template`, has the cooked text pieces (`quasis`) and the `expressions`; values become text as JavaScript makes them (a Symbol throws). Tagged templates aren't supported. `opensArrowParameters()` skips template literals too.
+- **`++` and `--`:** an `update` kind in the operator table. Before a value it waits like a prefix (`++a ** 2` is fine); after a finished value it applies at once, since only members and calls bind tighter, so `-a++` is `-(a++)` and `a+++b` is `(a++) + b`. The target is a name or member, never an optional chain (as for `=`). Evaluating reads and writes it once, through the same object and key (`Evaluator.assign()` hands its callback a reader), so `o[k()]++` calls `k` once; a BigInt stays one, anything else becomes a number (`toNumeric()`).
+- **`new`:** a frame of its own reads the callee, members included; the first `(` turns it into a call frame marked `construct`, whose `)` places a `new` node. Anything else ends it without arguments — an operator or `?` (`closeNew()`), or whatever settles frames — so `new Date - 0` is `(new Date) - 0` and `new a.B(c).d` is a member of the new object. `new new F()()` works; `new a?.B()` and `new -A` are refused, as in JavaScript. Evaluating it takes the callee, then the arguments, and calls `Reflect.construct()`; anything but a function "isn't a constructor".
+- **Spread:** a `...` token. Where an array's element, a call's (or `new`'s) argument or an object's property starts, the frame keeps where the `...` began, and the finished item is wrapped as a `spread` (not a ScriptNode: it can't stand alone). Arrays and arguments take whatever iterating gives (`spreadItems()`; anything not iterable throws, naming the code); objects copy own enumerable keys, symbols included, with `null` and `undefined` copying nothing (`spreadProperties()`). Rest parameters come with destructuring (step 3).
+- Verified with 66 checks (`syntax-step2.mjs`) and every earlier suite. Noticed, outside R16: compound assignment (`+=`) isn't supported, and `new Date + 1` gives a number where JavaScript gives text, since `+` tries `valueOf()` first for every object.
+
+*Step 3, built 2026-11-03.*
+- **Patterns:** a `ScriptPattern` is a name, an `arrayPattern` (items, holes as null, a rest) or an `objectPattern` (properties by key, shorthand or `key: target`, a rest that's a name); any slot can take a default (`patternDefault`). They're read where they can only be patterns — a declaration's target, a parameter list, m-for's aliases — so no cover grammar is needed: a `pattern` frame reads an array or object pattern, and the same frame reads a function's parameters (`shape: "parameters"`) and m-for's bracketed aliases (`"aliases"`) as lists. A default after `=` is read like any expression in that frame. Errors as JavaScript's: a pattern declarator needs a value, a rest must be last and has no default, an object pattern's rest is a name, holes only in array patterns.
+- **Declarators** now have a `target` (a name or a pattern) instead of `name`; functions have `parameters` (patterns with defaults) and a `rest`.
+- **Evaluating:** `Evaluator.destructure()` hands each bound name and its value to a callback — `environment.declare()` for `let`/`const`, the call's locals for parameters. A default is evaluated only for undefined, with the names before it in scope; an array pattern takes what iterating gives; an object pattern reads properties, its rest a copy of the own enumerable ones it didn't name; null and undefined can't be destructured. `patternNames()` (`internal/script.ts`) lists what a pattern binds, so m-for refuses the same name twice across patterns.
+- **m-for:** `({ id, name }, i) in rows`, `{ name } in rows` and `[key, value] of Object.entries(…)` work; aliases have no defaults or rest at the top level, and still number one to three. A kept row would keep what it destructured when it was built, so with a pattern among the aliases the row's names are read through a computed value its scope owns (`Environment.derive()`, `DerivedLocals`): `{ name }` follows `row.name` as `row.name` would. Rows with plain names work as before; a destructured alias can't be assigned. A row whose value can't be destructured is reported, and the others render.
+- Verified with 46 checks (`syntax-step3.mjs`) and every earlier suite.
+
+*Step 4, built 2026-11-03.*
+- **Loops:** a `loop` frame reads each kind by phase — a `for`'s head (`init`, `test`, `update`, any of them empty; `init` a declaration or an expression), a `while`'s or `do`'s condition, what `for…in`/`for…of` loops over, and one statement as the body, held while it's an expression, as an `if` branch is. A declaration at the start of a `for` that meets `of` or `in` becomes the loop's binding (a name or a pattern, with `let` or `const`; an existing name isn't supported). `do` waits for its `while` in a new "keyword" mode. A declaration can't be a loop's whole body.
+- **Running them:** a statement now ends with a `Completion` — `return` (with its value), `break`, `continue`, or normally — which loops take and everything else passes on. Each turn of a `for` runs in a copy of its names (`Environment.fork()`), so functions made in it keep that turn's `let`; each turn of `for…in`/`for…of` declares its own. `for…of` reads lazily (`iterableOf()`), so breaking out of an endless generator stops it; `for…in` takes enumerable keys, none for null (`enumerableKeys()`).
+- **`break` and `continue`** are frames like `return`'s (`keyword` on the return frame), refused outside a loop of the same function; no labels.
+- **`try`:** a frame reads its block, then a `catch` (its name optional, one name or pattern, read as a list of one) or a `finally`, one of which must come; after a catch, a `finally` may (both waited for as `if` waits for `else`). Running it: the block, then the catch with the error, then the finally always; a finally that returns, breaks or continues overrides, as in JavaScript. **`throw`** needs a value and throws it as it is.
+- Verified with 51 checks (`syntax-step4.mjs`), every earlier suite, and Ledger in real Chromium (its pages, the journal form and the account picker, no console errors).
 
 ## Components and app structure
 
@@ -522,6 +569,15 @@ Vue 3's rules. Everything on a component's tag that isn't a declared prop passes
 - **Ledger:** the signed-in pages are children of `AppLayout`, which renders a nested `<RouterView>` instead of each page wrapping itself.
 - Verified with 10 checks (`nested.mjs`).
 
+### C12 — Typed object and array props
+*Decided and built 2026-11-02.*
+
+Surfaced by the dashboard: its chart takes a list of series, but `type: Array` types a prop `unknown[]`, and Vue's answer, `type: Array as PropType<Series[]>`, is a cast. Until now the chart was drawn in the page's own template.
+- **A type guard says the type.** A prop definition takes `validator?: (value: unknown) => boolean`; when it's a guard (`(value: unknown): value is Series[]`), `PropValue` infers the prop's type from it. `items?: (value: unknown) => boolean` checks each item of an array, and a guard for one item (`value is Series`) types the prop `readonly Series[]` — read-only, since props are. `type` still says the runtime class; a validator, then items, take precedence for the type. The check and the type come from one function, so they can't drift apart. *Rejected:* a `PropType<T>` marker (a cast, or a phantom field nothing checks); a generic on `defineComponent()` (the props written twice).
+- **A failed check warns and keeps the value**, as a wrong type does (C2): `The prop "series" isn't what its validator expects: got …`, `Item 2 of the prop "series" isn't what its items check expects: got …`, or `expects an array` for `items` on something else. The type is checked first, then the validator, then the items; null and undefined still fail only a required prop. *Rejected:* dropping the value for its default.
+- **In Ledger:** `chart.ts` has `isBarSeries()` and `isText()`; `components/BarChart.ts` takes `categories` (`items: isText`), `series` (`items: isBarSeries`), `currency` and `label`, and draws the SVG and its legend, narrower on phones. The dashboard passes them in.
+- Verified with 9 checks (`typed-props.mjs`) and type tests, plus every earlier suite.
+
 ### C13 — Lazy route components
 *Decided and built 2026-11-01.*
 
@@ -613,7 +669,7 @@ Surfaced by C16: placing the picker's list means measuring its field, and compon
 - **Layout (D1):** `AppLayout` puts a sidebar beside its nested `<RouterView>`; links go by route name and mark the current section by prefix. Under 640px the sidebar is a drawer behind a Menu button (`aria-expanded`), closed by navigating. The other sections (`accounts.index`, `transactions.index`, `transactions.create`, `transactions.show`, `reports.index`, `settings`) share a placeholder view.
 - **Data:** one stub call, `api.dashboard(period)`, loaded with `resource()`; amounts in the currency's minor units, so sums stay exact. The first load shows placeholders; a period change keeps the last figures, dimmed and busy; a failure shows a message with Try again in place (D10). `api.stub.failDashboard` simulates the failure.
 - **Figures (D2–D4):** this month, quarter or year (radios with `m-model`), each figure against the period before. `format.ts` writes money (`GH₵ 42,318.75`, a real minus for money out), changes (`▲ 12.4% vs last month`), dates and months.
-- **Chart (D6):** `chart.ts` works out a bar chart's geometry (a tidy scale, gridlines, a titled bar per series per month), and the page draws it as SVG in its own template (C12 keeps it from being a component). `useMediaQuery()` draws it narrower on phones.
+- **Chart (D6):** `chart.ts` works out a bar chart's geometry (a tidy scale, gridlines, a titled bar per series per month), drawn as SVG — in the page's own template at first, by `components/BarChart` since C12 (2026-11-02). `useMediaQuery()` draws it narrower on phones.
 - **Owed (D7)** and **recent transactions (D8):** the receivable and payable balances; the five latest entries in a table, each description opening its entry (`transactions/{id}`, `where: { id: "\\d+" }`).
 - **First run (D9):** an organization with no entries sees a checklist instead (confirm the email, review the chart of accounts, record the first transaction), without the period switch. The stub treats a registered account, or one whose email starts with "new", as new.
 - **Currency (D5):** a Currency field on Create account (`CURRENCIES`, cedis by default); the user and the stub's organization keep it, and the dashboard shows the organization's currency.

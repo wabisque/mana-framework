@@ -1,11 +1,12 @@
 import { isMember } from "#internal/core";
-import type { ScriptPrefixOperator } from "#internal/script";
+import type { ScriptPrefixOperator, ScriptUpdateOperator } from "#internal/script";
 import {
   CONDITIONAL_PRECEDENCE,
   isOptionalChain,
   isScriptExpression,
   isScriptOperator,
   isScriptValueKeyword,
+  patternNames,
   resolveScriptValueKeyword,
   RIGHT_TO_LEFT,
   scriptOperatorPrecedence,
@@ -13,6 +14,8 @@ import {
 } from "#internal/script";
 import type {
   ScriptArrayFrame,
+  ScriptBlock,
+  ScriptArrayPattern,
   ScriptArrow,
   ScriptBody,
   ScriptCallFrame,
@@ -23,6 +26,7 @@ import type {
   ScriptComma,
   ScriptDeclarationFrame,
   ScriptDot,
+  ScriptEllipsis,
   ScriptExtract,
   ScriptFrame,
   ScriptFunctionFrame,
@@ -30,25 +34,36 @@ import type {
   ScriptIfFrame,
   ScriptIteration,
   ScriptKeyword,
+  ScriptLoopFrame,
   ScriptNestedFrame,
+  ScriptNewFrame,
   ScriptNode,
   ScriptNumber,
   ScriptObjectFrame,
+  ScriptObjectPattern,
   ScriptOpenBrace,
   ScriptOpenBracket,
   ScriptOpenParenthesis,
   ScriptOperator,
   ScriptOptionalChain,
+  ScriptPattern,
+  ScriptPatternFrame,
+  ScriptPatternTarget,
   ScriptPending,
   ScriptQuestion,
+  ScriptReturnFrame,
   ScriptRootFrame,
   ScriptSemicolon,
+  ScriptSpread,
   ScriptStatement,
   ScriptStatementFrame,
   ScriptString,
   ScriptSyntax,
+  ScriptTemplate,
   ScriptTerminator,
   ScriptToken,
+  ScriptTryFrame,
+  ScriptUpdate,
   ScriptValue,
   SourceSpan,
 } from "#parser";
@@ -92,15 +107,33 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   }
 
   // An `if` whose consequent is finished waits for the next token: `else` continues it, and anything
-  // else ends it before that token is handled (an `if` in a finished alternate ends with it).
+  // else ends it before that token is handled (an `if` in a finished alternate ends with it). A `try`
+  // (R16) waits the same way: after its block for `catch` or `finally`, one of which must come, and after
+  // its catch for a `finally`, which may.
   anticipate(token: ScriptToken) {
     this.guard("add to");
 
-    for(let frame = this.frame; frame.kind == "if" && frame.phase == "else"; frame = this.frame) {
-      if(token.type == "keyword" && token.name == "else")
-        return;
+    const word = token.type == "keyword" ? token.name : null;
 
-      this.closeIf(frame, null, token.start);
+    for(let frame = this.frame; ; frame = this.frame) {
+      if(frame.kind == "if" && frame.phase == "else") {
+        if(word == "else")
+          return;
+
+        this.closeIf(frame, null, token.start);
+      } else if(frame.kind == "try" && frame.phase == "caught") {
+        if(word == "finally")
+          return;
+
+        this.closeTry(frame, null, token.start);
+      } else if(frame.kind == "try" && frame.phase == "catch") {
+        if(word == "catch" || word == "finally")
+          return;
+
+        throw new Error(`The "try" at ${frame.start} needs a "catch" or a "finally" (at ${token.start}).`);
+      } else {
+        return;
+      }
     }
   }
 
@@ -132,6 +165,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       pending: [],
       name: null,
       parameters: [frame.value],
+      rest: null,
       statements: [],
       bodyStart: null,
       start: frame.value.start,
@@ -170,7 +204,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(frame.kind == "function" && frame.bodyStart != null) {
-      const { bodyStart, name, parameters, start, statements } = frame;
+      const { bodyStart, name, parameters, rest, start, statements } = frame;
       const source = this.source.slice(start, token.end);
       const body: ScriptBody = {
         type: "body",
@@ -184,8 +218,24 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       this.stack.pop();
 
       this.place(frame.arrow
-        ? { type: "arrowFunction", parameters, body, source, start, end: token.end }
-        : { type: "function", name, parameters, body, source, start, end: token.end });
+        ? { type: "arrowFunction", parameters, rest, body, source, start, end: token.end }
+        : { type: "function", name, parameters, rest, body, source, start, end: token.end });
+
+      return;
+    }
+
+    if(frame.kind == "pattern" && frame.shape == "object") {
+      this.patternItem(frame, token, true);
+      this.stack.pop();
+
+      this.placePattern({
+        type: "objectPattern",
+        properties: frame.properties,
+        rest: frame.rest?.type == "identifier" ? frame.rest : null,
+        source: this.source.slice(frame.start, token.end),
+        start: frame.start,
+        end: token.end,
+      });
 
       return;
     }
@@ -220,6 +270,13 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
+    // `{ key: target }` in a pattern (R16).
+    if(frame.kind == "pattern" && frame.mode == "colon") {
+      frame.mode = "parameter";
+
+      return;
+    }
+
     const valid = frame.kind == "conditional"
       && !frame.consequent
       && frame.mode == "operator"
@@ -245,8 +302,8 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const frame = this.frame;
 
-    if((frame.kind == "function" || frame.kind == "root") && frame.mode == "separator") {
-      frame.mode = "parameter";
+    if(frame.kind == "pattern") {
+      this.patternItem(frame, token, false);
 
       return;
     }
@@ -285,6 +342,23 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const frame = this.frame;
 
+    if(this.takesPattern(frame)) {
+      this.pushPattern("object", token.start);
+
+      return;
+    }
+
+    // A `try`'s blocks (R16): after `try`, after `catch` (with or without its name) and after `finally`.
+    if(frame.kind == "try" && frame.mode == "brace") {
+      if(frame.phase == "param")
+        frame.phase = "handler";
+
+      frame.mode = "keyword";
+      this.pushBlock(token.start);
+
+      return;
+    }
+
     if(frame.kind == "function" && frame.mode == "brace") {
       frame.bodyStart = token.start;
       frame.mode = "operand";
@@ -293,14 +367,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
 
     if(this.holdsStatements(frame) && this.idle(frame)) {
-      this.stack.push({
-        kind: "block",
-        mode: "operand",
-        value: null,
-        pending: [],
-        statements: [],
-        start: token.start,
-      });
+      this.pushBlock(token.start);
 
       return;
     }
@@ -315,6 +382,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       value: null,
       pending: [],
       properties: [],
+      spread: null,
       start: token.start,
     });
   }
@@ -346,6 +414,43 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
+    // A `do`'s `while`, and a `try`'s `catch` and `finally` (R16).
+    if(frame.kind == "loop" && frame.phase == "while" && token.name == "while") {
+      frame.phase = "test";
+      frame.mode = "parenthesis";
+
+      return;
+    }
+
+    if(frame.kind == "try" && frame.phase == "catch" && token.name == "catch") {
+      frame.phase = "param";
+      frame.mode = "brace";
+      frame.catchStart = token.start;
+
+      return;
+    }
+
+    if(frame.kind == "try" && (frame.phase == "catch" || frame.phase == "caught") && token.name == "finally") {
+      frame.phase = "finalizer";
+      frame.mode = "brace";
+
+      return;
+    }
+
+    // `for (const key in …)`: what was declared is the loop's name.
+    if(token.name == "in" && this.loopBinding(frame, "forIn"))
+      return;
+
+    if(token.name == "in" && frame.kind == "loop" && frame.phase == "init")
+      throw new Error(`"for…in" declares its name with let or const (at ${token.start}).`);
+
+    // `for (let i = 0; …)`: a declaration may start a `for`'s parts.
+    if(frame.kind == "loop" && frame.phase == "init" && frame.mode == "operand" && !frame.value && !frame.pending.length && (token.name == "let" || token.name == "const")) {
+      this.pushDeclaration(token.name, token.start);
+
+      return;
+    }
+
     if(this.holdsStatements(frame) && this.idle(frame) && this.statement(frame, token))
       return;
 
@@ -369,8 +474,22 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         pending: [],
         name: null,
         parameters: [],
+        rest: null,
         statements: [],
         bodyStart: null,
+        start: token.start,
+      });
+
+      return;
+    }
+
+    // `new` (R16) reads its callee in a frame of its own, until its arguments or whatever ends it.
+    if(mode == "operand" && token.name == "new") {
+      this.stack.push({
+        kind: "new",
+        mode: "operand",
+        value: null,
+        pending: [],
         start: token.start,
       });
 
@@ -421,6 +540,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const frame = this.frame;
 
+    // As in JavaScript, `new a?.b()` isn't allowed: what would it construct?
+    if(frame.kind == "new")
+      throw new Error(`An optional chain can't be part of what "new" constructs (at ${token.start}).`);
+
     if(frame.mode != "operator" || !frame.value)
       throw unexpectedToken(token);
 
@@ -436,6 +559,12 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const frame = this.frame;
 
+    if(this.takesPattern(frame)) {
+      this.pushPattern("array", token.start);
+
+      return;
+    }
+
     if(frame.mode == "operand") {
       this.stack.push({
         kind: "array",
@@ -443,6 +572,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         value: null,
         pending: [],
         elements: [],
+        spread: null,
         start: token.start,
       });
 
@@ -476,9 +606,25 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const frame = this.frame;
 
+    if(frame.kind == "pattern" && frame.shape == "array") {
+      this.patternItem(frame, token, true);
+      this.stack.pop();
+
+      this.placePattern({
+        type: "arrayPattern",
+        elements: frame.items,
+        rest: frame.rest,
+        source: this.source.slice(frame.start, token.end),
+        start: frame.start,
+        end: token.end,
+      });
+
+      return;
+    }
+
     if(frame.kind == "array") {
       // Nothing after `[` or after a trailing comma means there's no element to add.
-      if(frame.mode != "operand" || frame.pending.length)
+      if(frame.mode != "operand" || frame.pending.length || frame.spread != null)
         this.element(frame, token);
 
       this.stack.pop();
@@ -535,12 +681,32 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   // at least as tightly are folded first, then the value waits as the left operand (or target).
   operator(token: ScriptOperator) {
     this.guard("add to");
+    this.closeNew();
 
     const frame = this.frame;
     const { symbol } = token;
 
+    if(isScriptOperator("update", symbol)) {
+      this.update(frame, symbol, token);
+
+      return;
+    }
+
     // `let a = …`: the `=` after a declared name starts its value.
     if(frame.kind == "declaration" && frame.mode == "separator" && symbol == "=") {
+      frame.mode = "operand";
+
+      return;
+    }
+
+    // `= default` after an item of a pattern or a parameter list (R16); `{ a = 1 }` is a shorthand's.
+    if(frame.kind == "pattern" && symbol == "=" && (frame.mode == "separator" || frame.mode == "colon")) {
+      if(frame.mode == "colon")
+        frame.target = this.shorthandTarget(frame, token);
+
+      if(frame.restStart != null)
+        throw new Error(`A rest element can't have a default (at ${token.start}).`);
+
       frame.mode = "operand";
 
       return;
@@ -621,15 +787,16 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const frame = this.frame;
 
+    // A function's parameters, and m-for's `(item, index) in …`, are read as a list of patterns (R16).
     if(frame.kind == "function" && (frame.mode == "name" || frame.mode == "parenthesis")) {
       frame.mode = "parameter";
+      this.pushPattern("parameters", token.start);
 
       return;
     }
 
-    // m-for's `(item, index) in …`: the aliases follow.
     if(frame.kind == "root" && frame.mode == "alias") {
-      frame.mode = "parameter";
+      this.pushPattern("aliases", token.start);
 
       return;
     }
@@ -641,28 +808,72 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
+    // A loop's `(` (R16): a `for`'s parts, or a `while`'s or `do`'s condition, follow.
+    if(frame.kind == "loop" && frame.mode == "parenthesis") {
+      if(frame.phase == "head")
+        frame.phase = "init";
+
+      frame.mode = "operand";
+
+      return;
+    }
+
+    // A catch's `(name)`, read as a list of one pattern.
+    if(frame.kind == "try" && frame.phase == "param" && frame.mode == "brace") {
+      this.pushPattern("parameters", token.start);
+
+      return;
+    }
+
+    if(frame.mode == "operand" && token.arrow) {
+      this.stack.push({
+        kind: "function",
+        arrow: true,
+        concise: false,
+        mode: "parameter",
+        value: null,
+        pending: [],
+        name: null,
+        parameters: [],
+        rest: null,
+        statements: [],
+        bodyStart: null,
+        start: token.start,
+      });
+
+      this.pushPattern("parameters", token.start);
+
+      return;
+    }
+
     if(frame.mode == "operand") {
-      this.stack.push(token.arrow
-        ? {
-          kind: "function",
-          arrow: true,
-          concise: false,
-          mode: "parameter",
-          value: null,
-          pending: [],
-          name: null,
-          parameters: [],
-          statements: [],
-          bodyStart: null,
-          start: token.start,
-        }
-        : {
-          kind: "group",
-          mode: "operand",
-          value: null,
-          pending: [],
-          start: token.start,
-        });
+      this.stack.push({
+        kind: "group",
+        mode: "operand",
+        value: null,
+        pending: [],
+        start: token.start,
+      });
+
+      return;
+    }
+
+    // `new Callee(`: the arguments follow, in a call frame that builds the `new` (R16).
+    if(frame.kind == "new" && frame.mode == "operator" && frame.value) {
+      this.stack.pop();
+
+      this.stack.push({
+        kind: "call",
+        mode: "operand",
+        value: null,
+        pending: [],
+        callee: frame.value,
+        arguments: [],
+        construct: true,
+        optional: false,
+        spread: null,
+        start: frame.start,
+      });
 
       return;
     }
@@ -681,7 +892,9 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       pending: [],
       callee: frame.value,
       arguments: [],
+      construct: false,
       optional,
+      spread: null,
       start: token.start,
     });
 
@@ -694,28 +907,28 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   // A trailing comma is fine in both.
   closeParenthesis(token: ScriptCloseParenthesis) {
     this.guard("add to");
-
-    const header = this.frame;
-
-    if(header.kind == "function" && (header.mode == "parameter" || header.mode == "separator")) {
-      header.mode = header.arrow ? "arrow" : "brace";
-
-      return;
-    }
-
-    // The end of m-for's aliases: `in` or `of` comes next.
-    if(header.kind == "root" && (header.mode == "parameter" || header.mode == "separator")) {
-      if(!header.aliases.length)
-        throw new Error(`Expected a name at ${token.start}.`);
-
-      header.mode = "in";
-
-      return;
-    }
-
     this.settle();
 
     const frame = this.frame;
+
+    // The end of a function's parameters, or of m-for's aliases (both read as lists of patterns, R16).
+    if(frame.kind == "pattern" && (frame.shape == "parameters" || frame.shape == "aliases")) {
+      this.patternItem(frame, token, true);
+      this.stack.pop();
+      this.closeList(frame, token);
+
+      return;
+    }
+
+    // `for (let i = 0)`: a `for`'s declaration ends at its `;`.
+    if(frame.kind == "declaration" && this.stack.at(-2)?.kind == "loop")
+      throw new Error(`Expected ";" at ${token.start}.`);
+
+    if(frame.kind == "loop" && frame.mode != "parenthesis" && (frame.phase == "init" || frame.phase == "test" || frame.phase == "update" || frame.phase == "right")) {
+      this.loopHead(frame, token);
+
+      return;
+    }
 
     // `if (test)`: the consequent follows.
     if(frame.kind == "if" && frame.phase == "test") {
@@ -757,26 +970,36 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       throw unexpectedToken(token);
 
     // Nothing after `(` or after a trailing comma means there's no argument to add.
-    if(frame.mode != "operand" || frame.pending.length)
+    if(frame.mode != "operand" || frame.pending.length || frame.spread != null)
       this.argument(frame, token);
 
     this.stack.pop();
 
-    this.place({
-      type: "call",
-      callee: frame.callee,
-      arguments: frame.arguments,
-      optional: frame.optional,
-      source: this.source.slice(frame.callee.start, token.end),
-      start: frame.callee.start,
-      end: token.end,
-    });
+    this.place(frame.construct
+      ? {
+        type: "new",
+        callee: frame.callee,
+        arguments: frame.arguments,
+        source: this.source.slice(frame.start, token.end),
+        start: frame.start,
+        end: token.end,
+      }
+      : {
+        type: "call",
+        callee: frame.callee,
+        arguments: frame.arguments,
+        optional: frame.optional,
+        source: this.source.slice(frame.callee.start, token.end),
+        start: frame.callee.start,
+        end: token.end,
+      });
   }
 
   // `?` turns the finished value before it into a conditional's test. The conditional gets its own
   // frame for the branches, and the frame below waits for the finished conditional as its value.
   question(token: ScriptQuestion) {
     this.guard("add to");
+    this.closeNew();
 
     const frame = this.frame;
 
@@ -808,19 +1031,23 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const frame = this.frame;
 
-    // m-for's aliases: one name, or up to three in brackets; then `of` (a name, not a keyword) works like `in`.
-    if(frame.kind == "root" && (frame.mode == "alias" || frame.mode == "parameter")) {
+    // `for (const item of …)` (R16): what was declared is the loop's name.
+    if(node.type == "identifier" && node.name == "of") {
+      if(this.loopBinding(frame, "forOf"))
+        return;
+
+      if(frame.kind == "loop" && frame.phase == "init")
+        throw new Error(`"for…of" declares its name with let or const (at ${node.start}).`);
+    }
+
+    // m-for's alias: one name (a pattern, or a list in brackets, is read by a pattern frame); then `of` (a
+    // name, not a keyword) works like `in`.
+    if(frame.kind == "root" && frame.mode == "alias") {
       if(node.type != "identifier")
         throw unexpectedToken(node);
 
-      if(frame.aliases.some(alias => alias.name == node.name))
-        throw new Error(`"${node.name}" is already a name in this m-for (at ${node.start}).`);
-
-      if(frame.aliases.length == 3)
-        throw new Error(`m-for takes at most three names: value, key and index (at ${node.start}).`);
-
       frame.aliases.push(node);
-      frame.mode = frame.mode == "alias" ? "in" : "separator";
+      frame.mode = "in";
 
       return;
     }
@@ -834,29 +1061,42 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
-    // In a declaration, a name is what's declared.
-    if(frame.kind == "declaration" && frame.mode == "name") {
+    // In a pattern (R16): a name it binds, or an object pattern's key.
+    if(frame.kind == "pattern" && frame.mode == "parameter") {
       if(node.type != "identifier")
         throw unexpectedToken(node);
 
-      frame.name = node;
+      frame.target = node;
       frame.mode = "separator";
 
       return;
     }
 
-    // In a function's header, a name is the function's own name or a parameter.
-    if(frame.kind == "function" && (frame.mode == "name" || frame.mode == "parameter")) {
+    if(frame.kind == "pattern" && frame.mode == "key") {
+      frame.key = node;
+      frame.mode = "colon";
+
+      return;
+    }
+
+    // In a declaration, a name is what's declared.
+    if(frame.kind == "declaration" && frame.mode == "name") {
       if(node.type != "identifier")
         throw unexpectedToken(node);
 
-      if(frame.mode == "name") {
-        frame.name = node;
-        frame.mode = "parenthesis";
-      } else {
-        frame.parameters.push(node);
-        frame.mode = "separator";
-      }
+      frame.target = node;
+      frame.mode = "separator";
+
+      return;
+    }
+
+    // In a function's header, a name before its `(` is the function's own.
+    if(frame.kind == "function" && frame.mode == "name") {
+      if(node.type != "identifier")
+        throw unexpectedToken(node);
+
+      frame.name = node;
+      frame.mode = "parenthesis";
 
       return;
     }
@@ -908,13 +1148,22 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     if(frame.kind == "root" && this.syntax == "body")
       this.separated = true;
 
-    // A `return` or declaration in progress ends here.
+    // A `return` (or `throw`, `break`, `continue`) or a declaration in progress ends here.
     if(this.closeStatement(token.start))
       return;
 
-    // Statements live in body code's root, function bodies, blocks and an `if`'s branches; anywhere else
-    // `;` doesn't belong. `if (a);` has an empty consequent.
-    if(frame.kind == "if" && (frame.phase == "consequent" || frame.phase == "alternate") && !frame.value && !frame.pending.length) {
+    // A `for`'s first two parts end at their `;` (R16).
+    if(frame.kind == "loop" && frame.loop == "for" && (frame.phase == "init" || frame.phase == "test")) {
+      this.loopPart(frame, token);
+
+      return;
+    }
+
+    // Statements live in body code's root, function bodies, blocks, an `if`'s branches and a loop's body;
+    // anywhere else `;` doesn't belong. `if (a);` has an empty consequent, and `while (a);` an empty body.
+    const branch = (frame.kind == "if" && (frame.phase == "consequent" || frame.phase == "alternate")) || (frame.kind == "loop" && frame.phase == "body");
+
+    if(branch && !frame.value && !frame.pending.length) {
       this.placeStatement({ type: "block", statements: [], source: ";", start: token.start, end: token.end });
 
       return;
@@ -924,6 +1173,43 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       throw unexpectedToken(token);
 
     this.endStatement(frame, token.start);
+  }
+
+  // `...` (R16) where an array's element, a call's argument or an object's property starts: what follows is
+  // spread into it. The frame keeps where it started until that item is added.
+  spread(token: ScriptEllipsis) {
+    this.guard("add to");
+
+    const frame = this.frame;
+
+    if((frame.kind == "array" || frame.kind == "call") && frame.mode == "operand" && !frame.pending.length && frame.spread == null) {
+      frame.spread = token.start;
+
+      return;
+    }
+
+    if(frame.kind == "object" && frame.mode == "key") {
+      frame.spread = token.start;
+      frame.mode = "operand";
+
+      return;
+    }
+
+    // A rest item in a pattern or a parameter list.
+    if(frame.kind == "pattern" && (frame.mode == "parameter" || frame.mode == "key") && frame.restStart == null) {
+      frame.restStart = token.start;
+      frame.mode = "parameter";
+
+      return;
+    }
+
+    throw unexpectedToken(token);
+  }
+
+  // A template literal (R16) is a value wherever a value can start; the lexer has parsed its expressions.
+  template(node: ScriptTemplate) {
+    this.guard("add to");
+    this.place(node);
   }
 
   terminate(token: ScriptTerminator) {
@@ -1029,7 +1315,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     if(!value)
       return;
 
-    if(frame.kind == "if")
+    if(frame.kind == "if" || frame.kind == "loop")
       this.placeStatement(value);
     else
       frame.statements.push(value);
@@ -1053,6 +1339,9 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.kind == "array" || frame.kind == "index")
       throw new Error(`The "[" at ${frame.start} is never closed.`);
+
+    if(frame.kind == "pattern")
+      throw new Error(`The "${frame.shape == "object" ? "{" : frame.shape == "array" ? "[" : "("}" at ${frame.start} is never closed.`);
 
     // In body code, a root with nothing in it is just an empty statement.
     const empty = this.syntax == "body" && frame.kind == "root" && !frame.pending.length;
@@ -1094,18 +1383,21 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       } else if(frame.kind == "function" && frame.concise && frame.mode == "operator" && frame.value) {
         this.reduce(frame);
 
-        const { parameters, start, value: body } = frame;
+        const { parameters, rest, start, value: body } = frame;
 
         this.stack.pop();
 
         this.place({
           type: "arrowFunction",
           parameters,
+          rest,
           body,
           source: this.source.slice(start, body.end),
           start,
           end: body.end,
         });
+      } else if(frame.kind == "new" && frame.mode == "operator" && frame.value) {
+        this.endNew(frame, frame.value);
       } else {
         return;
       }
@@ -1124,6 +1416,8 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         return true;
       case "if":
         return frame.phase == "consequent" || frame.phase == "alternate";
+      case "loop":
+        return frame.phase == "body";
       default:
         return false;
     }
@@ -1134,9 +1428,37 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     return frame.mode == "operand" && !frame.value && !frame.pending.length;
   }
 
-  // Starts the statement a keyword begins, if it begins one: `if`, `return`, `let` or `const`.
+  // Starts the statement a keyword begins, if it begins one: `if`, `return`, `let` or `const`, and since R16
+  // the loops, `try`, `throw`, `break` and `continue`.
   private statement(frame: ScriptStatementFrame, token: ScriptKeyword) {
     switch(token.name) {
+      case "while":
+      case "do":
+      case "for":
+        this.pushLoop(token.name, token.start);
+
+        return true;
+      case "try":
+        this.stack.push({
+          kind: "try",
+          phase: "block",
+          mode: "brace",
+          value: null,
+          pending: [],
+          block: null,
+          param: null,
+          handler: null,
+          catchStart: token.start,
+          start: token.start,
+        });
+
+        return true;
+      case "throw":
+      case "break":
+      case "continue":
+        this.pushJump(token.name, token.start);
+
+        return true;
       case "if":
         this.stack.push({
           kind: "if",
@@ -1151,31 +1473,17 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
         return true;
       case "return":
-        this.stack.push({
-          kind: "return",
-          mode: "operand",
-          value: null,
-          pending: [],
-          start: token.start,
-        });
+        this.pushJump("return", token.start);
 
         return true;
       case "let":
       case "const":
-        // As in JavaScript: a declaration as an `if`'s whole branch would have nothing to belong to.
-        if(frame.kind == "if")
-          throw new Error(`A declaration can't be an "if" branch on its own; put it in a block (at ${token.start}).`);
+        // As in JavaScript: a declaration as an `if`'s whole branch, or a loop's whole body, would have
+        // nothing to belong to.
+        if(frame.kind == "if" || frame.kind == "loop")
+          throw new Error(`A declaration can't be an "if" branch or a loop's body on its own; put it in a block (at ${token.start}).`);
 
-        this.stack.push({
-          kind: "declaration",
-          declaration: token.name,
-          mode: "name",
-          value: null,
-          pending: [],
-          name: null,
-          declarators: [],
-          start: token.start,
-        });
+        this.pushDeclaration(token.name, token.start);
 
         return true;
       default:
@@ -1201,7 +1509,36 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
-    if(!this.holdsStatements(frame) || frame.kind == "if")
+    // A `for`'s declaration, a loop's body (which ends it, or leads to a `do`'s `while`), and a `try`'s
+    // blocks (R16).
+    if(frame.kind == "loop" && frame.phase == "init" && statement.type == "declaration") {
+      frame.init = statement;
+      frame.phase = "test";
+      frame.mode = "operand";
+
+      return;
+    }
+
+    if(frame.kind == "loop" && frame.phase == "body") {
+      frame.body = statement;
+
+      if(frame.loop == "do") {
+        frame.phase = "while";
+        frame.mode = "keyword";
+      } else {
+        this.closeLoop(frame, statement.end);
+      }
+
+      return;
+    }
+
+    if(frame.kind == "try") {
+      this.tryPart(frame, statement);
+
+      return;
+    }
+
+    if(!this.holdsStatements(frame) || frame.kind == "if" || frame.kind == "loop")
       throw unexpectedToken(statement);
 
     frame.statements.push(statement);
@@ -1243,15 +1580,20 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       this.reduce(frame);
       this.stack.pop();
 
-      const end = frame.value?.end ?? frame.start + "return".length;
+      const { keyword, start, value } = frame;
+      const end = value?.end ?? start + keyword.length;
+      const span = { source: this.source.slice(start, end), start, end };
 
-      this.placeStatement({
-        type: "return",
-        argument: frame.value,
-        source: this.source.slice(frame.start, end),
-        start: frame.start,
-        end,
-      });
+      if(keyword == "return") {
+        this.placeStatement({ type: "return", argument: value, ...span });
+      } else if(keyword == "throw") {
+        if(!value)
+          throw new Error(`"throw" needs a value (at ${start}).`);
+
+        this.placeStatement({ type: "throw", argument: value, ...span });
+      } else {
+        this.placeStatement({ type: keyword, ...span });
+      }
 
       return true;
     }
@@ -1284,6 +1626,27 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       if(this.closeStatement(position))
         continue;
 
+      // A loop's body that's an expression without its `;` ends it; a `try` whose catch is done ends too
+      // (R16). Anything else unfinished is an error.
+      if(frame.kind == "loop") {
+        if(frame.phase != "body")
+          throw new Error(`The "${frame.loop == "do" ? "do" : frame.loop == "while" ? "while" : "for"}" at ${frame.start} isn't finished.`);
+
+        if(!frame.value && !frame.pending.length)
+          throw new Error(`Expected a statement at ${position}.`);
+
+        this.endStatement(frame, position);
+        continue;
+      }
+
+      if(frame.kind == "try") {
+        if(frame.phase != "caught")
+          throw new Error(`The "try" at ${frame.start} needs a "catch" or a "finally".`);
+
+        this.closeTry(frame, null, position);
+        continue;
+      }
+
       if(frame.kind != "if")
         return;
 
@@ -1298,11 +1661,11 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     }
   }
 
-  // Adds the declarator in progress (`name`, or `name = value`) to its declaration.
+  // Adds the declarator in progress (`name`, `name = value` or `pattern = value`) to its declaration.
   private declarator(frame: ScriptDeclarationFrame, position: number) {
-    const { name } = frame;
+    const { target } = frame;
 
-    if(!name || frame.mode == "name")
+    if(!target || frame.mode == "name")
       throw new Error(`Expected a name at ${position}.`);
 
     if(frame.mode == "operand" || frame.mode == "property")
@@ -1312,21 +1675,21 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const init = frame.mode == "operator" ? frame.value : null;
 
-    if(frame.declaration == "const" && !init)
-      throw new Error(`"const ${name.name}" needs a value (at ${name.start}).`);
+    if(!init && (frame.declaration == "const" || target.type != "identifier"))
+      throw new Error(`"${frame.declaration} ${target.source}" needs a value (at ${target.start}).`);
 
-    const end = init?.end ?? name.end;
+    const end = init?.end ?? target.end;
 
     frame.declarators.push({
       type: "declarator",
-      name,
+      target,
       init,
-      source: this.source.slice(name.start, end),
-      start: name.start,
+      source: this.source.slice(target.start, end),
+      start: target.start,
       end,
     });
 
-    frame.name = null;
+    frame.target = null;
     frame.value = null;
     frame.mode = "name";
   }
@@ -1345,14 +1708,14 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   // Adds the argument in progress to its call. It must be a finished expression.
   private argument(frame: ScriptCallFrame, token: SourceSpan) {
     if(frame.mode != "operator" || !frame.value)
-      throw frame.mode == "operand" && frame.pending.length
+      throw frame.mode == "operand" && (frame.pending.length || frame.spread != null)
         ? new Error(`Expected an expression at ${token.start}.`)
         : unexpectedToken(token);
 
     this.reduce(frame);
 
     if(frame.value)
-      frame.arguments.push(frame.value);
+      frame.arguments.push(this.spreading(frame, frame.value));
 
     frame.value = null;
     frame.mode = "operand";
@@ -1361,28 +1724,38 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   // Adds the element in progress to its array. It must be a finished expression: `[a, , b]` leaves a hole,
   // which isn't supported.
   private element(frame: ScriptArrayFrame, token: SourceSpan) {
-    if(frame.mode != "operator" || !frame.value)
+    if(frame.mode != "operator" || !frame.value) {
+      if(frame.spread != null)
+        throw new Error(`Expected an expression at ${token.start}.`);
+
       throw frame.mode == "operand" && !frame.pending.length
         ? new Error(`Empty array slots aren't supported (at ${token.start}).`)
         : unexpectedToken(token);
+    }
 
     this.reduce(frame);
 
     if(frame.value)
-      frame.elements.push(frame.value);
+      frame.elements.push(this.spreading(frame, frame.value));
 
     frame.value = null;
     frame.mode = "operand";
   }
 
-  // Adds the property in progress to its object: `key: value`, or a shorthand `key` on its own.
+  // Adds the property in progress to its object: `key: value`, a shorthand `key` on its own, or `...value`.
   private commit(frame: ScriptObjectFrame, token: SourceSpan) {
     if(frame.mode == "operator")
       this.reduce(frame);
 
     const { key, value } = frame;
 
-    if(key && frame.mode == "colon" && key.type == "identifier") {
+    if(frame.spread != null) {
+      if(frame.mode != "operator" || !value)
+        throw new Error(`Expected an expression at ${token.start}.`);
+
+      frame.properties.push(this.spreadOf(frame.spread, value));
+      frame.spread = null;
+    } else if(key && frame.mode == "colon" && key.type == "identifier") {
       frame.properties.push({
         type: "property",
         key,
@@ -1465,6 +1838,8 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
           end: operand.end,
         };
       }
+      case "update":
+        return this.updated(pending.operator, true, operand, pending.start, operand.end);
       case "prefix":
         return {
           type: "unary",
@@ -1480,11 +1855,527 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   // A prefix operator where a value should start: the frame keeps expecting an operand, and the prefix is
   // applied once that operand is finished.
   private prefix(symbol: ScriptPrefixOperator, start: number) {
+    // `new -A` isn't JavaScript: `new` takes a name or member chain (R16).
+    if(this.frame.kind == "new")
+      throw new Error(`Unexpected "${symbol}" at ${start}.`);
+
     this.frame.pending.push({
       kind: "prefix",
       operator: symbol,
       precedence: scriptOperatorPrecedence("prefix", symbol),
       start,
+    });
+  }
+
+  private pushBlock(start: number) {
+    this.stack.push({
+      kind: "block",
+      mode: "operand",
+      value: null,
+      pending: [],
+      statements: [],
+      start,
+    });
+  }
+
+  private pushDeclaration(declaration: "const" | "let", start: number) {
+    this.stack.push({
+      kind: "declaration",
+      declaration,
+      mode: "name",
+      value: null,
+      pending: [],
+      target: null,
+      declarators: [],
+      start,
+    });
+  }
+
+  // `return`, `throw`, `break` or `continue`. The last two only make sense inside a loop (of this function),
+  // and read no value: they wait for their statement's end.
+  private pushJump(keyword: ScriptReturnFrame["keyword"], start: number) {
+    const jump = keyword == "break" || keyword == "continue";
+
+    if(jump && !this.inLoop())
+      throw new Error(`"${keyword}" only works inside a loop (at ${start}).`);
+
+    this.stack.push({
+      kind: "return",
+      keyword,
+      mode: jump ? "keyword" : "operand",
+      value: null,
+      pending: [],
+      start,
+    });
+  }
+
+  // Whether a loop's body is open, inside the innermost function (or the value itself).
+  private inLoop() {
+    for(let index = this.stack.length - 1; index >= 0; index--) {
+      const frame = this.stack[index];
+
+      if(frame?.kind == "loop" && frame.phase == "body")
+        return true;
+
+      if(frame?.kind == "function")
+        return false;
+    }
+
+    return false;
+  }
+
+  // A loop (R16): a `do` starts with its body, a `for` with its `(`, a `while` with its condition's `(`.
+  private pushLoop(loop: "do" | "for" | "while", start: number) {
+    this.stack.push({
+      kind: "loop",
+      loop,
+      phase: loop == "do" ? "body" : loop == "for" ? "head" : "test",
+      mode: loop == "do" ? "operand" : "parenthesis",
+      value: null,
+      pending: [],
+      init: null,
+      binding: null,
+      test: null,
+      update: null,
+      right: null,
+      body: null,
+      start,
+    });
+  }
+
+  // `of` or `in` right after the name declared at the start of a `for` (R16): the loop is a `for…of` or
+  // `for…in`, the declaration is its binding, and what it loops over follows.
+  private loopBinding(frame: ScriptFrame, loop: "forIn" | "forOf") {
+    const owner = this.stack.at(-2);
+
+    if(frame.kind != "declaration" || frame.mode != "separator" || frame.declarators.length || !frame.target || owner?.kind != "loop" || owner.phase != "init")
+      return false;
+
+    this.stack.pop();
+
+    owner.loop = loop;
+    owner.binding = { kind: frame.declaration, target: frame.target };
+    owner.phase = "right";
+    owner.mode = "operand";
+
+    return true;
+  }
+
+  // The `;` after a `for`'s first or second part, each of which may be empty (R16).
+  private loopPart(frame: ScriptLoopFrame, token: SourceSpan) {
+    if(frame.mode == "operand" && frame.pending.length)
+      throw new Error(`Expected an expression at ${token.start}.`);
+
+    if(frame.mode == "property")
+      throw new Error(`Expected a property name at ${token.start}.`);
+
+    this.reduce(frame);
+
+    if(frame.phase == "init") {
+      frame.init = frame.value;
+      frame.phase = "test";
+    } else {
+      frame.test = frame.value;
+      frame.phase = "update";
+    }
+
+    frame.value = null;
+    frame.mode = "operand";
+  }
+
+  // The `)` that ends a loop's head (R16): a `while`'s condition (its body follows), a `do`'s (which ends
+  // the loop), a `for`'s update (which may be empty), or what `for…in` or `for…of` loops over.
+  private loopHead(frame: ScriptLoopFrame, token: SourceSpan) {
+    if(frame.mode == "operand" && frame.pending.length)
+      throw new Error(`Expected an expression at ${token.start}.`);
+
+    if(frame.mode == "property")
+      throw new Error(`Expected a property name at ${token.start}.`);
+
+    if(frame.loop == "for" && frame.phase != "update")
+      throw new Error(`Expected ";" at ${token.start}.`);
+
+    this.reduce(frame);
+
+    const { value } = frame;
+
+    if(!value && frame.loop != "for")
+      throw new Error(`Expected an expression at ${token.start}.`);
+
+    if(frame.loop == "for")
+      frame.update = value;
+    else if(frame.phase == "right")
+      frame.right = value;
+    else
+      frame.test = value;
+
+    frame.value = null;
+    frame.mode = "operand";
+
+    if(frame.loop == "do")
+      this.closeLoop(frame, token.end);
+    else
+      frame.phase = "body";
+  }
+
+  // Finishes a loop and places it as a statement (R16).
+  private closeLoop(frame: ScriptLoopFrame, end: number) {
+    const { binding, body, init, right, start, test, update } = frame;
+    const span = { source: this.source.slice(start, end), start, end };
+
+    if(!body)
+      throw new Error(`Expected a statement at ${end}.`);
+
+    this.stack.pop();
+
+    switch(frame.loop) {
+      case "for":
+        this.placeStatement({ type: "for", init, test, update, body, ...span });
+
+        return;
+      case "forIn":
+      case "forOf":
+        if(!binding || !right)
+          throw new Error(`Expected an expression at ${end}.`);
+
+        this.placeStatement({ type: frame.loop, kind: binding.kind, target: binding.target, right, body, ...span });
+
+        return;
+      case "do":
+      case "while":
+        if(!test)
+          throw new Error(`Expected an expression at ${end}.`);
+
+        this.placeStatement(frame.loop == "do" ? { type: "doWhile", body, test, ...span } : { type: "while", test, body, ...span });
+
+        return;
+    }
+  }
+
+  // One of a `try`'s blocks arrives (R16): its own, its catch's or its finally's.
+  private tryPart(frame: ScriptTryFrame, statement: ScriptStatement) {
+    if(statement.type != "block")
+      throw unexpectedToken(statement);
+
+    if(frame.phase == "block") {
+      frame.block = statement;
+      frame.phase = "catch";
+    } else if(frame.phase == "handler") {
+      frame.handler = {
+        type: "catch",
+        param: frame.param,
+        body: statement,
+        source: this.source.slice(frame.catchStart, statement.end),
+        start: frame.catchStart,
+        end: statement.end,
+      };
+      frame.phase = "caught";
+    } else if(frame.phase == "finalizer") {
+      this.closeTry(frame, statement, statement.end);
+    } else {
+      throw unexpectedToken(statement);
+    }
+  }
+
+  // Finishes a `try`, which needs a catch, a finally or both, and places it as a statement.
+  private closeTry(frame: ScriptTryFrame, finalizer: ScriptBlock | null, position: number) {
+    const { block, handler, start } = frame;
+
+    if(!block || (!handler && !finalizer))
+      throw new Error(`The "try" at ${start} needs a "catch" or a "finally" (at ${position}).`);
+
+    const end = (finalizer ?? handler ?? block).end;
+
+    this.stack.pop();
+
+    this.placeStatement({
+      type: "try",
+      block,
+      handler,
+      finalizer,
+      source: this.source.slice(start, end),
+      start,
+      end,
+    });
+  }
+
+  // Whether a pattern can start here (R16): a declaration's name, an item of a pattern or a parameter list,
+  // or m-for's alias.
+  private takesPattern(frame: ScriptFrame) {
+    return (frame.kind == "pattern" && frame.mode == "parameter")
+      || (frame.kind == "declaration" && frame.mode == "name")
+      || (frame.kind == "root" && frame.mode == "alias");
+  }
+
+  private pushPattern(shape: ScriptPatternFrame["shape"], start: number) {
+    this.stack.push({
+      kind: "pattern",
+      shape,
+      mode: shape == "object" ? "key" : "parameter",
+      value: null,
+      pending: [],
+      key: null,
+      target: null,
+      items: [],
+      properties: [],
+      rest: null,
+      restStart: null,
+      start,
+    });
+  }
+
+  // Ends the item in progress in a pattern or a list of them (R16), at a `,` or at the closing bracket
+  // (`closing`), where an empty item is a trailing comma or an empty list. Only an array pattern has holes;
+  // a `...` item must be the last, and in an object pattern it's a name.
+  private patternItem(frame: ScriptPatternFrame, token: SourceSpan, closing: boolean) {
+    if(frame.mode == "colon") {
+      frame.target = this.shorthandTarget(frame, token);
+      frame.mode = "separator";
+    }
+
+    let item: ScriptPatternTarget | null = null;
+
+    if(frame.mode == "operand" || frame.mode == "operator") {
+      if(frame.mode == "operand" || !frame.value || !frame.target)
+        throw new Error(`Expected an expression at ${token.start}.`);
+
+      this.reduce(frame);
+
+      const { target, value } = frame;
+
+      item = {
+        type: "patternDefault",
+        target,
+        value,
+        source: this.source.slice(target.start, value.end),
+        start: target.start,
+        end: value.end,
+      };
+    } else if(frame.mode == "separator" && frame.target) {
+      item = frame.target;
+    }
+
+    if(!item) {
+      if(frame.restStart != null || frame.key)
+        throw new Error(`Expected a name at ${token.start}.`);
+
+      if(!closing) {
+        if(frame.shape != "array")
+          throw unexpectedToken(token);
+
+        frame.items.push(null);
+      }
+
+      return;
+    }
+
+    if(frame.restStart != null) {
+      if(item.type == "patternDefault")
+        throw new Error(`A rest element can't have a default (at ${item.start}).`);
+
+      if(frame.shape == "object" && item.type != "identifier")
+        throw new Error(`The rest of an object pattern must be a name (at ${item.start}).`);
+
+      if(!closing)
+        throw new Error(`A rest element must be the last (at ${frame.restStart}).`);
+
+      frame.rest = item;
+    } else if(frame.shape == "object") {
+      const { key } = frame;
+
+      if(!key)
+        throw unexpectedToken(token);
+
+      frame.properties.push({
+        type: "patternProperty",
+        key,
+        value: item,
+        shorthand: (item.type == "patternDefault" ? item.target : item) === key,
+        source: this.source.slice(key.start, item.end),
+        start: key.start,
+        end: item.end,
+      });
+    } else {
+      frame.items.push(item);
+    }
+
+    frame.key = null;
+    frame.target = null;
+    frame.value = null;
+    frame.restStart = null;
+    frame.mode = frame.shape == "object" ? "key" : "parameter";
+  }
+
+  // `{ a }` or `{ a = 1 }` in a pattern: the key is the name it binds, so it must be a name.
+  private shorthandTarget(frame: ScriptPatternFrame, token: SourceSpan): ScriptIdentifier {
+    if(frame.key?.type != "identifier")
+      throw unexpectedToken(token);
+
+    return frame.key;
+  }
+
+  // A finished array or object pattern goes where it was started: an item of the pattern or list below,
+  // a declaration's target, or m-for's alias.
+  private placePattern(pattern: ScriptArrayPattern | ScriptObjectPattern) {
+    const frame = this.frame;
+
+    if((frame.kind == "pattern" && frame.mode == "parameter") || (frame.kind == "declaration" && frame.mode == "name")) {
+      frame.target = pattern;
+      frame.mode = "separator";
+
+      return;
+    }
+
+    if(frame.kind == "root" && frame.mode == "alias") {
+      frame.aliases.push(pattern);
+      frame.mode = "in";
+
+      return;
+    }
+
+    throw unexpectedToken(pattern);
+  }
+
+  // A finished list in brackets: a function's parameters (its `=>` or `{` comes next), or m-for's aliases
+  // (`in` or `of` comes next) — one to three patterns, without defaults or a rest, binding different names.
+  private closeList(list: ScriptPatternFrame, token: SourceSpan) {
+    const owner = this.frame;
+    const items = list.items.flatMap(item => item ? [item] : []);
+
+    if(owner.kind == "function") {
+      owner.parameters = items;
+      owner.rest = list.rest;
+      owner.mode = owner.arrow ? "arrow" : "brace";
+
+      return;
+    }
+
+    // A catch's name: one name or pattern, without a default or a rest (R16).
+    if(owner.kind == "try") {
+      const [param] = items;
+
+      if(items.length != 1 || list.rest || !param || param.type == "patternDefault")
+        throw new Error(`A catch takes one name or pattern (at ${list.start}).`);
+
+      owner.param = param;
+      owner.phase = "handler";
+
+      return;
+    }
+
+    if(owner.kind != "root")
+      throw unexpectedToken(token);
+
+    if(list.rest)
+      throw new Error(`m-for's names can't have a rest (at ${list.rest.start}).`);
+
+    const aliases: ScriptPattern[] = [];
+
+    for(const item of items) {
+      if(item.type == "patternDefault")
+        throw new Error(`m-for's names can't have defaults (at ${item.start}).`);
+
+      aliases.push(item);
+    }
+
+    if(!aliases.length)
+      throw new Error(`Expected a name at ${token.start}.`);
+
+    if(aliases.length > 3)
+      throw new Error(`m-for takes at most three names: value, key and index (at ${aliases[3]?.start ?? token.start}).`);
+
+    const names = new Set<string>();
+
+    for(const name of aliases.flatMap(patternNames)) {
+      if(names.has(name.name))
+        throw new Error(`"${name.name}" is already a name in this m-for (at ${name.start}).`);
+
+      names.add(name.name);
+    }
+
+    owner.aliases = aliases;
+    owner.mode = "in";
+  }
+
+  // `++` or `--` (R16): before a value, it waits like a prefix; after a finished value, it applies to it at
+  // once, since only members and calls bind tighter, and those are already part of the value.
+  private update(frame: ScriptFrame, symbol: ScriptUpdateOperator, token: ScriptOperator) {
+    if(frame.mode == "operand" && frame.kind != "new") {
+      frame.pending.push({
+        kind: "update",
+        operator: symbol,
+        precedence: scriptOperatorPrecedence("update", symbol),
+        start: token.start,
+      });
+
+      return;
+    }
+
+    if(frame.mode != "operator" || !frame.value)
+      throw unexpectedToken(token);
+
+    frame.value = this.updated(symbol, false, frame.value, frame.value.start, token.end);
+  }
+
+  // The `++` or `--` node, once its target is known: something that can be assigned to, as for `=`.
+  private updated(operator: ScriptUpdateOperator, prefix: boolean, target: ScriptNode, start: number, end: number): ScriptUpdate {
+    const verb = operator == "++" ? "increment" : "decrement";
+
+    if(target.type != "identifier" && target.type != "member")
+      throw new Error(`Can't ${verb} "${target.source}" (at ${target.start}).`);
+
+    if(isOptionalChain(target))
+      throw new Error(`Can't ${verb} an optional chain, "${target.source}" (at ${target.start}).`);
+
+    return {
+      type: "update",
+      operator,
+      prefix,
+      argument: target,
+      source: this.source.slice(start, end),
+      start,
+      end,
+    };
+  }
+
+  // The item just finished, as a spread if a `...` came before it (R16); the frame is ready for the next.
+  private spreading(frame: ScriptArrayFrame | ScriptCallFrame, value: ScriptNode): ScriptNode | ScriptSpread {
+    const start = frame.spread;
+
+    frame.spread = null;
+
+    return start == null ? value : this.spreadOf(start, value);
+  }
+
+  // `...value`, from the `...` at `start`.
+  private spreadOf(start: number, value: ScriptNode): ScriptSpread {
+    return {
+      type: "spread",
+      argument: value,
+      source: this.source.slice(start, value.end),
+      start,
+      end: value.end,
+    };
+  }
+
+  // Ends each finished `new` on top that has no arguments, before an operator or `?` that follows it:
+  // `new Date + 1` is `(new Date) + 1` (R16).
+  private closeNew() {
+    for(let frame = this.frame; frame.kind == "new" && frame.mode == "operator" && frame.value; frame = this.frame)
+      this.endNew(frame, frame.value);
+  }
+
+  // A `new` that ends without arguments (`new Date`): what it read is its callee.
+  private endNew(frame: ScriptNewFrame, callee: ScriptNode) {
+    this.stack.pop();
+
+    this.place({
+      type: "new",
+      callee,
+      arguments: [],
+      source: this.source.slice(frame.start, callee.end),
+      start: frame.start,
+      end: callee.end,
     });
   }
 

@@ -1,7 +1,9 @@
 import { isMember, setOf } from "#internal/core";
 import type {
+  ScriptIdentifier,
   ScriptLiteral,
   ScriptNode,
+  ScriptPatternTarget,
   ScriptPunctuatorType,
   ScriptReader,
   ScriptStatement,
@@ -17,6 +19,9 @@ const ESCAPES: Readonly<Record<string, string>> = {
   t: "\t",
   v: "\v",
 };
+
+// What opens a string or a template literal.
+const QUOTES = setOf(["'", '"', "`"]);
 
 export const KEYWORDS = setOf([
   "await",
@@ -81,6 +86,8 @@ export const VALUE_KEYWORDS = {
 // - prefix: binds tighter than any binary operator, but looser than member access: `!a.b` is `!(a.b)`.
 //   `typeof` is a word, so it arrives as a keyword; the stage looks it up here too.
 // - assignment: binds loosest and groups right to left, `a = b = c` is `a = (b = c)`.
+// - update: `++` and `--` (R16). Before their target they wait like a prefix; after it they apply at once,
+//   binding tighter than anything but members and calls, so `-a.b++` is `-((a.b)++)`.
 export const OPERATORS = {
   assignment: {
     "=": 2,
@@ -111,6 +118,10 @@ export const OPERATORS = {
     "+": 14,
     "-": 14,
     "typeof": 14,
+  },
+  update: {
+    "++": 14,
+    "--": 14,
   },
 } as const satisfies Record<string, Record<string, number>>;
 
@@ -154,6 +165,8 @@ export type ScriptBinaryOperator = ScriptOperatorOf<"binary">;
 export type ScriptLogicalOperator = ScriptOperatorOf<"logical">;
 
 export type ScriptPrefixOperator = ScriptOperatorOf<"prefix">;
+
+export type ScriptUpdateOperator = ScriptOperatorOf<"update">;
 
 // Any operator symbol. The lexer only reads the symbol; the stage decides its kind from position,
 // which is what will let `+` and `-` be both binary and prefix.
@@ -217,21 +230,21 @@ export function scriptOperatorPrecedence<TKind extends ScriptOperatorKind>(kind:
 }
 
 // Whether the `(` at `index` opens an arrow function's parameters rather than a group. The two read
-// the same until after the `)`, so this scans ahead to the matching `)`, skipping strings and nested
-// brackets, and checks for a `=>` right after it.
+// the same until after the `)`, so this scans ahead to the matching `)`, skipping strings, template
+// literals and nested brackets, and checks for a `=>` right after it.
 export function opensArrowParameters(source: string, index: number) {
   let depth = 0;
 
   for(let position = index; position < source.length; position++) {
     const char = source.charAt(position);
 
-    if(char == "'" || char == '"') {
-      const string = source.slice(position).match(/^(['"])(?:(?!\1)[^\\\n]|\\.)*\1/);
+    if(isMember(QUOTES, char)) {
+      const end = scriptLiteralEnd(source, position);
 
-      if(!string)
+      if(end < 0)
         return false;
 
-      position += string[0].length - 1;
+      position = end - 1;
     } else if("([{".includes(char)) {
       depth++;
     } else if(")]}".includes(char)) {
@@ -243,6 +256,62 @@ export function opensArrowParameters(source: string, index: number) {
   }
 
   return false;
+}
+
+// Where the string or template literal starting at `index` ends (just past its closing quote), or -1 when
+// it isn't closed. A template literal's `${…}` may hold anything, nested literals included.
+export function scriptLiteralEnd(source: string, index: number): number {
+  const quote = source.charAt(index);
+
+  if(quote != "`") {
+    const string = source.slice(index).match(/^(['"])(?:(?!\1)[^\\\n]|\\.)*\1/);
+
+    return string ? index + string[0].length : -1;
+  }
+
+  for(let position = index + 1; position < source.length; position++) {
+    const char = source.charAt(position);
+
+    if(char == "\\") {
+      position++;
+    } else if(char == "`") {
+      return position + 1;
+    } else if(char == "$" && source.charAt(position + 1) == "{") {
+      const close = closingBrace(source, position + 1);
+
+      if(close < 0)
+        return -1;
+
+      position = close;
+    }
+  }
+
+  return -1;
+}
+
+// The `}` that closes the `{` at `index`, skipping strings, template literals and nested braces; -1 when
+// there's none.
+export function closingBrace(source: string, index: number): number {
+  let depth = 0;
+
+  for(let position = index; position < source.length; position++) {
+    const char = source.charAt(position);
+
+    if(isMember(QUOTES, char)) {
+      const end = scriptLiteralEnd(source, position);
+
+      if(end < 0)
+        return -1;
+
+      position = end - 1;
+    } else if(char == "{") {
+      depth++;
+    } else if(char == "}" && --depth == 0) {
+      return position;
+    }
+  }
+
+  return -1;
 }
 
 // What a string's escapes stand for: `\n` is a line break, `\x41` and `\u0041` are "A", and any other
@@ -264,13 +333,23 @@ export function cookScriptString(raw: string) {
   });
 }
 
-// Whether a statement is an expression rather than `return`, a declaration, `if` or a block.
+// Whether a statement is an expression rather than `return`, a declaration, `if`, a block, or one of R16's
+// statements (a loop, `break`, `continue`, `try`, `throw`).
 export function isScriptExpression(statement: ScriptStatement): statement is ScriptNode {
   switch(statement.type) {
     case "block":
+    case "break":
+    case "continue":
     case "declaration":
+    case "doWhile":
+    case "for":
+    case "forIn":
+    case "forOf":
     case "if":
     case "return":
+    case "throw":
+    case "try":
+    case "while":
       return false;
     default:
       return true;
@@ -298,6 +377,23 @@ export function terminatorReader(value: string): ScriptReader {
       end: start + match.length,
     };
   };
+}
+
+// The names a pattern binds, in order (R16): `{ a, b: [c], ...d }` binds a, c and d.
+export function patternNames(target: ScriptPatternTarget | null): ScriptIdentifier[] {
+  if(!target)
+    return [];
+
+  switch(target.type) {
+    case "identifier":
+      return [target];
+    case "patternDefault":
+      return patternNames(target.target);
+    case "arrayPattern":
+      return [...target.elements.flatMap(patternNames), ...patternNames(target.rest)];
+    case "objectPattern":
+      return [...target.properties.flatMap(property => patternNames(property.value)), ...patternNames(target.rest)];
+  }
 }
 
 // Whether a member or call is part of an optional chain (`a?.b.c`), which can't be assigned to.

@@ -5,6 +5,7 @@ import type {
   ScriptLogicalOperator,
   ScriptOperatorSymbol,
   ScriptPrefixOperator,
+  ScriptUpdateOperator,
 } from "#internal/script";
 import type Cursor from "#parser/Cursor";
 import type ScriptStage from "#parser/ScriptStage";
@@ -99,8 +100,130 @@ export interface ScriptBody extends SourceSpan {
   statements: ScriptStatement[];
 }
 
-// A statement in body code: an expression, or `return`, `let`/`const`, `if` or a block.
-export type ScriptStatement = ScriptBlock | ScriptDeclaration | ScriptIf | ScriptNode | ScriptReturn;
+// A statement in body code: an expression, or `return`, `let`/`const`, `if` or a block; since R16 also the
+// loops, `break`, `continue`, `try` and `throw`.
+export type ScriptStatement = ScriptBlock
+  | ScriptBreak
+  | ScriptContinue
+  | ScriptDeclaration
+  | ScriptDoWhile
+  | ScriptFor
+  | ScriptForIn
+  | ScriptForOf
+  | ScriptIf
+  | ScriptNode
+  | ScriptReturn
+  | ScriptThrow
+  | ScriptTry
+  | ScriptWhile;
+
+// `break` and `continue` (R16), inside a loop; labels aren't supported.
+export interface ScriptBreak extends SourceSpan {
+  type: "break";
+}
+
+export interface ScriptContinue extends SourceSpan {
+  type: "continue";
+}
+
+// `while (test) body` (R16).
+export interface ScriptWhile extends SourceSpan {
+  type: "while";
+  test: ScriptNode;
+  body: ScriptStatement;
+}
+
+// `do body while (test)` (R16): the body runs once before the test.
+export interface ScriptDoWhile extends SourceSpan {
+  type: "doWhile";
+  body: ScriptStatement;
+  test: ScriptNode;
+}
+
+// `for (init; test; update) body` (R16), each part optional; `init` is a declaration or an expression.
+export interface ScriptFor extends SourceSpan {
+  type: "for";
+  init: ScriptDeclaration | ScriptNode | null;
+  test: ScriptNode | null;
+  update: ScriptNode | null;
+  body: ScriptStatement;
+}
+
+// `for (const key in object) body` (R16): the object's enumerable keys. The name is declared with `let`
+// or `const` (it may be a pattern), and each turn has its own.
+export interface ScriptForIn extends SourceSpan {
+  type: "forIn";
+  kind: "const" | "let";
+  target: ScriptPattern;
+  right: ScriptNode;
+  body: ScriptStatement;
+}
+
+// `for (const item of iterable) body` (R16), declared as for `for…in`.
+export interface ScriptForOf extends SourceSpan {
+  type: "forOf";
+  kind: "const" | "let";
+  target: ScriptPattern;
+  right: ScriptNode;
+  body: ScriptStatement;
+}
+
+// A loop in progress (R16). Its phase says what it's reading: "head" waits for a `for`'s `(`; "init",
+// "test" and "update" read a `for`'s parts (a `while`'s or `do`'s condition is its "test"); "right" what
+// `for…in` or `for…of` loops over; "body" one statement, which the frame holds while it's an expression; and
+// "while" waits for a `do`'s `while`.
+export interface ScriptLoopFrame {
+  kind: "loop";
+  loop: "do" | "for" | "forIn" | "forOf" | "while";
+  phase: "body" | "head" | "init" | "right" | "test" | "update" | "while";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  init: ScriptDeclaration | ScriptNode | null;
+  binding: { kind: "const" | "let"; target: ScriptPattern } | null;
+  test: ScriptNode | null;
+  update: ScriptNode | null;
+  right: ScriptNode | null;
+  body: ScriptStatement | null;
+  start: number;
+}
+
+// `throw value` (R16).
+export interface ScriptThrow extends SourceSpan {
+  type: "throw";
+  argument: ScriptNode;
+}
+
+// `try { … } catch (error) { … } finally { … }` (R16): a catch, a finally, or both. The catch's name is
+// optional and may be a pattern.
+export interface ScriptTry extends SourceSpan {
+  type: "try";
+  block: ScriptBlock;
+  handler: ScriptCatch | null;
+  finalizer: ScriptBlock | null;
+}
+
+export interface ScriptCatch extends SourceSpan {
+  type: "catch";
+  param: ScriptPattern | null;
+  body: ScriptBlock;
+}
+
+// A `try` in progress (R16). Its phase: "block" (its block, after `{`), "catch" (`catch` or `finally`
+// must follow), "param" (a catch's `(name)` or its `{`), "handler" (the catch's block), "caught" (a
+// `finally` may follow) and "finalizer" (the finally's block).
+export interface ScriptTryFrame {
+  kind: "try";
+  phase: "block" | "catch" | "caught" | "finalizer" | "handler" | "param";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  block: ScriptBlock | null;
+  param: ScriptPattern | null;
+  handler: ScriptCatch | null;
+  catchStart: number;
+  start: number;
+}
 
 // `{ statements }` where a statement starts. Its declarations belong to it.
 export interface ScriptBlock extends SourceSpan {
@@ -118,7 +241,7 @@ export interface ScriptBlockFrame {
   start: number;
 }
 
-// `let a = 1, b` or `const a = 1`. A const needs a value; destructuring isn't supported.
+// `let a = 1, b` or `const { a, b } = c`. A const needs a value, and so does a pattern (R16).
 export interface ScriptDeclaration extends SourceSpan {
   type: "declaration";
   kind: "const" | "let";
@@ -127,19 +250,19 @@ export interface ScriptDeclaration extends SourceSpan {
 
 export interface ScriptDeclarator extends SourceSpan {
   type: "declarator";
-  name: ScriptIdentifier;
+  target: ScriptPattern;
   init: ScriptNode | null;
 }
 
-// A declaration in progress: "name" waits for a name, "separator" for `=`, `,` or the end, and after
-// `=` it reads the value like any expression.
+// A declaration in progress: "name" waits for a name or a pattern, "separator" for `=`, `,` or the end,
+// and after `=` it reads the value like any expression.
 export interface ScriptDeclarationFrame {
   kind: "declaration";
   declaration: "const" | "let";
   mode: ScriptStageMode;
   value: ScriptNode | null;
   pending: ScriptPending[];
-  name: ScriptIdentifier | null;
+  target: ScriptPattern | null;
   declarators: ScriptDeclarator[];
   start: number;
 }
@@ -172,8 +295,11 @@ export interface ScriptReturn extends SourceSpan {
   argument: ScriptNode | null;
 }
 
+// A `return`, `throw`, `break` or `continue` in progress (R16 added the last three): it ends at `;`, `}` or
+// the end of the value. Only `return` and `throw` read a value, which `throw` needs.
 export interface ScriptReturnFrame {
   kind: "return";
+  keyword: "break" | "continue" | "return" | "throw";
   mode: ScriptStageMode;
   value: ScriptNode | null;
   pending: ScriptPending[];
@@ -181,7 +307,7 @@ export interface ScriptReturnFrame {
 }
 
 // The frames that hold statements.
-export type ScriptStatementFrame = ScriptBlockFrame | ScriptFunctionFrame | ScriptIfFrame | ScriptRootFrame;
+export type ScriptStatementFrame = ScriptBlockFrame | ScriptFunctionFrame | ScriptIfFrame | ScriptLoopFrame | ScriptRootFrame;
 
 // `=>`. `block` records whether a `{` follows, which makes the body a block rather than an expression
 // (an object literal needs brackets there: `() => ({ a })`).
@@ -191,9 +317,11 @@ export interface ScriptArrow extends SourceSpan {
 }
 
 // `(a, b) => body` or `a => body`. The body is an expression, or a block of statements after `{`.
+// Parameters may be patterns with defaults, and the last a rest (R16): `({ id }, n = 1, ...more) => …`.
 export interface ScriptArrowFunction extends SourceSpan {
   type: "arrowFunction";
-  parameters: ScriptIdentifier[];
+  parameters: ScriptPatternTarget[];
+  rest: ScriptPattern | null;
   body: ScriptBody | ScriptNode;
 }
 
@@ -209,23 +337,25 @@ export interface ScriptBinary extends SourceSpan {
 export interface ScriptCall extends SourceSpan {
   type: "call";
   callee: ScriptNode;
-  arguments: ScriptNode[];
+  arguments: (ScriptNode | ScriptSpread)[];
   optional: boolean;    // `f?.()`: nothing is called, and the chain gives undefined, when f is null or undefined
 }
 
-// `[a, b]`. Elements are expressions; holes (`[a, , b]`) and spread (`...a`) aren't supported.
+// `[a, ...b]`. Elements are expressions or spreads (R16); holes (`[a, , b]`) aren't supported.
 export interface ScriptArray extends SourceSpan {
   type: "array";
-  elements: ScriptNode[];
+  elements: (ScriptNode | ScriptSpread)[];
 }
 
-// An array literal in progress. `value` is the element being read.
+// An array literal in progress. `value` is the element being read; `spread` is where its `...` started,
+// if it has one.
 export interface ScriptArrayFrame {
   kind: "array";
   mode: ScriptStageMode;
   value: ScriptNode | null;
   pending: ScriptPending[];
-  elements: ScriptNode[];
+  elements: (ScriptNode | ScriptSpread)[];
+  spread: number | null;
   start: number;
 }
 
@@ -240,15 +370,18 @@ export interface ScriptIndexFrame {
   start: number;
 }
 
-// A call's argument list in progress. `value` is the argument being read.
+// A call's argument list in progress, or `new`'s (`construct`, R16). `value` is the argument being read;
+// `spread` is where its `...` started, if it has one.
 export interface ScriptCallFrame {
   kind: "call";
   mode: ScriptStageMode;
   value: ScriptNode | null;
   pending: ScriptPending[];
   callee: ScriptNode;
-  arguments: ScriptNode[];
+  arguments: (ScriptNode | ScriptSpread)[];
+  construct: boolean;
   optional: boolean;
+  spread: number | null;
   start: number;
 }
 
@@ -314,11 +447,12 @@ export interface ScriptGroupFrame {
   start: number;
 }
 
-// `function name(a, b) { statements }`, with the name optional.
+// `function name(a, b) { statements }`, with the name optional; parameters as for an arrow function.
 export interface ScriptFunction extends SourceSpan {
   type: "function";
   name: ScriptIdentifier | null;
-  parameters: ScriptIdentifier[];
+  parameters: ScriptPatternTarget[];
+  rest: ScriptPattern | null;
   body: ScriptBody;
 }
 
@@ -332,7 +466,8 @@ export interface ScriptFunctionFrame {
   value: ScriptNode | null;
   pending: ScriptPending[];
   name: ScriptIdentifier | null;
-  parameters: ScriptIdentifier[];
+  parameters: ScriptPatternTarget[];
+  rest: ScriptPattern | null;
   statements: ScriptStatement[];
   bodyStart: number | null;
   start: number;
@@ -347,8 +482,12 @@ export type ScriptNestedFrame = ScriptArrayFrame
   | ScriptGroupFrame
   | ScriptIfFrame
   | ScriptIndexFrame
+  | ScriptLoopFrame
+  | ScriptNewFrame
   | ScriptObjectFrame
-  | ScriptReturnFrame;
+  | ScriptPatternFrame
+  | ScriptReturnFrame
+  | ScriptTryFrame;
 
 export type ScriptDot = ScriptPunctuator<"dot">;
 
@@ -385,22 +524,46 @@ export type ScriptNode = ScriptArray
   | ScriptLiteral
   | ScriptLogical
   | ScriptMember
+  | ScriptNew
   | ScriptObject
   | ScriptString
-  | ScriptUnary;
+  | ScriptTemplate
+  | ScriptUnary
+  | ScriptUpdate;
 
-export interface ScriptObject extends SourceSpan {
-  type: "object";
-  properties: ScriptProperty[];
+// `new Callee(arguments)`, or `new Callee` with none (R16). The callee is a name or a member chain; the
+// first `(` after it holds the arguments, so `new a.B(c).d` is member(new(member(a, B), [c]), d).
+export interface ScriptNew extends SourceSpan {
+  type: "new";
+  callee: ScriptNode;
+  arguments: (ScriptNode | ScriptSpread)[];
 }
 
+// `new` in progress: it reads its callee, members included, until a `(` starts the arguments (a call frame
+// with `construct`), or anything else ends it without them.
+export interface ScriptNewFrame {
+  kind: "new";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  start: number;
+}
+
+// `{ a: 1, ...b }`: properties and spreads (R16), in order.
+export interface ScriptObject extends SourceSpan {
+  type: "object";
+  properties: (ScriptProperty | ScriptSpread)[];
+}
+
+// An object literal in progress; `spread` is where its `...` started, if the property being read is one.
 export interface ScriptObjectFrame {
   kind: "object";
   mode: ScriptStageMode;
   key: ScriptPropertyKey | null;
   value: ScriptNode | null;
   pending: ScriptPending[];
-  properties: ScriptProperty[];
+  properties: (ScriptProperty | ScriptSpread)[];
+  spread: number | null;
   start: number;
 }
 
@@ -422,7 +585,11 @@ export interface ScriptOperator extends SourceSpan {
 
 // An operator waiting for its right operand. Each frame keeps a stack of these: an operator that binds
 // tighter waits on top of one that binds looser. Each records its precedence when it's pushed.
-export type ScriptPending = ScriptPendingAssignment | ScriptPendingBinary | ScriptPendingLogical | ScriptPendingPrefix;
+export type ScriptPending = ScriptPendingAssignment
+  | ScriptPendingBinary
+  | ScriptPendingLogical
+  | ScriptPendingPrefix
+  | ScriptPendingUpdate;
 
 export interface ScriptPendingAssignment {
   kind: "assignment";
@@ -453,6 +620,69 @@ export interface ScriptPendingPrefix {
   start: number;
 }
 
+// What a declaration, a parameter or an m-for alias binds (R16): a name, or a pattern that takes names from
+// an object's properties or an array's items.
+export type ScriptPattern = ScriptArrayPattern | ScriptIdentifier | ScriptObjectPattern;
+
+// A slot in a pattern or a parameter list: a pattern, or one with a default.
+export type ScriptPatternTarget = ScriptPattern | ScriptPatternDefault;
+
+// A pattern with a default, used when what it would take is undefined: `{ a = 1 }`, `(b = 2) => …`.
+export interface ScriptPatternDefault extends SourceSpan {
+  type: "patternDefault";
+  target: ScriptPattern;
+  value: ScriptNode;
+}
+
+// `[a, , b = 1, ...rest]`: what iterating the value gives, in order; a hole (null) skips one.
+export interface ScriptArrayPattern extends SourceSpan {
+  type: "arrayPattern";
+  elements: (ScriptPatternTarget | null)[];
+  rest: ScriptPattern | null;
+}
+
+// `{ a, b: c, 'd-e': f = 1, ...rest }`: properties by key; the rest, a name as in JavaScript, gets the others.
+export interface ScriptObjectPattern extends SourceSpan {
+  type: "objectPattern";
+  properties: ScriptPatternProperty[];
+  rest: ScriptIdentifier | null;
+}
+
+export interface ScriptPatternProperty extends SourceSpan {
+  type: "patternProperty";
+  key: ScriptPropertyKey;
+  value: ScriptPatternTarget;
+  shorthand: boolean;
+}
+
+// A pattern in progress, or a list of them (R16): an array or object pattern, a function's parameters, or
+// m-for's aliases in brackets. Its mode: "parameter" waits for an item (a name, a pattern or `...`), "key"
+// for an object pattern's key, "colon" for what follows one, and "separator" for `,`, `=` or the close
+// once the item's `target` is read. A default after `=` is read like any expression (`value`, `pending`).
+// `restStart` is where the item's `...` began; `rest` holds it once read, and nothing may follow it.
+export interface ScriptPatternFrame {
+  kind: "pattern";
+  shape: "aliases" | "array" | "object" | "parameters";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  key: ScriptPropertyKey | null;
+  target: ScriptPattern | null;
+  items: (ScriptPatternTarget | null)[];
+  properties: ScriptPatternProperty[];
+  rest: ScriptPattern | null;
+  restStart: number | null;
+  start: number;
+}
+
+// A prefix `++` or `--` (R16), waiting for its target like any prefix.
+export interface ScriptPendingUpdate {
+  kind: "update";
+  operator: ScriptUpdateOperator;
+  precedence: number;
+  start: number;
+}
+
 export interface ScriptProperty extends SourceSpan {
   type: "property";
   key: ScriptPropertyKey;
@@ -477,7 +707,8 @@ export type ScriptPunctuatorType = "closeBrace"
   | "openBracket"
   | "optionalChain"
   | "question"
-  | "semicolon";
+  | "semicolon"
+  | "spread";
 
 export type ScriptQuestion = ScriptPunctuator<"question">;
 
@@ -489,6 +720,16 @@ export type ScriptOptionalChain = ScriptPunctuator<"optionalChain">;
 
 export type ScriptSemicolon = ScriptPunctuator<"semicolon">;
 
+// `...` (R16): spreads what follows into an array, a call's arguments or an object.
+export type ScriptEllipsis = ScriptPunctuator<"spread">;
+
+// `...argument` in an array literal, a call's or `new`'s arguments, or an object literal (R16). It isn't a
+// value on its own, so it isn't a ScriptNode.
+export interface ScriptSpread extends SourceSpan {
+  type: "spread";
+  argument: ScriptNode;
+}
+
 // What a script value is parsed as: one expression (the default), or "body": an expression if the
 // code is one, and function-body statements otherwise.
 export type ScriptSyntax = "body" | "expression" | "iteration";
@@ -497,10 +738,11 @@ export type ScriptSyntax = "body" | "expression" | "iteration";
 export type ScriptValue = ScriptBody | ScriptIteration | ScriptNode;
 
 // m-for's value (R7): `item in list`, `(item, index) in list`, or `(value, key, index) in object`, with
-// `of` as well as `in`. The aliases are the names each row gets; `iterable` is what's looped over.
+// `of` as well as `in`. The aliases are the names each row gets, each a name or a pattern (R16:
+// `({ id, name }, index) in rows`); `iterable` is what's looped over.
 export interface ScriptIteration extends SourceSpan {
   type: "iteration";
-  aliases: ScriptIdentifier[];
+  aliases: ScriptPattern[];
   iterable: ScriptNode;
 }
 
@@ -516,21 +758,25 @@ export interface ScriptRootFrame {
   value: ScriptNode | null;
   pending: ScriptPending[];
   statements: ScriptStatement[];   // only used by body code
-  aliases: ScriptIdentifier[];     // only used by m-for's `item in list`
+  aliases: ScriptPattern[];        // only used by m-for's `item in list`
 }
 
 // What the innermost frame expects next. "key" and "colon" only occur inside an object; "property" is
 // the name after a `.`. The rest walk through a function's header: "name" (a name or `(`), "parenthesis"
 // (`(`), "parameter" (a name or `)`), "separator" (`,` or `)`), "arrow" (an arrow function's `=>`) and
 // "brace" (the body's `{`).
-// m-for's root starts in "alias" (a name or `(`), reads a list in brackets with "parameter" and
-// "separator", then waits in "in" for `in` or `of`.
+// "keyword" waits for a keyword that continues a statement (R16): a `do`'s `while`, a `try`'s `catch` or
+// `finally`, or nothing at all after `break` and `continue`.
+// m-for's root starts in "alias" (a name, a pattern or `(`), then waits in "in" for `in` or `of`; a list
+// in brackets is read by a pattern frame. Pattern frames use "parameter", "key", "colon" and "separator"
+// too (see ScriptPatternFrame).
 export type ScriptStageMode = "alias"
   | "arrow"
   | "brace"
   | "colon"
   | "in"
   | "key"
+  | "keyword"
   | "name"
   | "operand"
   | "operator"
@@ -550,9 +796,27 @@ export interface ScriptNumber extends SourceSpan {
   value: bigint | number;
 }
 
+// `` `text ${expression} text` `` (R16): the text around each expression, escapes cooked, and the
+// expressions, each parsed as a value of its own; there's always one more piece of text than expressions.
+// The lexer reads it whole, so it's a token and a node alike, as a string is.
+export interface ScriptTemplate extends SourceSpan {
+  type: "template";
+  quasis: string[];
+  expressions: ScriptNode[];
+}
+
 export interface ScriptTerminator extends SourceSpan {
   type: "terminator";
   value: string;
+}
+
+// `++a`, `a--` (R16): adds or takes one from what can be assigned to, giving the new value (prefix) or the
+// old one (postfix), as a number or a BigInt.
+export interface ScriptUpdate extends SourceSpan {
+  type: "update";
+  operator: ScriptUpdateOperator;
+  prefix: boolean;
+  argument: ScriptAssignmentTarget;
 }
 
 // `operator argument`, such as `!error`. `!!error` nests: unary(!, unary(!, error)).
@@ -569,6 +833,7 @@ export type ScriptToken = ScriptArrow
   | ScriptColon
   | ScriptComma
   | ScriptDot
+  | ScriptEllipsis
   | ScriptIdentifier
   | ScriptKeyword
   | ScriptNumber
@@ -580,6 +845,7 @@ export type ScriptToken = ScriptArrow
   | ScriptQuestion
   | ScriptSemicolon
   | ScriptString
+  | ScriptTemplate
   | ScriptTerminator;
 
 // Every script node type keyed by its `type`, bodies included: what the evaluator dispatches on.

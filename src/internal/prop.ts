@@ -82,17 +82,32 @@ export function propDefault(definition: ComponentPropDefinition) {
     : value;
 }
 
-// What's wrong with a prop's value, if anything. null and undefined only fail a required prop.
+// What's wrong with a prop's value, if anything: its type, then its validator, then each item (C12). null
+// and undefined only fail a required prop.
 export function checkProp(name: string, definition: ComponentPropDefinition, value: unknown) {
   if(value == null)
     return definition.required ? `The required prop "${name}" is missing.` : null;
 
   const types = propTypes(definition);
 
-  if(!types.length || types.some(type => matchesPropType(value, type)))
-    return null;
+  if(types.length && !types.some(type => matchesPropType(value, type)))
+    return `The prop "${name}" expects ${types.map(type => type.name).join(" or ")}, but got ${describeValue(value)}.`;
 
-  return `The prop "${name}" expects ${types.map(type => type.name).join(" or ")}, but got ${describeValue(value)}.`;
+  if(definition.validator && !definition.validator(value))
+    return `The prop "${name}" isn't what its validator expects: got ${describeValue(value)}.`;
+
+  if(definition.items) {
+    if(!Array.isArray(value))
+      return `The prop "${name}" expects an array, but got ${describeValue(value)}.`;
+
+    const items = definition.items;
+    const index = value.findIndex(item => !items(item));
+
+    if(index >= 0)
+      return `Item ${index} of the prop "${name}" isn't what its items check expects: got ${describeValue(value[index])}.`;
+  }
+
+  return null;
 }
 
 function describeValue(value: unknown) {

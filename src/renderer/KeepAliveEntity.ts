@@ -1,4 +1,5 @@
 import { findAttributeParameter, readAttributeParameter } from "#internal/attribute";
+import { isHTMLWhitespace } from "#internal/html";
 import { keepAliveMax, keepAliveTest } from "#internal/keep-alive";
 import { untrack } from "#internal/tracking";
 import type { TemplateArtefact } from "#parser";
@@ -48,7 +49,7 @@ export default class KeepAliveEntity extends ArtefactEntity {
       untrack(() => this.cache.setRules(rules));
     });
 
-    const children = node.children.filter(child => child.type != "comment" && (child.type != "text" || child.content.trim()));
+    const children = node.children.filter(child => child.type != "comment" && (child.type != "text" || !isHTMLWhitespace(child.content)));
     const [child] = children;
 
     if(children.length == 1 && child?.type == "artefact" && child.startTag.name == "component") {

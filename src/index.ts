@@ -83,6 +83,13 @@ export interface ComponentPropDefinition {
   // A two-way prop (C4): m-model on the tag links it to the parent's value, and the component may write it,
   // from setup() or its template. Without m-model, it keeps a value of its own. PropsOf types it writable.
   model?: boolean;
+  // Checks the value beyond its type (C12). A type guard — `(value: unknown): value is Series[]` — also
+  // gives the prop its type, without a cast. A value it turns down warns, and is passed anyway.
+  validator?: (value: unknown) => boolean;
+  // For an array (C12): checks each item, and a type guard for one item types the prop as a read-only array
+  // of them — `items: isSeries` gives `readonly Series[]`. Anything but an array, or an item it turns down,
+  // warns, and the value is passed anyway.
+  items?: (value: unknown) => boolean;
 }
 
 // An instance's props: read-only, and reactive, so reading one inside an effect tracks it.
@@ -107,10 +114,15 @@ type ModelProp<TDefinitions extends ComponentPropDefinitionMap> = {
   [TKey in keyof TDefinitions]: TDefinitions[TKey] extends { model: true } ? TKey : never
 }[keyof TDefinitions];
 
-// A declared prop's value: its type's value, a union for several types, unknown for none.
-export type PropValue<TDefinition> = TDefinition extends { type: infer IType }
-  ? IType extends readonly (infer IItem)[] ? PropTypeValue<IItem> : PropTypeValue<IType>
-  : unknown;
+// A declared prop's value: what its validator's type guard says (C12); a read-only array of what its items'
+// guard says; otherwise its type's value, a union for several types, unknown for none.
+export type PropValue<TDefinition> = TDefinition extends { validator: (value: unknown) => value is infer IValue }
+  ? IValue
+  : TDefinition extends { items: (value: unknown) => value is infer IItem }
+    ? readonly IItem[]
+    : TDefinition extends { type: infer IType }
+      ? IType extends readonly (infer IItem)[] ? PropTypeValue<IItem> : PropTypeValue<IType>
+      : unknown;
 
 // The value a prop type stands for: the primitives by name, plain arrays and objects loosely, and any
 // other class by its instances (`Date` is a Date).

@@ -2,6 +2,7 @@ import { resolveComponent } from "#internal/component";
 import { isMember, unreachable } from "#internal/core";
 import { hasForDirective } from "#internal/directive";
 import { ARTEFACT_TAGS, isHTMLTag, isSvgTag } from "#internal/element";
+import { isHTMLWhitespace } from "#internal/html";
 import type { TemplateNode, TemplateNodeMap, TemplateTag } from "#parser";
 import { TemplateParser } from "#parser";
 import type {
@@ -122,7 +123,7 @@ export default class Renderer {
   // nothing is passed on, with a warning, unless the component sets `inheritAttrs: false`.
   static root(template: string, scope: RenderScope, inherited: readonly InheritedParameters[], tag: string) {
     const { nodes } = TemplateParser.exec(template);
-    const roots = nodes.filter(node => node.type != "comment" && (node.type != "text" || node.content.trim()));
+    const roots = nodes.filter(node => node.type != "comment" && (node.type != "text" || !isHTMLWhitespace(node.content)));
     const [root] = roots;
     // An m-for root is several rows, so it doesn't count as a single root. `<Component :is>` stands for
     // the component or element it renders, so it counts as one, and so does a `<KeepAlive>` around one.

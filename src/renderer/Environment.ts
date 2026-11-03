@@ -2,7 +2,7 @@ import type { ComponentBindings } from "#!";
 import { GLOBALS } from "#internal/evaluation";
 import { isRef } from "#internal/reactivity";
 import type { ScriptIdentifier } from "#parser";
-import type { EnvironmentOptions } from "#renderer";
+import type { DerivedLocals, EnvironmentOptions } from "#renderer";
 import { Signal } from "#reactivity";
 
 // Where a template's names are looked up: local names first (a template function's parameters, an
@@ -11,6 +11,7 @@ import { Signal } from "#reactivity";
 export default class Environment {
   private readonly bindings;
   private readonly constants;
+  private readonly derived;
   private readonly locals;
   private readonly parent: Environment | null;
   private readonly props;
@@ -18,6 +19,7 @@ export default class Environment {
   constructor(bindings: ComponentBindings, options: EnvironmentOptions = {}) {
     this.bindings = bindings;
     this.constants = new Set<string>();
+    this.derived = options.derived ?? null;
     this.locals = options.locals ?? new Map<string, unknown>();
     this.parent = options.parent ?? null;
     this.props = options.props ?? {};
@@ -36,6 +38,23 @@ export default class Environment {
       this.constants.add(name);
   }
 
+  // An inner environment whose names come from a computed map (R16): an m-for row with pattern aliases.
+  // Reading one tracks the map, so a binding follows what the pattern took its value from.
+  derive(derived: DerivedLocals) {
+    return new Environment(this.bindings, { derived, parent: this, props: this.props });
+  }
+
+  // A copy of this environment's own names, for the next turn of a `for` loop (R16): as in JavaScript, each
+  // turn has its own `let` names, so a function made in one turn keeps that turn's values.
+  fork() {
+    const copy = new Environment(this.bindings, { derived: this.derived, locals: new Map(this.locals), parent: this.parent, props: this.props });
+
+    for(const name of this.constants)
+      copy.constants.add(name);
+
+    return copy;
+  }
+
   // An inner environment: its names shadow this one's, and everything else is looked up here.
   extend(locals: Map<string, unknown>) {
     return new Environment(this.bindings, { locals, parent: this, props: this.props });
@@ -49,6 +68,9 @@ export default class Environment {
 
     if(this.locals.has(name))
       return this.locals.get(name);
+
+    if(this.derived?.names.has(name))
+      return this.derived.values.value.get(name);
 
     if(this.parent)
       return this.parent.read(identifier);
@@ -84,6 +106,9 @@ export default class Environment {
 
       return;
     }
+
+    if(this.derived?.names.has(name))
+      throw new TypeError(`Can't assign to "${name}": m-for takes it from the row's value (at ${start}).`);
 
     if(this.parent) {
       this.parent.assign(identifier, value);

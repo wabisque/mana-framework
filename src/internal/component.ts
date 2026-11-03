@@ -1,6 +1,7 @@
 import type { Component, ComponentBindings, ComponentProps, SetupContext } from "#!";
 import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
 import { isHTMLTag, isSvgTag, normaliseTag } from "#internal/element";
+import { isHTMLWhitespace } from "#internal/html";
 import { propName } from "#internal/prop";
 import { reactive } from "#internal/reactive";
 import { isRef } from "#internal/reactivity";
@@ -208,7 +209,7 @@ export function componentSlots(usage: ComponentUsage | null, scope: RenderScope 
     slots.set(name, { nodes: node.children, scope, props: slot.value?.node ?? null });
   }
 
-  if(!loose.some(node => node.type != "comment" && (node.type != "text" || node.content.trim())))
+  if(!loose.some(node => node.type != "comment" && (node.type != "text" || !isHTMLWhitespace(node.content))))
     return slots;
 
   if(slots.has("default")) {

@@ -1,6 +1,6 @@
 import type { Component, ComponentBindings, ComponentProps } from "#!";
 import type { ComponentRegistry } from "#internal/component";
-import type { Scope } from "#reactivity";
+import type { Computed, Scope } from "#reactivity";
 import type {
   ScriptBody,
   ScriptIdentifier,
@@ -67,7 +67,19 @@ export type EntityBuilderMap = { [TKey in keyof TemplateNodeMap]: EntityBuilder<
 
 // An environment's names besides setup()'s bindings: the component's props, local names (`$emit`, a
 // function's parameters), and the environment an inner one looks names up in next.
+// How a statement ended: normally (null), or by `return`, `break` or `continue` (R16 added the last two),
+// which the statements around it pass on until a loop or a function body takes it.
+export type Completion = { type: "break" } | { type: "continue" } | { type: "return"; value: unknown } | null;
+
+// Names an environment reads through a computed map (R16): m-for's pattern aliases, taken afresh from the
+// row's value whenever what they read changes.
+export interface DerivedLocals {
+  names: ReadonlySet<string>;
+  values: Computed<ReadonlyMap<string, unknown>>;
+}
+
 export interface EnvironmentOptions {
+  derived?: DerivedLocals | null;
   locals?: Map<string, unknown>;
   parent?: Environment | null;
   props?: ComponentProps;

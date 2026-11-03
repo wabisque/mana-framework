@@ -1,5 +1,6 @@
 import { regexGroup } from "#internal/regex";
 import {
+  closingBrace,
   cookScriptString,
   isScriptKeyword,
   isScriptPunctuator,
@@ -8,16 +9,19 @@ import {
   opensArrowParameters,
   resolveScriptNumber,
   resolveScriptPunctuator,
+  scriptLiteralEnd,
   terminatorReader,
 } from "#internal/script";
 import type {
   ScriptCursorMode,
   ScriptLexOptions,
+  ScriptNode,
   ScriptReader,
   ScriptToken,
 } from "#parser";
 import Cursor from "#parser/Cursor";
 import Lexer from "#parser/Lexer";
+import ScriptParser from "#parser/ScriptParser";
 
 export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
   private static readonly readers: readonly ScriptReader[] = [
@@ -38,6 +42,22 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
         source: name,
         start,
         end: start + name.length,
+      };
+    },
+    // `...` (R16): before numbers and punctuators, which would read its dots one at a time.
+    function spread(cursor) {
+      if(cursor.check("...") == null)
+        return null;
+
+      const start = cursor.index;
+
+      cursor.advance(3);
+
+      return {
+        type: "spread",
+        source: "...",
+        start,
+        end: start + 3,
       };
     },
     // Before punctuators, so `.5` is a number rather than a `.`.
@@ -81,6 +101,48 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
         source,
         start,
         end: start + source.length,
+      };
+    },
+    // A template literal (R16), read whole: its text, escapes cooked, and each `${…}` parsed as a value of
+    // its own, up to the `}` that closes it (so it may hold objects and other template literals).
+    function template(cursor) {
+      if(!cursor.check(/^`/))
+        return null;
+
+      const { source } = cursor;
+      const start = cursor.index;
+      const end = scriptLiteralEnd(source, start);
+
+      if(end < 0)
+        throw new Error(`Unclosed template literal at ${start}.`);
+
+      const quasis: string[] = [];
+      const expressions: ScriptNode[] = [];
+      let text = start + 1;
+
+      for(let position = text; position < end - 1; position++) {
+        if(source.charAt(position) == "\\") {
+          position++;
+        } else if(source.startsWith("${", position)) {
+          const close = closingBrace(source, position + 1);
+
+          quasis.push(cookScriptString(source.slice(text, position)));
+          expressions.push(ScriptParser.exec(source.slice(0, close), { start: position + 2 }).node);
+          text = close + 1;
+          position = close;
+        }
+      }
+
+      quasis.push(cookScriptString(source.slice(text, end - 1)));
+      cursor.advance(end - start);
+
+      return {
+        type: "template",
+        quasis,
+        expressions,
+        source: source.slice(start, end),
+        start,
+        end,
       };
     },
     function arrow(cursor) {

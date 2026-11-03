@@ -1,10 +1,12 @@
 import { forParts } from "#internal/directive";
 import { iterationEntries } from "#internal/evaluation";
+import { patternNames } from "#internal/script";
 import { untrack } from "#internal/tracking";
-import type { ScriptNode, TemplateTag } from "#parser";
-import { Effect, Scope } from "#reactivity";
+import type { ScriptNode, ScriptPattern, TemplateTag } from "#parser";
+import { Computed, Effect, Scope } from "#reactivity";
 import type { ForRow, InheritedParameters, RenderScope } from "#renderer";
 import Entity from "#renderer/Entity";
+import type Environment from "#renderer/Environment";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
 
@@ -36,7 +38,7 @@ export default class ListEntity extends Entity {
         console.error(`[mana] Couldn't evaluate ${context}:`, error);
       }
 
-      untrack(() => this.update(node, scope, inherited, aliases.map(alias => alias.name), key, entries));
+      untrack(() => this.update(node, scope, inherited, aliases, key, entries, context));
     });
   }
 
@@ -74,15 +76,24 @@ export default class ListEntity extends Entity {
   // is kept as it is (its DOM, its state, its effects); anything else is built fresh, in a scope of its
   // own, and rows no longer there are removed. Then, if the list is on the page, every row is put in
   // order before the anchor (moving a kept row, inserting a new one).
-  private update(node: TemplateTag, scope: RenderScope, inherited: readonly InheritedParameters[], names: readonly string[], key: ScriptNode | string | null, entries: readonly unknown[][]) {
+  private update(node: TemplateTag, scope: RenderScope, inherited: readonly InheritedParameters[], aliases: readonly ScriptPattern[], key: ScriptNode | string | null, entries: readonly unknown[][], context: string) {
     const previous = new Map(this.rows.map(row => [row.key, row]));
     const rows: ForRow[] = [];
     const seen = new Set<unknown>();
 
     entries.forEach((entry, index) => {
-      // Only the values that have a name count: a row without an index alias survives a reorder.
-      const values = entry.slice(0, names.length);
-      const environment = scope.environment.extend(new Map(names.map((name, position) => [name, values[position]])));
+      // Only the values that have an alias count: a row without an index alias survives a reorder. An alias
+      // may be a pattern (R16); one that can't take its value is reported, and the row gets no names.
+      const values = entry.slice(0, aliases.length);
+      let locals = new Map<string, unknown>();
+
+      try {
+        locals = Evaluator.locals(aliases, values, scope.environment);
+      } catch(error) {
+        console.error(`[mana] Couldn't evaluate ${context}:`, error);
+      }
+
+      const environment = scope.environment.extend(locals);
       const id = key == null
         ? index
         : typeof key == "string" ? key : Evaluator.attempt(key, environment, `:key="${key.source}"`);
@@ -107,7 +118,7 @@ export default class ListEntity extends Entity {
         key: id,
         values,
         scope: owner,
-        entity: owner.run(() => Renderer.row(node, { ...scope, environment, loop: true }, inherited)),
+        entity: owner.run(() => Renderer.row(node, { ...scope, environment: this.rowEnvironment(scope, aliases, values, environment), loop: true }, inherited)),
       });
     });
 
@@ -128,5 +139,18 @@ export default class ListEntity extends Entity {
       for(const row of rows)
         row.entity.settle();
     }
+  }
+
+  // What a new row renders with. With plain names, the values they were given. With a pattern among the
+  // aliases (R16), the names are taken afresh whenever what they read changes, through a computed value
+  // the row's scope owns: a kept row's `{ name }` follows `row.name`, as `row.name` itself would.
+  private rowEnvironment(scope: RenderScope, aliases: readonly ScriptPattern[], values: readonly unknown[], environment: Environment) {
+    if(aliases.every(alias => alias.type == "identifier"))
+      return environment;
+
+    return scope.environment.derive({
+      names: new Set(aliases.flatMap(patternNames).map(name => name.name)),
+      values: new Computed(() => Evaluator.locals(aliases, values, scope.environment)),
+    });
   }
 }

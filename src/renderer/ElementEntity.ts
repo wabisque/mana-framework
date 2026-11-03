@@ -34,7 +34,8 @@ export default class ElementEntity extends TagEntity {
 
   // The element is complete before it's mounted: its attributes first (plain ones set, bound ones with
   // an effect each, which runs at once) and its listeners, then its children, and m-model last, once a
-  // select has its options and a bound `:type` has been applied. At a component's root, it also takes
+  // select has its options and a bound `:type` has been applied. A `<select>` builds its options before
+  // its attributes, so a bound `:value` finds its option, as in Vue, which sets props after children. At a component's root, it also takes
   // what the component's tag passes on (C10), evaluated where that tag was written.
   // Inside an `<svg>` (and for `<svg>` itself), the element and its children are SVG elements, created
   // in the SVG namespace under their name as written (R13); `<foreignObject>`'s children are HTML again.
@@ -52,8 +53,10 @@ export default class ElementEntity extends TagEntity {
     this.observers = [];
 
     const groups = [{ parameters: usage.parameters, scope }, ...inherited];
+    const select = !svg && name == "select";
 
-    this.attributes(groups);
+    if(!select)
+      this.attributes(groups);
 
     // m-if is handled by the chain around the element (R6). Every listener counts: the element's own,
     // and those a component's tag passes on.
@@ -68,6 +71,9 @@ export default class ElementEntity extends TagEntity {
 
     for(const child of this.children)
       child.mount(this.root);
+
+    if(select)
+      this.attributes(groups);
 
     for(const parameter of usage.parameters) {
       if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model")

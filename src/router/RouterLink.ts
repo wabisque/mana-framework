@@ -40,7 +40,5 @@ export default defineComponent({
     };
   },
   template: /* HTML */ `
-<a :href="target.fullPath" :class="{ 'router-link-active': active, 'router-link-exact-active': exact }" :aria-current="exact ? 'page' : null" @click="navigate">
-  <Slot />
-</a>`,
+<a :href="target.fullPath" :class="{ 'router-link-active': active, 'router-link-exact-active': exact }" :aria-current="exact ? 'page' : null" @click="navigate"><Slot /></a>`,
 });

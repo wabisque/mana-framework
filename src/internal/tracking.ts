@@ -11,6 +11,8 @@ const RUN_LIMIT = 10_000;
 
 const QUEUE = new Set<Effect>();
 
+// How many effects have been made: each one's `id` is its place in that order.
+let CREATED = 0;
 let DEPTH = 0;
 let FLUSHING = false;
 let OBSERVER: ReactiveObserver | null = null;
@@ -66,6 +68,11 @@ export function dequeue(effect: Effect) {
   QUEUE.delete(effect);
 }
 
+// The id for an effect being made: its place in the order effects are made, which a flush runs them in.
+export function nextEffectId() {
+  return ++CREATED;
+}
+
 // Runs `callback` with `target` as the observer, so everything it reads is tracked for `target`.
 export function observe<TResult>(target: ReactiveObserver | null, callback: () => TResult): TResult {
   const previous = OBSERVER;
@@ -113,8 +120,23 @@ export function unsubscribe(target: ReactiveObserver) {
   target.sources.clear();
 }
 
-// Runs queued effects until none are left. An effect that writes something it reads queues itself
-// again and runs again in the same flush. A flush already in progress picks up new effects itself.
+// The queued effect made first. Effects made during another's run (a list's rows, an m-if's branch)
+// come after it, so the outer one runs first: a row its list is about to remove is disposed before it
+// could run on the list's new items.
+function earliest() {
+  let first: Effect | undefined;
+
+  for(const effect of QUEUE) {
+    if(!first || effect.id < first.id)
+      first = effect;
+  }
+
+  return first;
+}
+
+// Runs queued effects, earliest made first, until none are left. An effect that writes something it
+// reads queues itself again and runs again in the same flush. A flush already in progress picks up new
+// effects itself.
 function flush() {
   if(FLUSHING)
     return;
@@ -129,7 +151,7 @@ function flush() {
         throw new Error(`Effects kept triggering each other; stopped after ${RUN_LIMIT} runs.`);
       }
 
-      const [effect] = QUEUE;
+      const effect = earliest();
 
       if(!effect)
         break;

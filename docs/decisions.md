@@ -50,6 +50,8 @@ When a problem in the [roadmap](roadmap.md) is settled, it's recorded here by ID
 - [C15 — Dialogs](#c15--dialogs)
 - [C16 — A searchable picker](#c16--a-searchable-picker)
 - [C17 — Template refs](#c17--template-refs)
+- [C18 — Leaving a page](#c18--leaving-a-page)
+- [C19 — Starting afresh with `:key`](#c19--starting-afresh-with-key)
 
 **Across several problems**
 - [Loose ends](#loose-ends)
@@ -642,6 +644,24 @@ Surfaced by C16: placing the picker's list means measuring its field, and compon
 - **Built:** `TemplateRefs` (renderer), one per component, carried in the render scope (`refs`, with `loop` marking m-for rows); `ElementEntity` and `ComponentEntity` attach on build and detach on release; `useTemplateRef()` and `collectTemplateRefs()` in `internal/template-ref.ts`, the latter wrapping setup() like `collectHooks()`.
 - **Warns:** a `ref="x"` that fills nothing (once per name), a bound `:ref` (not supported; only `ref="name"`), and `useTemplateRef()` outside setup().
 - Verified with 28 checks (`refs.mjs`) and every earlier suite.
+
+### C18 — Leaving a page
+*Decided and built 2026-11-03.*
+
+Surfaced by Settings (S4): leaving a form with unsaved changes should ask first, and the journal and account forms want the same. Mana's router had app-wide `beforeEach()` guards and named middleware, but nothing for the page that's showing.
+- **Vue Router's pair, `onBeforeRouteLeave(guard)` and `onBeforeRouteUpdate(guard)`,** called in setup() by a page or any component inside it. A leave guard runs when a navigation would take its page away; an update guard when the page stays but its route changes (new params, `/accounts/1/edit` → `/accounts/2/edit`, or a nested route). The guard gets `to` and `from` and gives false to stay, true or nothing to go, a route to go there instead, or a promise of any of them, so Ledger can ask in a dialog. *Rejected:* only the leave guard; a `beforeLeave` on the route record (it can't see the page's state).
+- **Which page:** each `<RouterView>` provides its depth (`ROUTER_VIEW_DEPTH`, now in `internal/router.ts`), so a guard knows which route of the chain is its page's; the router keeps it with that route (`router.pageGuard()`) and removes it when the page's scope goes. A kept-alive page that isn't showing isn't asked.
+- **Order, as Vue Router's:** the leave guards of the pages going (innermost first; a page's own in the order they were added), the `beforeEach()` guards, the update guards of the pages staying, then the route's middleware. A refusal on the back button puts the URL back, as for any guard.
+- **Reloading or closing the tab** is the browser's `beforeunload`, which no router sees: Ledger's own composable adds it alongside the leave guard while a form has changes. *Rejected:* a helper in Mana.
+- Called outside a page, they warn. Verified with 12 checks (`leave-key.mjs`).
+
+### C19 — Starting afresh with `:key`
+*Decided and built 2026-11-03.*
+
+Surfaced by Settings (S12): switching organization mustn't leave anything of the last one showing — kept-alive pages (C14), a page's filters and forms.
+- **`:key` on any element or component, as in Vue.** Outside m-for (whose rows it keys, as before), a tag with a bound `:key` is wrapped in a `KeyedEntity`: an effect reads the key and, when it really changes (`Object.is`), the tag is built afresh in a scope of its own — unmounted and mounted again, its state and everything inside it new. Other changes still update it in place, and an anchor keeps its place among its siblings. A plain `key="…"` never changes, so it's left alone. `<RouterView keep-alive :key="organization.id">` drops the pages it kept. *Rejected:* reloading the page; an `app.restart()`.
+- **Stores** need nothing new: what belongs to an organization loads through `resource()` reading the organization's id, so it reloads by itself when that changes (R12); anything else is cleared with `$reset()`. *Rejected:* resetting every store at once.
+- Verified with 8 checks (`leave-key.mjs`), and every earlier suite.
 
 ---
 

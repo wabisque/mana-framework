@@ -30,6 +30,7 @@ export { default as Evaluator } from "#renderer/Evaluator";
 export { default as InterpolationEntity } from "#renderer/InterpolationEntity";
 export { default as KeepAliveCache } from "#renderer/KeepAliveCache";
 export { default as KeepAliveEntity } from "#renderer/KeepAliveEntity";
+export { default as KeyedEntity } from "#renderer/KeyedEntity";
 export { default as ListEntity } from "#renderer/ListEntity";
 export { default as Renderer } from "#renderer/Renderer";
 export { default as SlotEntity } from "#renderer/SlotEntity";

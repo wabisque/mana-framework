@@ -1,9 +1,23 @@
 import { inject, injectionKey } from "#internal/injection";
-import type { CompiledRoute, RouteParams, RouteRecord, RouterOptions, RouteSegment, RouteTarget } from "#router";
+import { own } from "#internal/tracking";
+import type {
+  CompiledRoute,
+  NavigationGuard,
+  PageGuard,
+  RouteParams,
+  RouteRecord,
+  RouterOptions,
+  RouteSegment,
+  RouteTarget,
+} from "#router";
 import { Router } from "#router";
 
 // What app.use(router) provides, for useRouter() and useRoute().
 export const ROUTER = injectionKey<Router>("router");
+
+// How deep a <RouterView> is among <RouterView>s: each provides its own depth plus one to what it renders,
+// so a page (and anything inside it) knows which route of the chain is its own (C18).
+export const ROUTER_VIEW_DEPTH = injectionKey<number>("router view depth");
 
 // A path segment that's a param, Laravel's way: `{id}`, or `{id?}` when it may be left out.
 const PARAM = /^\{(?<name>[A-Za-z_][A-Za-z0-9_]*)(?<optional>\??)\}$/;
@@ -28,6 +42,33 @@ export function useRouter() {
 // Where the app is, in setup(): read-only, and reactive, so the template and effects follow navigation.
 export function useRoute() {
   return useRouter().route;
+}
+
+// Asks before the page this is called in goes (C18, Vue Router's): in a page's setup(), or a component's
+// inside it. The guard gets where the navigation goes and where it comes from, and gives false to stay, true
+// (or nothing) to go, somewhere else to go there instead, or a promise of any of them — time to ask in a
+// dialog. It runs whenever a navigation would take the page away, the back button included, and stops when
+// the page goes. Reloading or closing the tab is the browser's beforeunload, which no router sees.
+export function onBeforeRouteLeave(guard: NavigationGuard) {
+  addPageGuard("leave", guard, "onBeforeRouteLeave");
+}
+
+// The same, when the page stays but its route changes: new params (`/accounts/1/edit` → `/accounts/2/edit`)
+// or query, or a route nested inside it changing.
+export function onBeforeRouteUpdate(guard: NavigationGuard) {
+  addPageGuard("update", guard, "onBeforeRouteUpdate");
+}
+
+function addPageGuard(kind: PageGuard["kind"], guard: NavigationGuard, label: string) {
+  const router = inject(ROUTER, null);
+  const depth = inject(ROUTER_VIEW_DEPTH, 0) - 1;
+
+  if(!router || depth < 0)
+    return void console.warn(`[mana] ${label}() only works in setup(), in a page a <RouterView> shows or a component inside one.`);
+
+  const remove = router.pageGuard(kind, depth, guard);
+
+  own({ dispose: remove });
 }
 
 // Every route, nested ones included, with its full path compiled (C11), in the order they're tried: a

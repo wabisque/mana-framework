@@ -496,6 +496,17 @@ export function forParts(node: TemplateTag) {
   return { directive, key };
 }
 
+// A tag's bound `:key`, outside m-for (C19): a change rebuilds the tag. A plain `key="…"` never changes,
+// so it needs nothing.
+export function boundKey(node: TemplateTag): ScriptNode | null {
+  for(const parameter of node.parameters) {
+    if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == "key")
+      return parameter.value.node;
+  }
+
+  return null;
+}
+
 // Whether a parameter is m-for.
 export function isForDirective(parameter: TemplateParameter): parameter is TemplateForDirective {
   return parameter.type == "directive" && !parameter.isCustom && parameter.name == "for";

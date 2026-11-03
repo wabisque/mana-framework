@@ -6,7 +6,7 @@ _Last updated: 2026-11-02_
 - [Approach](#approach)
 - [Where things stand](#where-things-stand) — [next](#next), [milestones](#milestones)
 - [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [out of scope](#out-of-framework-scope)
-- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [not yet planned](#not-yet-planned)
+- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [Settings (S)](#settings-s), [not yet planned](#not-yet-planned)
 
 ---
 
@@ -34,11 +34,13 @@ IDs stay fixed, so a problem can be referred to in discussion and commits: **R**
 ## Where things stand
 
 ### Next
-No framework problem is open. Plan the next module — Reports or Settings — problems first, then a wireframe.
+Build Settings in steps: the stub API (S16), the session's `update()` and the organization switcher (S12, with C19); then each section's page; then members and invitations; then roles, the lock date and the references across Ledger.
 
 ### Milestones
 Newest first.
 
+- 2026-11-03 · Progress — Leaving a page (C18): `onBeforeRouteLeave()` and `onBeforeRouteUpdate()`; and `:key` on any element or component (C19), which rebuilds it when the key changes. Settings' sections became sub-items of Settings in the sidebar (S1, revised).
+- 2026-11-03 · Progress — Settings planned (S1–S16) and wireframed; it surfaces C18 (a page's leave guard) and C19 (switching organization).
 - **2026-11-03 · Milestone** — **The open framework problems are solved** — HTML entities in templates (R11), R3 closed, `onWatcherCleanup()` (R15), and more of JavaScript in templates and body code (R16): template literals, `++`/`--`, `new`, spread, destructuring, loops, `try`/`catch`/`finally` and `throw`.
 - 2026-11-03 · Progress — More of JavaScript (R16), step 4: loops (`while`, `do…while`, `for`, `for…of`, `for…in`) with `break` and `continue`; `try`/`catch`/`finally`; `throw`.
 - 2026-11-03 · Progress — More of JavaScript (R16), step 3: destructuring in `let`/`const`, parameters (with defaults and a rest) and `m-for` aliases, which stay live in kept rows.
@@ -131,6 +133,8 @@ Each problem's question, its status, and — once decided — the decision in on
 | C15 | How does a page show a dialog over itself (adding or editing an account, G4)? Focus kept inside while it's open, Escape and a close button to dismiss it, focus returned to what opened it, the page behind it inert: the native `<dialog>` with `showModal()`, a component, or both? | Decided and built 2026-11-02 | The native `<dialog>`, opened and closed with `m-model` (`<dialog m-model="editing">`: true calls `showModal()`, the browser closing it sets the model false); dismissal per dialog with the standard `closedby` attribute, filled in where the browser lacks it (Safari). [log](decisions.md#c15--dialogs) | Accounts |
 | C16 | How does a page offer a searchable picker — a line's account in a journal entry (T2): type a name or code, choose from the matches grouped by type, all by keyboard too? A component in Mana's core, or Ledger's own on top of something smaller? How does it follow the ARIA combobox pattern (a listbox, the active option, announcements), and where does its list show — under the field, inside a scrolling table? | Decided and built 2026-11-02 | Ledger's own `AccountPicker`, built with what Mana has (as Vue ships no combobox): the ARIA combobox pattern — focus stays in the field, a listbox with groups, arrow keys move the active option, Enter picks, Escape closes; its list teleported to `<body>` and placed over the field by measuring it (which surfaced C17); text that matches nothing reverts on leaving. [log](decisions.md#c16--a-searchable-picker) | Transactions |
 | C17 | How does component code reach an element in its own template — to measure the picker's field, focus it, scroll an option into view — or a child component's instance? | Decided and built 2026-11-02 | Both of Vue's ways: `ref="name"` fills a ref setup() returns, and `useTemplateRef("name")` (optionally typed: `useTemplateRef("field", HTMLInputElement)`) needs none; inside `m-for` a list. On a component's tag, its public instance — what setup() returns, or what it passes to `expose()`. [log](decisions.md#c17--template-refs) | Transactions (C16) |
+| C18 | How does a page stop someone leaving with unsaved changes (S4: Settings' forms, and the journal and account forms)? A leave guard for the page that's showing, like Vue Router's `onBeforeRouteLeave()` — what can it do (cancel, ask and then go on), and does it cover leaving the app, reloading or closing the tab (`beforeunload`)? | Decided and built 2026-11-03 | Vue Router's `onBeforeRouteLeave()` and `onBeforeRouteUpdate()`, called in setup() by a page or anything inside it: false stays, true goes, a route redirects, a promise waits (for a dialog); the back button too. Reloading or closing the tab stays Ledger's (a composable adding `beforeunload`). [log](decisions.md#c18--leaving-a-page) | Settings |
+| C19 | When what the whole signed-in app works in changes without signing out — switching organization (S12) — how do stores start afresh and kept-alive pages (C14) get dropped, so nothing from the last organization shows? | Decided and built 2026-11-03 | `:key` on any element or component, as in Vue: a new key rebuilds it from scratch, so `<RouterView keep-alive :key="organization.id">` drops the last organization's pages. Stores reload by themselves: what belongs to an organization loads through `resource()` reading its id (R12), and anything else is cleared with `$reset()`. [log](decisions.md#c19--starting-afresh-with-key) | Settings |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
@@ -254,6 +258,39 @@ A working dashboard also depends on the Accounts and Transactions modules (for i
 
 It surfaces C16 (a searchable picker). It will also test lines added and removed inside `m-for` with `m-model`, and filters and pages kept in the URL's query (C5's router).
 
+### Settings (S)
+**Status:** Planned (2026-11-03): S1–S12 decided, S13–S16 proposed on the wireframe; it surfaces C18 and C19.
+
+**Wireframe:** [`wireframe/ledger-settings-wireframe.html`](../wireframe/ledger-settings-wireframe.html) — Settings' sections as sub-items of Settings in the sidebar; Profile with a pending email change and your organizations; Organization with the base currency locked; Books; Members by role, with invitations waiting; inviting someone; accepting an invitation (signed in, signed out, someone else's, expired); the organization switcher and a new organization; "You don't have access"; and the unsaved-changes, remove and transfer-ownership confirmations.
+
+**What it needs to do:**
+- **Keep you current** — your name, email and password
+- **Describe the organization** — its name, base currency and fiscal year
+- **Keep the books in order** — how entries are numbered, and which periods are closed
+- **Share the books** — invite people with a role, and run several organizations from one account
+
+**Problems:**
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| S1 | How is Settings laid out: one page with sections, tabs, or a page per section? | Decided 2026-11-03, revised the same day | A page per section, as nested routes: `/settings/profile`, `/organization`, `/books`, `/members`, each headed by its name. They're sub-items of Settings in the main sidebar, unfolded while a settings page shows (no menu of their own); `/settings` opens Profile. On a phone they're in the drawer with everything else. |
+| S2 | Which sections are in the first version? | Decided 2026-11-03 | Profile, Organization, Books and Members. Deleting an organization, address and tax details (for invoices), and two-step sign-in wait. |
+| S3 | How does changing your email work, given that an unconfirmed email restricts nothing (A2)? | Decided 2026-11-03 | The new address is confirmed first: a link goes to it, and the email changes once it's opened; until then the old one still signs in. Profile shows the pending change, with Resend and Cancel. |
+| S4 | What happens on leaving a form with unsaved changes (Settings, and the journal and account forms)? | Decided 2026-11-03 | Ledger asks before leaving: a confirmation within the app, and the browser's own prompt on reload or closing the tab. Needs C18. |
+| S5 | Which roles can a member of an organization have? | Decided 2026-11-03 | Owner (everything, and the only one who transfers ownership), Admin (everything else, settings and members included), Accountant (records and edits accounts and entries) and Viewer (reads everything, changes nothing). |
+| S6 | Someone with an account (and their own organization, A1) is invited to another: can they belong to both? | Decided 2026-11-03 | Yes: accepting adds the organization to the account, with its own role for you; the switcher changes which one you're in (S12). |
+| S7 | Is there a lock date for closed periods (T10 left it for later)? | Decided 2026-11-03 | Yes: nobody records, edits or deletes an entry dated on or before it, and the journal form says why. Only the owner and admins move it, which also reopens a period. |
+| S8 | How much of journal reference numbering (`JE-0143`, T1) is configurable? | Decided 2026-11-03 | The prefix and the next number; Ledger still suggests the next one, and numbers already used stay. |
+| S9 | How does someone join an organization? | Decided 2026-11-03 | By invitation: the owner or an admin invites an email with a role; the link (`/invite?token=…`, 7 days) asks someone signed out to sign in or create an account (that email), and someone signed in to accept or decline. Members lists invitations waiting, with Resend and Revoke. |
+| S10 | Which ways of managing members come first? | Decided 2026-11-03 | All four: changing a role and removing someone (the owner and admins; never the owner, and admins don't change or remove other admins), leaving an organization (anyone but its owner, from Profile), and transferring ownership (the owner, to an admin, who becomes the owner while the old owner becomes an admin). |
+| S11 | How does Ledger treat what your role can't do? | Decided 2026-11-03 | It isn't shown: buttons and links your role can't use are left out, and their pages answer "You don't have access" through route middleware (C5's named middleware, `role:owner,admin`). The API refuses too. |
+| S12 | Where does switching organization live, and can someone signed in start another? | Decided 2026-11-03 | The organization's name in the top bar opens a menu: your organizations with your role in each, then New organization (a page: name and base currency, starting from the template). Switching goes to that organization's dashboard. Needs C19. |
+| S13 | What does Profile hold? | **Proposed** | Name; email (S3); password, with the current one, a new one and its confirmation, checked as on sign-up (A6); and your organizations, with Leave (S10). |
+| S14 | What does Organization hold, and who sees it? | **Proposed** | Name, base currency (locked once there are transactions, D5) and the month the fiscal year starts (D2), for the owner and admins. |
+| S15 | How do settings save, and what follows a save? | **Proposed** | Each form has its own Save changes, on once something changes; "Saved." shows on the page (Ledger's toasts are for errors). A save updates the session, so the top bar and the dashboard's periods follow: A8's session gains `update()`. |
+| S16 | What does the stub API do? | **Proposed** | The sample organization has an owner, an admin, an accountant and a viewer, and an invitation waiting; you also belong to a second organization as an accountant. Settings, members and invitations are kept for the session, and an invitation link can be opened to try accepting it. |
+
+It surfaces C18 (a page's leave guard) and C19 (switching organization). It will also test nested routes with a sub-nav (C11), route middleware by role (C5), and the session changing while signed in (A8).
+
 ### Not yet planned
 - Reports
-- Settings

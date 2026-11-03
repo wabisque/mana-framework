@@ -7,6 +7,7 @@ import type {
   Middleware,
   NavigationGuard,
   NavigationResult,
+  PageGuard,
   RouteLocation,
   RouteParams,
   RouteRecord,
@@ -58,6 +59,7 @@ export default class Router implements ApplicationPlugin {
   private readonly loading;
   private readonly middlewares;
   private readonly names: ReadonlyMap<string, CompiledRoute>;
+  private readonly pageGuards;
   private readonly ready;
   private readonly routes: readonly CompiledRoute[];
   private readonly settle;
@@ -71,6 +73,7 @@ export default class Router implements ApplicationPlugin {
     this.loaded = new WeakMap<RouteRecord, Component>();
     this.loading = new WeakMap<RouteRecord, Promise<Component>>();
     this.middlewares = new Map<string, Middleware>();
+    this.pageGuards = new Set<PageGuard>();
     this.routes = compileRoutes(options.routes);
 
     {
@@ -162,6 +165,17 @@ export default class Router implements ApplicationPlugin {
       if(this.middlewares.get(name) == handler)
         this.middlewares.delete(name);
     };
+  }
+
+  // Registers a guard for the route at `depth` of the chain showing now (C18): onBeforeRouteLeave() and
+  // onBeforeRouteUpdate() call it from a page's setup(). The function it returns removes it, which happens
+  // when the page goes.
+  pageGuard(kind: PageGuard["kind"], depth: number, guard: NavigationGuard) {
+    const entry: PageGuard = { kind, depth, record: this.current.peek().chain[depth] ?? null, guard };
+
+    this.pageGuards.add(entry);
+
+    return () => void this.pageGuards.delete(entry);
   }
 
   // Provides the router to the app and registers its components. The first app to install it also follows
@@ -368,10 +382,19 @@ export default class Router implements ApplicationPlugin {
     }
   }
 
-  // What a navigation to `to` asks, in order: the beforeEach() guards, then the middleware its route's
-  // chain lists. Middleware that isn't registered cancels the navigation, since letting it through would
-  // skip whatever it was there to check.
+  // What a navigation to `to` asks, in Vue Router's order: the leave guards of the pages it takes away
+  // (C18, the innermost first), the beforeEach() guards, the update guards of the pages it keeps, then the
+  // middleware its route's chain lists. Middleware that isn't registered cancels the navigation, since
+  // letting it through would skip whatever it was there to check.
   private checks(to: RouteLocation, from: RouteLocation) {
+    const showing = [...this.pageGuards].filter(({ depth, record }) => record != null && from.chain[depth] == record);
+    const leave = showing
+      .filter(({ depth, kind, record }) => kind == "leave" && to.chain[depth] != record)
+      .sort((a, b) => b.depth - a.depth)
+      .map(({ guard }) => ({ label: "A leave guard", run: () => guard(to, from) }));
+    const update = showing
+      .filter(({ depth, kind, record }) => kind == "update" && to.chain[depth] == record)
+      .map(({ guard }) => ({ label: "An update guard", run: () => guard(to, from) }));
     const guards = this.guards.map(guard => ({ label: "A navigation guard", run: () => guard(to, from) }));
     const middleware = routeMiddleware(to.chain).map(({ name, parameters }) => {
       const handler = this.middlewares.get(name);
@@ -388,7 +411,7 @@ export default class Router implements ApplicationPlugin {
       };
     });
 
-    return [...guards, ...middleware];
+    return [...leave, ...guards, ...update, ...middleware];
   }
 
   // One check's answer, in the app's context. A check that throws cancels the navigation.

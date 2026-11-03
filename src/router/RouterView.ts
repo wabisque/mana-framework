@@ -1,11 +1,8 @@
 import type { Component } from "#!";
 import { defineComponent } from "#internal/core";
-import { inject, injectionKey, provide } from "#internal/injection";
+import { inject, provide } from "#internal/injection";
 import { computed, effect } from "#internal/reactivity";
-import { routeIs, routePatterns, useRoute } from "#internal/router";
-
-// How deep a <RouterView> is among <RouterView>s: each provides its own depth plus one to what it renders.
-const DEPTH = injectionKey<number>("router view depth");
+import { routeIs, routePatterns, ROUTER_VIEW_DEPTH, useRoute } from "#internal/router";
 
 // <RouterView>: shows one route of the current chain and swaps it as the app navigates. The outermost
 // shows the outermost route; a <RouterView> inside that route's component shows the next one in (C11), and
@@ -25,10 +22,10 @@ export default defineComponent({
     max: { type: Number },
   },
   setup(props) {
-    const depth = inject(DEPTH, 0);
+    const depth = inject(ROUTER_VIEW_DEPTH, 0);
     const route = useRoute();
 
-    provide(DEPTH, depth + 1);
+    provide(ROUTER_VIEW_DEPTH, depth + 1);
 
     // The route each page was last shown for, to test it when the page is left.
     const shownFor = new WeakMap<Component, { name: string | null; path: string }>();

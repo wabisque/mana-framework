@@ -91,6 +91,16 @@ export type Middleware = (to: RouteLocation, from: RouteLocation, ...parameters:
 
 export type NavigationResult = boolean | RouteTarget | undefined | void;
 
+// A guard a page registered (C18) with onBeforeRouteLeave() or onBeforeRouteUpdate(): it belongs to the
+// route at `depth` of the chain that was showing then (`record`), and runs when a navigation would take that
+// route away ("leave") or keep it with something else changing ("update").
+export interface PageGuard {
+  kind: "leave" | "update";
+  depth: number;
+  record: RouteRecord | null;
+  guard: NavigationGuard;
+}
+
 export interface RouterOptions {
   routes: readonly RouteRecord[];
 }

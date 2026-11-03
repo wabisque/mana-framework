@@ -1,6 +1,6 @@
 import { resolveComponent } from "#internal/component";
 import { isMember, unreachable } from "#internal/core";
-import { hasForDirective } from "#internal/directive";
+import { boundKey, hasForDirective } from "#internal/directive";
 import { ARTEFACT_TAGS, isHTMLTag, isSvgTag } from "#internal/element";
 import { isHTMLWhitespace } from "#internal/html";
 import type { TemplateNode, TemplateNodeMap, TemplateTag } from "#parser";
@@ -18,6 +18,7 @@ import DynamicEntity from "#renderer/DynamicEntity";
 import ElementEntity from "#renderer/ElementEntity";
 import InterpolationEntity from "#renderer/InterpolationEntity";
 import KeepAliveEntity from "#renderer/KeepAliveEntity";
+import KeyedEntity from "#renderer/KeyedEntity";
 import ListEntity from "#renderer/ListEntity";
 import SlotEntity from "#renderer/SlotEntity";
 import TeleportEntity from "#renderer/TeleportEntity";
@@ -105,15 +106,23 @@ export default class Renderer {
   }
 
   // One node, given what its component passes on (an m-if branch at a component's root). A tag with
-  // m-for becomes a list of rows (R7); inside an m-if chain, the branch is decided first, as in Vue.
+  // m-for becomes a list of rows (R7); inside an m-if chain, the branch is decided first, as in Vue. A tag
+  // with a bound `:key` (outside m-for, whose rows it keys) is rebuilt whenever the key changes (C19).
   static node(node: TemplateNode, scope: RenderScope, inherited: readonly InheritedParameters[]): Entity {
-    if((node.type == "artefact" || node.type == "component" || node.type == "element") && hasForDirective(node))
-      return new ListEntity(node, scope, inherited);
+    if(node.type == "artefact" || node.type == "component" || node.type == "element") {
+      if(hasForDirective(node))
+        return new ListEntity(node, scope, inherited);
+
+      const key = boundKey(node);
+
+      if(key)
+        return new KeyedEntity(node, key, scope, inherited);
+    }
 
     return Renderer.build(node.type, node, scope, inherited);
   }
 
-  // One m-for row: the tag itself, without looping again.
+  // One m-for row, or a keyed tag (C19): the tag itself, without looping or keying again.
   static row(node: TemplateTag, scope: RenderScope, inherited: readonly InheritedParameters[]) {
     return Renderer.build(node.type, node, scope, inherited);
   }

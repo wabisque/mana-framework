@@ -56,6 +56,7 @@ Each of these has its full description in its log entry.
 - **SVG** — `isSvgTag()` and `SVG_TAGS` in `internal/element.ts`; the render scope carries `svg`. See R13.
 - **Typed sets** — `setOf()`, `isMember()` and `unreachable()` in `internal/core.ts`. A fixed set of names — a constant (`KEYWORDS`, `SVG_TAGS`, `CONTROL_VALUE_NAMES`) — is made with `setOf()` and checked with `isMember()` (2026-11-02); any set built at runtime uses `new Set`.
 - **Dialogs** — `m-model` on `<dialog>`, a control in `internal/control.ts`, with the `closedby` fill-in. See [C15](decisions.md#c15--dialogs).
+- **Leave guards and `:key`** — `onBeforeRouteLeave()`/`onBeforeRouteUpdate()` in `internal/router.ts` register with `router.pageGuard()` for the route at their `<RouterView>`'s depth (C18); a bound `:key` outside m-for becomes a `KeyedEntity` that rebuilds its tag when the key changes (C19).
 - **Template refs** — `TemplateRefs` (`renderer/TemplateRefs.ts`), one per component, in the render scope; `ElementEntity`/`ComponentEntity` fill and clear it; `useTemplateRef()` in `internal/template-ref.ts`; component instances from `publicInstance()` and `expose()`. See [C17](decisions.md#c17--template-refs).
 
 ## Built-in directives

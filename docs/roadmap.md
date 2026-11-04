@@ -34,11 +34,14 @@ IDs stay fixed, so a problem can be referred to in discussion and commits: **R**
 ## Where things stand
 
 ### Next
-Reports, step 4: the cash flow statement (the direct method: each cash or bank line classed by the account on the other side, with cash at the start and the end) and an account's cash-flow class in its form (P11, amending G4); and the VAT summary (each Tax account's collected, paid and net, P12).
+Reports, step 7: Excel (.xlsx) and PDF files in the Export menu, from writers of Ledger's own with no packages (P8): an .xlsx as an uncompressed zip of its XML parts with CRC-32, a PDF in the built-in Helvetica with its tables laid out by Ledger.
 
 ### Milestones
 Newest first.
 
+- 2026-11-04 · Progress — Reports, step 6: an Export menu on every report (the menu button pattern), Print — a print stylesheet showing just the report, its title and what it covers, footed by who printed it and when — and CSV, each report giving its own sheet (P7).
+- 2026-11-04 · Progress — Reports, step 5: aged receivables and payables (P13) — as at a day, a row per customer or supplier by how overdue, their payments settling their oldest charges first; totals that agree with Accounts receivable and payable; a name opens the contact. All eight reports are built.
+- 2026-11-04 · Progress — Reports, step 4: the cash flow statement (the direct method: cash at the start, each account on the other side of the cash lines by its class with each class's net, the net change, the effect of exchange rates, cash at the end; the opening entry and moves between cash accounts left out; Compare with, Summary) and an account's cash-flow class in its form (P11, amending G4); the VAT summary (each Tax account's collected, paid and net, to pay or reclaim, P12).
 - 2026-11-03 · Progress — Reports, step 3: the trial balance (every account's balance on a day as a debit or a credit, income and expenses since the fiscal year started, earlier years' earnings and the year's unrealised gain worked out, totals that agree; Compare with, Summary, Show zero balances) and the general ledger (each account's opening balance, lines with the balance after each, and closing balance for a period, in its own currency, with an Account filter in the URL).
 - 2026-11-03 · Progress — Reports, step 2: the report frame — the reports as sub-items of Reports in the sidebar; the period (presets following the fiscal year, or custom) or a day, Compare with, Summary and Show zero balances, all in the URL; loading, error and nothing-recorded states — and profit and loss and the balance sheet, with current year earnings and earlier years' worked out, the unrealised exchange gain or loss, and drill-down to an account's entries.
 - 2026-11-03 · Progress — Reports, step 1: Contacts (K1–K6) — the list, a contact's page with their ageing and lines, New and Edit, archiving and deleting; a contact (and a charge's due date, from their terms) on Receivables and Payables lines in the journal form; opening balances split by contact. The sample's credit sales and purchases name their contacts. The account picker became a generic `Picker` that a new `ContactPicker` shares.
@@ -324,7 +327,7 @@ It surfaces C18 (a page's leave guard) and C19 (switching organization). It will
 It may surface a framework problem once built; none is known yet. It will test a second picker (C16) inside the journal form's rows.
 
 ### Reports (P)
-**Status:** Being built (2026-11-03): P1–P16 decided; steps 1 (Contacts, K), 2 (the report frame; profit and loss and the balance sheet) and 3 (the trial balance and the general ledger) are done.
+**Status:** Being built (2026-11-03): P1–P16 decided; steps 1 (Contacts, K), 2 (the report frame; profit and loss and the balance sheet), 3 (the trial balance and the general ledger), 4 (cash flow and the VAT summary), 5 (aged receivables and payables) and 6 (Print and CSV) are done; Excel and PDF files (step 7) remain.
 
 **Wireframe:** [`wireframe/ledger-reports-wireframe.html`](../wireframe/ledger-reports-wireframe.html) — the reports as sub-items of Reports in the sidebar; each report with its period, Compare with, Summary and Show zero balances; profit and loss, balance sheet, trial balance, general ledger, cash flow, VAT summary, and aged receivables and payables; Export (print, CSV, Excel, PDF) and the printed page; loading, error and nothing-in-the-period states; an account's cash-flow class in its form.
 

@@ -6,7 +6,7 @@ _Last updated: 2026-11-02_
 - [Approach](#approach)
 - [Where things stand](#where-things-stand) — [next](#next), [milestones](#milestones)
 - [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [out of scope](#out-of-framework-scope)
-- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [Settings (S)](#settings-s), [not yet planned](#not-yet-planned)
+- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [Settings (S)](#settings-s), [Contacts (K)](#contacts-k), [Reports (P)](#reports-p), [not yet planned](#not-yet-planned)
 
 ---
 
@@ -25,20 +25,24 @@ Ledger — a sellable, multi-tenant accounting app — is the baseline project d
 - **This roadmap** — where things stand, the problems (framework-wide, then per app module) and their status. Problems that cut across modules are tracked once, centrally, so a problem surfaced by one module stays visible to every later module that runs into it.
 - **[Decision log](decisions.md)** — each settled problem: the decision, the options weighed, and why.
 - **[Architecture](architecture.md)** — how Mana's code is laid out today.
-- **Wireframes** — [auth](../wireframe/ledger-auth-wireframe.html), [dashboard](../wireframe/ledger-dashboard-wireframe.html), [accounts](../wireframe/ledger-accounts-wireframe.html).
+- **Wireframes** — [auth](../wireframe/ledger-auth-wireframe.html), [dashboard](../wireframe/ledger-dashboard-wireframe.html), [accounts](../wireframe/ledger-accounts-wireframe.html), [transactions](../wireframe/ledger-transactions-wireframe.html), [settings](../wireframe/ledger-settings-wireframe.html), [reports and contacts](../wireframe/ledger-reports-wireframe.html).
 
-IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, and one letter per app module (**A** auth, **D** dashboard, **G** accounts — the general ledger's).
+IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, and one letter per app module (**A** auth, **D** dashboard, **G** accounts — the general ledger's, **T** transactions, **S** settings, **K** contacts, **P** reports — R being taken).
 
 ---
 
 ## Where things stand
 
 ### Next
-Reports — not yet planned: its problems first, then a wireframe, then building it in steps.
+Reports, step 4: the cash flow statement (the direct method: each cash or bank line classed by the account on the other side, with cash at the start and the end) and an account's cash-flow class in its form (P11, amending G4); and the VAT summary (each Tax account's collected, paid and net, P12).
 
 ### Milestones
 Newest first.
 
+- 2026-11-03 · Progress — Reports, step 3: the trial balance (every account's balance on a day as a debit or a credit, income and expenses since the fiscal year started, earlier years' earnings and the year's unrealised gain worked out, totals that agree; Compare with, Summary, Show zero balances) and the general ledger (each account's opening balance, lines with the balance after each, and closing balance for a period, in its own currency, with an Account filter in the URL).
+- 2026-11-03 · Progress — Reports, step 2: the report frame — the reports as sub-items of Reports in the sidebar; the period (presets following the fiscal year, or custom) or a day, Compare with, Summary and Show zero balances, all in the URL; loading, error and nothing-recorded states — and profit and loss and the balance sheet, with current year earnings and earlier years' worked out, the unrealised exchange gain or loss, and drill-down to an account's entries.
+- 2026-11-03 · Progress — Reports, step 1: Contacts (K1–K6) — the list, a contact's page with their ageing and lines, New and Edit, archiving and deleting; a contact (and a charge's due date, from their terms) on Receivables and Payables lines in the journal form; opening balances split by contact. The sample's credit sales and purchases name their contacts. The account picker became a generic `Picker` that a new `ContactPicker` shares.
+- 2026-11-03 · Progress — Reports planned (P1–P16) with Contacts (K1–K5), which aged receivables and payables need, and wireframed.
 - **2026-11-03 · Milestone** — **Settings is done** (S1–S16) on a stub API — several organizations with a role in each and a switcher in the top bar; Profile, Organization, Books and Members as sub-items of Settings; inviting and accepting by email link; roles applied across Ledger, hidden and guarded; the lock date and reference numbering in the journal form; and asking before unsaved changes are lost. C18 and C19 came with it.
 - 2026-11-03 · Progress — Settings, step 4: roles across Ledger (a viewer records nothing: the actions hidden, the pages guarded, the stub refusing; the dashboard checklist only lists the steps your role can take); the lock date on the journal form, an entry's page and opening balances; the next reference from Books' prefix and number; and the journal, account and opening-balance forms asking before unsaved changes are lost. Framework: a flush runs effects in the order they were made, so a list runs before its rows (R3); `<RouterLink>` puts no whitespace inside its `<a>`.
 - 2026-11-03 · Progress — Settings, step 3: Members (roles changed and people removed by the owner and admins, Make owner), invitations waiting with Resend and Revoke, Invite someone, and accepting at `/invite?token=…` — signed in, signed out (sign in, or create an account that joins at once), someone else's, expired. Framework: a `<select>`'s options are built before its attributes, so a bound `:value` finds its option.
@@ -256,7 +260,7 @@ A working dashboard also depends on the Accounts and Transactions modules (for i
 | T6 | What does the list at `/transactions` show, and how is it filtered (date range, account, search)? How are many entries handled — pages or "load more" — and do the filters live in the URL's query? | Decided 2026-11-02 | Date, reference, description, accounts and amount, newest first; filters for a date range, an account and a search, and the page, all in the URL's query (`?from=…&account=…&page=2`), so a filtered list can be bookmarked and survives back and forward. 25 per page. |
 | T7 | What does an entry's page (`/transactions/{id}`) show — its lines and totals, who recorded it, links to each account — and which actions does it offer (from T5)? | Decided 2026-11-02 | Date, reference, description; the lines (account linked, debit, credit, memo) with their totals; who recorded and last changed it, and when; Edit and Delete. |
 | T8 | An account's entries, in place of the placeholder on its page (G9): with a running balance; the same date range and paging as the list? | Decided 2026-11-02 | Date, reference, description, debit, credit and running balance, newest first, with the list's date range and pages. |
-| T9 | The opening balance entry (G6): dated the day the books start, balanced against Opening balance equity. A form listing the balance-sheet accounts? Only one per organization? Reached from the dashboard checklist, or Accounts? | Decided 2026-11-02 | A page of its own listing the balance-sheet accounts, a balance field each, as of the day the books start; it saves one opening entry against Opening balance equity, and reopens to correct it. A step on the dashboard checklist links to it. |
+| T9 | The opening balance entry (G6): dated the day the books start, balanced against Opening balance equity. A form listing the balance-sheet accounts? Only one per organization? Reached from the dashboard checklist, or Accounts? | Decided 2026-11-02 | A page of its own listing the balance-sheet accounts, a balance field each, as of the day the books start; it saves one opening entry against Opening balance equity, and reopens to correct it. A step on the dashboard checklist links to it. Amended 2026-11-03 (K6): a Receivables or Payables account's balance is split by contact. |
 | T10 | Which dates may an entry have — today by default; in the future; before the books start? Can a period be locked once it's closed, now or later? | Decided 2026-11-02 | Today by default. Future dates are allowed, with a note; dates before the books start (the opening entry's date) aren't. Locking closed periods comes later. |
 | T11 | Which of attachments (receipts), recurring entries and importing a bank statement are in the first version, and which wait? | Decided 2026-11-02 | None in the first version: attachments, recurring entries and bank statement import wait. |
 | T12 | The stub's balances become sums of its entries, so recording one moves the dashboard and account balances (they're fixed numbers today)? | Decided 2026-11-02 | Yes: the stub keeps sample entries for the session, and balances, the dashboard's figures and its chart are worked out from them, so recording an entry moves them everywhere. |
@@ -297,5 +301,62 @@ It surfaces C16 (a searchable picker). It will also test lines added and removed
 
 It surfaces C18 (a page's leave guard) and C19 (switching organization). It will also test nested routes with a sub-nav (C11), route middleware by role (C5), and the session changing while signed in (A8).
 
+### Contacts (K)
+**Status:** Done on a stub API (2026-11-03): K1–K6 decided and built as Reports' step 1; surfaced by Reports' aged receivables and payables (P1, P13).
+
+**Wireframe:** [`wireframe/ledger-reports-wireframe.html`](../wireframe/ledger-reports-wireframe.html) — the contacts list, a contact's page, New and Edit, and a journal line naming a contact with its due date.
+
+**What it needs to do:**
+- **Know who the organization deals with** — its customers and suppliers
+- **Say who owes what, and by when** — on the lines that put money on Receivables and Payables
+
+**Problems:**
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| K1 | What does a contact hold? | Decided 2026-11-03 | Name, kind (customer, supplier or both), email, phone, payment terms in days (30 by default) and notes. |
+| K2 | Where do contacts live, and who manages them? | Decided 2026-11-03 | A Contacts module, its own sidebar item between Transactions and Reports: the list (search, a kind filter, what each owes or is owed), a contact's page (that balance, its ageing, its lines) and New and Edit pages, like the account's (G4). Anyone who records (S11) manages them; a viewer reads them. |
+| K3 | What happens to a contact that's no longer used? | Decided 2026-11-03 | As accounts (G5): one with lines can only be archived (hidden from pickers and the list unless Show archived, kept in reports); one without can be deleted. |
+| K4 | Which journal lines name a contact, and where does a due date come from? | Decided 2026-11-03 | A line on a Receivables or Payables account must name one (the journal form's line gains a contact picker and a due date; the API refuses it otherwise). The due date starts as the entry's date plus the contact's terms and can be changed on the line. Amends T1–T3. |
+| K5 | What does the stub API do? | Decided 2026-11-03 | Sample customers and suppliers, with the sample year's credit sales, stock bought on credit and their payments given contacts and due dates, so ageing has something to show; contacts kept per organization for the session. |
+| K6 | Opening balances (T9) put one amount on Accounts receivable and payable, with no contact: who owes it? | Decided 2026-11-03 | Split by contact: on the opening balances page, a Receivables or Payables account's balance is rows of contact, amount and due date, which add up to it; the opening entry gets a line per contact, so ageing covers everyone from the start. Amends T9. |
+
+It may surface a framework problem once built; none is known yet. It will test a second picker (C16) inside the journal form's rows.
+
+### Reports (P)
+**Status:** Being built (2026-11-03): P1–P16 decided; steps 1 (Contacts, K), 2 (the report frame; profit and loss and the balance sheet) and 3 (the trial balance and the general ledger) are done.
+
+**Wireframe:** [`wireframe/ledger-reports-wireframe.html`](../wireframe/ledger-reports-wireframe.html) — the reports as sub-items of Reports in the sidebar; each report with its period, Compare with, Summary and Show zero balances; profit and loss, balance sheet, trial balance, general ledger, cash flow, VAT summary, and aged receivables and payables; Export (print, CSV, Excel, PDF) and the printed page; loading, error and nothing-in-the-period states; an account's cash-flow class in its form.
+
+**What it needs to do:**
+- **Say how the organization is doing** — what it earned and spent, what it owns and owes
+- **Show the books are sound** — debits equal credits, and every figure traces back to its entries
+- **Follow the money and the tax** — where cash came from and went, and what VAT is due
+- **Chase what's owed** — who owes the organization, whom it owes, and how late
+- **Leave Ledger** — printed, or as a file for an accountant or the tax office
+
+**Problems:**
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| P1 | Which reports are in the first version? | Decided 2026-11-03 | Eight: profit and loss, balance sheet, trial balance, general ledger (every account's entries for a period, with opening and closing balances), cash flow, VAT summary, and aged receivables and payables (which need Contacts, K). |
+| P2 | How is Reports laid out? | Decided 2026-11-03 | As Settings is (S1): each report a sub-item of Reports in the sidebar with a page of its own (`/reports/profit-and-loss`, `/balance-sheet`, `/trial-balance`, `/general-ledger`, `/cash-flow`, `/vat`, `/aged-receivables`, `/aged-payables`); `/reports` opens profit and loss. On a phone they're in the drawer. |
+| P3 | How does someone choose what a report covers? | Decided 2026-11-03 | Presets — this and last month, quarter and year, and year to date, following the fiscal year (D2) — or a custom from–to. The balance sheet, trial balance and ageing take an "as at" date instead. All of it is the URL's query, as Transactions' filters are (T6), so a report can be bookmarked; each change replaces the URL, so Back leaves the report. |
+| P4 | Can a report put another period beside the one chosen? | Decided 2026-11-03 | Compare with: none (the default), the period before, or the same period last year — one more column, and the change. The balance sheet and trial balance compare with the date that far back. Not the general ledger or ageing. |
+| P5 | How much detail does a report show? | Decided 2026-11-03 | By type, then sub-type, then account, with subtotals; accounts with nothing in the period are left out. A Summary switch shows sub-type totals only, and Show zero balances brings the empty accounts back (both in the URL). |
+| P6 | What does clicking an account's amount do? | Decided 2026-11-03 | It opens the account's page with its entries for the report's dates (T8, its from–to in the URL), so Back returns to the report as it was. |
+| P7 | How does a report leave Ledger? | Decided 2026-11-03 | An Export menu: Print (a print stylesheet: just the report, headed by the organization, the report and the period; the browser's own Save as PDF works too), CSV, Excel (.xlsx) and PDF files. |
+| P8 | How are Excel and PDF files made with no third-party packages? | Decided 2026-11-03 | By small writers of Ledger's own (file output is out of Mana's scope): an .xlsx as an uncompressed zip of its XML parts, with CRC-32; a PDF in the built-in Helvetica, its tables laid out by Ledger. |
+| P9 | How do this year's and earlier years' profit show on the balance sheet, with no closing entries? | Decided 2026-11-03 | Worked out, as Xero and QuickBooks do: Current year earnings (income less expenses since the fiscal year started) and earlier years' folded into Retained earnings; no entries are made. |
+| P10 | How do reports treat accounts in another currency (G7)? | Decided 2026-11-03 | At the rate on the report's date (the latest used by then), with the difference from what was recorded as an Unrealised exchange gain or loss in profit and loss (other income or expenses), so the balance sheet balances. |
+| P11 | How does the cash flow statement work? | Decided 2026-11-03 | The direct method: each cash or bank line in the period, classed by the account on the other side of its entry — fixed assets investing, loans and equity financing, the rest operating — with cash at the start and the end; moves between cash accounts leave it out. An account can override its class in its form (amends G4). |
+| P12 | Where do the VAT summary's figures come from? | Decided 2026-11-03 | The accounts under the Tax sub-type: what each collected (credits) and paid (debits) in the period, and the net to pay or reclaim. |
+| P13 | How does ageing work? | Decided 2026-11-03 | As at a date, by contact: a contact's payments settle their oldest amounts first, and what's left goes in brackets by due date — not yet due, 1–30, 31–60, 61–90 and over 90 days overdue — with totals. A contact's row opens their page. |
+| P14 | Who can open Reports? | Decided 2026-11-03 | Every role: a viewer reads everything (S5), and reports change nothing. |
+| P15 | What shows while a report loads, fails, or has nothing in its period? | Decided 2026-11-03 | As the dashboard does (D10): a placeholder the first time, the last figures dimmed while new ones load, a message with Try again, and "Nothing was recorded in this period" (with the period) when it's empty. |
+| P16 | What does the stub API do? | Decided 2026-11-03 | Works each report out from the stub's entries (and contacts, K5): one endpoint per report, taking the period, Compare with and the switches. |
+
+It may surface framework problems as it's built; none is known yet. It will test many sub-items in the sidebar (C11), state kept in the URL's query (T6), large tables, and a download from the browser.
+
 ### Not yet planned
-- Reports
+Nothing else, for now.

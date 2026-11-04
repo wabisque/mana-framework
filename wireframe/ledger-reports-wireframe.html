@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger — reports and contacts wireframe</title>
+<style>
+  :root {
+    --page: #EEF0F3;
+    --paper: #FFFFFF;
+    --ink: #1C2128;
+    --muted: #5B6573;
+    --line: #B8C0CC;
+    --line-soft: #DDE2E9;
+    --fill: #E6E9EE;
+    --note: #2B59E0;
+    --note-soft: #EAF0FE;
+    --danger: #B42318;
+    --danger-soft: #FDECEA;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--font); -webkit-text-size-adjust: 100%; }
+  :focus-visible { outline: 2px solid var(--note); outline-offset: 2px; }
+
+  /* ---------- wireframe controls (tooling, not part of the design) ---------- */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
+    padding: 12px 20px; background: var(--paper); border-bottom: 1.5px dashed var(--line); font-size: 13px;
+  }
+  .controls-title { margin: 0; font-weight: 700; color: var(--muted); }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .ctl-label { color: var(--muted); }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .seg .opt + .opt { border-left: 1.5px solid var(--ink); }
+  .opt { position: relative; display: block; }
+  .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg .opt span { display: block; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .seg .opt input:checked + span { background: var(--ink); color: #fff; }
+  .seg .opt input:focus-visible + span { outline: 2px solid var(--note); outline-offset: -3px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .check input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
+  select.ctl-select { height: 30px; padding: 0 8px; border: 1.5px solid var(--ink); border-radius: 3px; background: #fff; font: inherit; font-size: 13px; }
+
+  /* ---------- stage ---------- */
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; max-width: 1380px; margin: 0 auto; padding: 24px 20px 48px; align-items: start; }
+  body.no-notes .stage { grid-template-columns: minmax(0, 1fr); max-width: 1060px; }
+  .frame { position: relative; background: var(--paper); border: 1.5px solid var(--ink); min-width: 0; overflow: hidden; }
+  .chrome { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1.5px solid var(--ink); }
+  .url { min-width: 180px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 14px; border: 1.5px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; }
+
+  /* ---------- app shell (as on the dashboard) ---------- */
+  .app { position: relative; display: flex; flex-direction: column; min-height: 720px; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1.5px solid var(--line); }
+  .logo-ph {
+    width: 28px; height: 28px; border: 1.5px solid var(--ink);
+    background:
+      linear-gradient(to top right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px)),
+      linear-gradient(to bottom right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px));
+  }
+  .brand { font-weight: 700; }
+  .spacer { flex: 1; }
+  .muted { color: var(--muted); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 3px;
+    background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none;
+  }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .link-button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .switcher-button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; }
+  .switcher-button .caret { font-size: 11px; color: var(--muted); }
+  .user-name { font-size: 14px; }
+  .body { display: flex; flex: 1; min-width: 0; }
+  .nav { flex: none; width: 200px; padding: 16px 10px; border-right: 1.5px solid var(--line); }
+  .nav ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .nav a { display: block; padding: 7px 10px; border-radius: 3px; color: var(--ink); text-decoration: none; font-size: 14px; }
+  .nav a[aria-current] { background: var(--fill); font-weight: 700; }
+  .nav a.open { font-weight: 700; }
+  .nav .sub { margin: 2px 0 6px; padding: 0 0 0 12px; display: grid; gap: 2px; }
+  .nav .sub a { padding: 6px 10px; font-size: 13.5px; }
+  .menu { display: none; }
+  main.content { flex: 1; min-width: 0; padding: 20px; }
+  .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; }
+  .page-head h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+  .card { position: relative; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); min-width: 0; margin-bottom: 16px; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .card-head h2 { margin: 0; font-size: 15px; }
+  .alert { margin-bottom: 16px; padding: 10px 12px; border: 1.5px solid var(--danger); border-radius: 3px; background: var(--danger-soft); font-size: 14px; }
+  .skeleton { display: block; border-radius: 3px; background: var(--fill); }
+  .back { display: inline-block; margin-bottom: 8px; color: var(--ink); font-size: 14px; font-weight: 600; text-underline-offset: 2px; }
+  .meta { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; font-size: 11px; font-weight: 600; color: var(--muted); vertical-align: 1px; }
+  .empty { padding: 24px 8px; text-align: center; color: var(--muted); }
+  .hint { margin: 0; color: var(--muted); font-size: 13px; }
+  .error { margin: 0; color: var(--danger); font-size: 13px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; border-bottom: 1.5px solid var(--line); white-space: nowrap; }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  td a { color: var(--ink); text-underline-offset: 2px; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; }
+
+  /* ---------- forms ---------- */
+  .field { display: grid; gap: 6px; margin-bottom: 14px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label, .label { font-size: 14px; font-weight: 600; }
+  input[type="text"], input[type="email"], input[type="tel"], input[type="date"], input[type="number"], input[type="search"], select, textarea {
+    width: 100%; height: 40px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 3px;
+    background: #fff; color: var(--ink); font: inherit; font-size: 14px;
+  }
+  textarea { height: 72px; padding: 8px 12px; resize: vertical; }
+  input[aria-invalid="true"] { border-color: var(--danger); }
+  .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .form-grid .wide { grid-column: 1 / -1; }
+  .kinds { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; border: 0; }
+  .kinds legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+
+  /* ---------- the report's controls (P3–P5, P7) ---------- */
+  .report-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 16px; }
+  .report-tools .field { margin: 0; }
+  .report-tools select, .report-tools input[type="date"] { width: auto; min-width: 150px; height: 36px; }
+  .report-tools .switches { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-bottom: 8px; font-size: 14px; }
+  .export { position: relative; margin-left: auto; }
+  .export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; width: 220px; padding: 6px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); }
+  .export-menu ul { margin: 0; padding: 0; list-style: none; }
+  .export-menu button { display: flex; justify-content: space-between; width: 100%; padding: 8px 10px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .export-menu button small { color: var(--muted); }
+
+  /* ---------- a report ---------- */
+  .report { padding: 18px 20px; }
+  .report-title { margin: 0 0 2px; font-size: 17px; }
+  .report-sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  table.statement td, table.statement th { padding: 6px 8px; }
+  table.statement tr.type td { padding-top: 16px; font-weight: 700; border-bottom: 1.5px solid var(--line); }
+  table.statement tr.subtype td { font-weight: 600; color: var(--muted); font-size: 13px; }
+  table.statement tr.account td:first-child { padding-left: 24px; }
+  table.statement tr.subtotal td { font-weight: 600; }
+  table.statement tr.subtotal td:first-child { padding-left: 16px; }
+  table.statement tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+  table.statement tr.grand td { font-weight: 700; font-size: 15px; border-top: 1.5px solid var(--ink); border-bottom: 3px double var(--ink); }
+  table.statement tr.worked td:first-child::after { content: " (worked out)"; color: var(--muted); font-weight: 400; font-size: 12px; }
+  .change-up { color: var(--ink); }
+  .stale { opacity: .55; }
+  .balanced { margin: 12px 0 0; font-size: 14px; }
+  .ageing td.num a { font-weight: 600; }
+  .gl-account { margin-top: 18px; }
+  .ref, td.date { white-space: nowrap; }
+  .gl-account h3 { margin: 0 0 6px; font-size: 14px; }
+
+  /* ---------- a contact (K2) ---------- */
+  .summary-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .figure { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .strip div { padding: 8px; border: 1.5px solid var(--line); border-radius: 3px; font-size: 13px; }
+  .strip b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+  .list-tools input[type="search"] { width: 260px; }
+  .list-tools select { width: auto; }
+
+  /* ---------- a journal line naming a contact (K4) ---------- */
+  .line { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+  .line.head { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid var(--line); }
+  .line .party { grid-column: 1 / 3; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 8px; padding: 8px; border: 1.5px dashed var(--line); border-radius: 3px; }
+  .line .party .field { margin: 0; }
+  .picker { position: relative; }
+  .picker .caret { position: absolute; right: 10px; top: 9px; color: var(--muted); font-size: 12px; pointer-events: none; }
+  .remove { width: 32px; height: 40px; border: 0; background: none; color: var(--muted); font-size: 18px; }
+  .num-input { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ---------- the printed page (P7) ---------- */
+  .printed { padding: 32px; background: var(--page); }
+  .sheet { max-width: 760px; margin: 0 auto; padding: 40px 48px; background: #fff; border: 1px solid var(--line); box-shadow: 0 4px 0 rgba(28, 33, 40, .08); }
+  .sheet header { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1.5px solid var(--ink); }
+  .sheet header h1 { margin: 0; font-size: 18px; }
+  .sheet header p { margin: 0; font-size: 13px; color: var(--muted); }
+  .sheet footer { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+
+  /* ---------- annotation layer ---------- */
+  .notes { position: sticky; top: 16px; padding: 16px; border: 1.5px dashed var(--note); background: var(--note-soft); font-size: 14px; }
+  .notes h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--note); }
+  .notes p { margin: 0 0 8px; }
+  .notes p:last-child { margin-bottom: 0; }
+
+  @media (max-width: 1100px) {
+    .stage { grid-template-columns: minmax(0, 1fr); }
+    .notes { position: static; }
+  }
+  @media (max-width: 640px) {
+    .controls { padding: 12px 16px; }
+    .ctl { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+    .menu { display: inline-flex; }
+    .nav { display: none; }
+    main.content { padding: 16px; }
+    .user-name { display: none; }
+    .report { padding: 14px 12px; }
+    .report-tools select, .report-tools input[type="date"] { min-width: 0; width: 100%; }
+    .report-tools .field { flex: 1 1 140px; }
+    .export { margin-left: 0; }
+    .summary-row, .field-row, .form-grid { grid-template-columns: minmax(0, 1fr); }
+    .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .list-tools input[type="search"] { width: 100%; }
+    .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; }
+    .line .party { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
+    .printed { padding: 12px; }
+    .sheet { padding: 20px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="controls" id="controls" role="group" aria-label="Wireframe controls">
+  <p class="controls-title">Wireframe controls</p>
+
+  <div class="ctl">
+    <label class="ctl-label" for="c-screen">Screen</label>
+    <select class="ctl-select" id="c-screen" name="screen">
+      <optgroup label="Reports">
+        <option value="pl" selected>Profit and loss</option>
+        <option value="bs">Balance sheet</option>
+        <option value="tb">Trial balance</option>
+        <option value="gl">General ledger</option>
+        <option value="cf">Cash flow</option>
+        <option value="vat">VAT summary</option>
+        <option value="ar">Aged receivables</option>
+        <option value="ap">Aged payables</option>
+        <option value="print">A printed report</option>
+      </optgroup>
+      <optgroup label="Contacts">
+        <option value="contacts">Contacts</option>
+        <option value="contact">A contact</option>
+        <option value="contactform">New contact</option>
+        <option value="journal">A journal line with a contact</option>
+      </optgroup>
+      <optgroup label="Accounts">
+        <option value="accountform">An account's cash-flow class</option>
+      </optgroup>
+    </select>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-compare">
+    <span class="ctl-label" id="l-compare">Compare with</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="compare" value="none" checked><span>None</span></label>
+      <label class="opt"><input type="radio" name="compare" value="previous"><span>Period before</span></label>
+      <label class="opt"><input type="radio" name="compare" value="year"><span>Last year</span></label>
+    </div>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-state">
+    <span class="ctl-label" id="l-state">State</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="state" value="loaded" checked><span>Loaded</span></label>
+      <label class="opt"><input type="radio" name="state" value="loading"><span>First load</span></label>
+      <label class="opt"><input type="radio" name="state" value="reloading"><span>Reloading</span></label>
+      <label class="opt"><input type="radio" name="state" value="error"><span>Error</span></label>
+      <label class="opt"><input type="radio" name="state" value="empty"><span>Nothing in period</span></label>
+    </div>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-role">
+    <span class="ctl-label" id="l-role">Your role</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="role" value="recorder" checked><span>Owner/Admin/Accountant</span></label>
+      <label class="opt"><input type="radio" name="role" value="viewer"><span>Viewer</span></label>
+    </div>
+  </div>
+
+  <label class="check"><input type="checkbox" name="summary"> Summary</label>
+  <label class="check"><input type="checkbox" name="zeros"> Show zero balances</label>
+  <label class="check"><input type="checkbox" name="exportOpen"> Export menu open</label>
+  <label class="check"><input type="checkbox" name="lineError"> Line without a contact</label>
+  <label class="check"><input type="checkbox" name="notes" checked> Annotations</label>
+</div>
+
+<main class="stage">
+  <div class="frame">
+    <div class="chrome"><span class="url" id="url">/reports/profit-and-loss</span></div>
+
+    <div class="app" id="shell">
+      <header class="topbar">
+        <button type="button" class="btn small menu" aria-expanded="false" aria-controls="nav">Menu</button>
+        <div class="logo-ph" aria-hidden="true"></div>
+        <span class="brand">Ledger</span>
+        <div class="spacer"></div>
+        <span class="switcher-button">Mensah &amp; Sons Trading <span class="caret" aria-hidden="true">▼</span></span>
+        <span class="user-name">Ama Mensah</span>
+        <button type="button" class="btn small">Sign out</button>
+      </header>
+
+      <div class="body">
+        <nav class="nav" id="nav" aria-label="Main">
+          <ul>
+            <li><a href="#">Dashboard</a></li>
+            <li><a href="#" data-goto="accountform" data-nav="accounts">Accounts</a></li>
+            <li><a href="#" data-goto="journal" data-nav="transactions">Transactions</a></li>
+            <li><a href="#" data-goto="contacts" data-nav="contacts">Contacts</a></li>
+            <li>
+              <a href="#" data-goto="pl" id="reports-link">Reports</a>
+              <!-- Unfolded while a report shows (P2), as Settings' sections are (S1). -->
+              <ul class="sub" id="reports-sub">
+                <li><a href="#" data-goto="pl">Profit and loss</a></li>
+                <li><a href="#" data-goto="bs">Balance sheet</a></li>
+                <li><a href="#" data-goto="tb">Trial balance</a></li>
+                <li><a href="#" data-goto="gl">General ledger</a></li>
+                <li><a href="#" data-goto="cf">Cash flow</a></li>
+                <li><a href="#" data-goto="vat">VAT summary</a></li>
+                <li><a href="#" data-goto="ar">Aged receivables</a></li>
+                <li><a href="#" data-goto="ap">Aged payables</a></li>
+              </ul>
+            </li>
+            <li><a href="#">Settings</a></li>
+          </ul>
+        </nav>
+
+        <main class="content" id="content">
+          <!-- ===== A report (P2–P7, P15) ===== -->
+          <section id="report-screen">
+            <div class="page-head"><h1 id="report-name">Profit and loss</h1></div>
+
+            <form class="report-tools" role="search" aria-label="What the report covers" onsubmit="return false">
+              <div class="field" id="t-period">
+                <label for="r-period">Period</label>
+                <select id="r-period">
+                  <option>This month</option>
+                  <option selected>Last month</option>
+                  <option>This quarter</option>
+                  <option>Last quarter</option>
+                  <option>This year</option>
+                  <option>Last year</option>
+                  <option>Year to date</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </div>
+              <div class="field" id="t-from" hidden><label for="r-from">From</label><input type="date" id="r-from" value="2026-10-01"></div>
+              <div class="field" id="t-to" hidden><label for="r-to">To</label><input type="date" id="r-to" value="2026-10-31"></div>
+              <div class="field" id="t-asat" hidden><label for="r-asat">As at</label><input type="date" id="r-asat" value="2026-11-02"></div>
+              <div class="field" id="t-account" hidden>
+                <label for="r-account">Account</label>
+                <select id="r-account"><option>All accounts</option><option>1000 · Cash on hand</option><option>1010 · GCB current account</option></select>
+              </div>
+              <div class="field" id="t-compare">
+                <label for="r-compare">Compare with</label>
+                <select id="r-compare"><option value="none">Nothing</option><option value="previous">The period before</option><option value="year">The same period last year</option></select>
+              </div>
+              <div class="switches" id="t-switches">
+                <label class="check"><input type="checkbox" id="r-summary"> Summary</label>
+                <label class="check"><input type="checkbox" id="r-zeros"> Show zero balances</label>
+              </div>
+              <div class="export">
+                <button type="button" class="btn" id="export-button" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu">Export <span aria-hidden="true">▾</span></button>
+                <div class="export-menu" id="export-menu" role="menu" hidden>
+                  <ul>
+                    <li><button type="button" role="menuitem" data-goto="print">Print <small>or Save as PDF</small></button></li>
+                    <li><button type="button" role="menuitem">CSV <small>.csv</small></button></li>
+                    <li><button type="button" role="menuitem">Excel <small>.xlsx</small></button></li>
+                    <li><button type="button" role="menuitem">PDF <small>.pdf</small></button></li>
+                  </ul>
+                </div>
+              </div>
+            </form>
+
+            <div class="alert" role="alert" id="report-error" hidden>
+              We couldn't load this report. <button type="button" class="link-button">Try again</button>.
+            </div>
+
+            <div class="card report" id="report-loading" aria-busy="true" aria-label="Loading the report" hidden>
+              <span class="skeleton" style="width: 35%; height: 18px"></span>
+              <span class="skeleton" style="width: 100%; height: 260px; margin-top: 14px"></span>
+            </div>
+
+            <div class="card report" id="report-card">
+              <h2 class="report-title" id="report-title">Profit and loss</h2>
+              <p class="report-sub" id="report-sub">Mensah &amp; Sons Trading · October 2026 · in Ghanaian cedi (GH₵)</p>
+              <div id="report-body"></div>
+            </div>
+          </section>
+
+          <!-- ===== Contacts (K2) ===== -->
+          <section id="contacts-screen" hidden>
+            <div class="page-head">
+              <h1>Contacts</h1>
+              <div class="spacer"></div>
+              <a href="#" class="btn primary" data-goto="contactform" data-record>New contact</a>
+            </div>
+            <div class="list-tools">
+              <input type="search" placeholder="Search by name, email or phone" aria-label="Search contacts">
+              <select aria-label="Kind"><option>Customers and suppliers</option><option>Customers</option><option>Suppliers</option></select>
+              <label class="check"><input type="checkbox"> Show archived</label>
+            </div>
+            <div class="card">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Email · phone</th><th scope="col" class="num">Owes you</th><th scope="col" class="num">You owe</th></tr></thead>
+                  <tbody id="contacts-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===== A contact's page (K2) ===== -->
+          <section id="contact-screen" hidden>
+            <a href="#" class="back" data-goto="contacts">← Contacts</a>
+            <div class="page-head">
+              <div>
+                <h1>Kumasi Wholesale Ltd <span class="tag">Customer</span></h1>
+                <p class="meta">accounts@kumasiwholesale.test · 024 555 0182 · pays in 30 days</p>
+              </div>
+              <div class="spacer"></div>
+              <span data-record><a href="#" class="btn" data-goto="contactform">Edit</a> <button type="button" class="btn">Archive</button></span>
+            </div>
+            <div class="summary-row">
+              <section class="card"><div class="card-head"><h2>Owes you</h2></div><div class="figure">GH₵ 2,988.00</div><p class="hint">As at 2 Nov 2026, its oldest charges settled first (P13).</p></section>
+              <section class="card" style="grid-column: span 2"><div class="card-head"><h2>By how overdue</h2></div>
+                <div class="strip">
+                  <div>Not yet due<b>0.00</b></div><div>1–30 days<b>1,288.00</b></div><div>31–60 days<b>1,700.00</b></div><div>61–90 days<b>0.00</b></div><div>Over 90 days<b>0.00</b></div>
+                </div>
+              </section>
+            </div>
+            <section class="card">
+              <div class="card-head"><h2>Its lines</h2><span class="muted">on Accounts receivable</span></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Due</th><th scope="col" class="num">Charged</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Balance</th></tr></thead>
+                  <tbody>
+                    <tr><td>26 Sept 2026</td><td><a href="#">Credit sale to Kumasi Wholesale</a> <span class="muted ref">JE-0233</span></td><td>26 Oct 2026</td><td class="num">1,288.00</td><td class="num"></td><td class="num">2,988.00</td></tr>
+                    <tr><td>14 Sept 2026</td><td><a href="#">Payment from Kumasi Wholesale</a> <span class="muted ref">JE-0228</span></td><td></td><td class="num"></td><td class="num">2,400.00</td><td class="num">1,700.00</td></tr>
+                    <tr><td>2 Sept 2026</td><td><a href="#">Credit sale to Kumasi Wholesale</a> <span class="muted ref">JE-0220</span></td><td>2 Oct 2026</td><td class="num">1,700.00</td><td class="num"></td><td class="num">4,100.00</td></tr>
+                    <tr><td>15 Aug 2026</td><td><a href="#">Credit sale to Kumasi Wholesale</a> <span class="muted ref">JE-0207</span></td><td>14 Sept 2026</td><td class="num">2,400.00</td><td class="num"></td><td class="num">2,400.00</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+
+          <!-- ===== New / Edit contact (K1), a page like the account's (G4) ===== -->
+          <section id="contactform-screen" hidden>
+            <a href="#" class="back" data-goto="contacts">← Contacts</a>
+            <div class="page-head"><h1>New contact</h1></div>
+            <form class="card" onsubmit="return false">
+              <div class="form-grid">
+                <div class="field wide"><label for="k-name">Name</label><input type="text" id="k-name" autocomplete="off"></div>
+                <fieldset class="kinds wide field">
+                  <legend>Kind</legend>
+                  <label class="check"><input type="radio" name="k-kind" checked> Customer</label>
+                  <label class="check"><input type="radio" name="k-kind"> Supplier</label>
+                  <label class="check"><input type="radio" name="k-kind"> Both</label>
+                </fieldset>
+                <div class="field"><label for="k-email">Email <span class="muted">(optional)</span></label><input type="email" id="k-email"></div>
+                <div class="field"><label for="k-phone">Phone <span class="muted">(optional)</span></label><input type="tel" id="k-phone"></div>
+                <div class="field">
+                  <label for="k-terms">Payment terms</label>
+                  <input type="number" id="k-terms" value="30" min="0" step="1" inputmode="numeric">
+                  <p class="hint">Days after an entry that what they owe, or you owe them, is due. Each line's due date starts from this.</p>
+                </div>
+                <div class="field wide"><label for="k-notes">Notes <span class="muted">(optional)</span></label><textarea id="k-notes"></textarea></div>
+              </div>
+              <div class="form-foot"><button type="submit" class="btn primary">Save contact</button><a href="#" class="btn" data-goto="contacts">Cancel</a></div>
+            </form>
+          </section>
+
+          <!-- ===== A journal line on Receivables naming a contact (K4) ===== -->
+          <section id="journal-screen" hidden>
+            <a href="#" class="back">← Transactions</a>
+            <div class="page-head"><h1>New journal entry</h1></div>
+            <form class="card" onsubmit="return false">
+              <div class="field-row">
+                <div class="field"><label for="j-date">Date</label><input type="date" id="j-date" value="2026-11-02"></div>
+                <div class="field"><label for="j-ref">Reference</label><input type="text" id="j-ref" value="JE-0266"></div>
+              </div>
+              <div class="field"><label for="j-desc">Description</label><input type="text" id="j-desc" value="Credit sale to Kumasi Wholesale"></div>
+              <div class="line head" aria-hidden="true"><span>Account</span><span>Memo</span><span style="text-align:right">Debit</span><span style="text-align:right">Credit</span><span></span></div>
+              <div class="line">
+                <div class="picker"><input type="text" value="1100 · Accounts receivable" aria-label="Account"><span class="caret">▼</span></div>
+                <input type="text" aria-label="Memo">
+                <input type="text" class="num-input" value="1,150.00" aria-label="Debit">
+                <input type="text" class="num-input" aria-label="Credit">
+                <button type="button" class="remove" aria-label="Remove line 1">×</button>
+                <div class="party">
+                  <div class="field">
+                    <label for="j-contact">Who owes it</label>
+                    <div class="picker"><input type="text" id="j-contact" value="Kumasi Wholesale Ltd" aria-describedby="j-contact-error"><span class="caret">▼</span></div>
+                    <p class="error" id="j-contact-error" hidden>Choose the contact who owes this.</p>
+                  </div>
+                  <div class="field">
+                    <label for="j-due">Due</label>
+                    <input type="date" id="j-due" value="2026-12-02" aria-describedby="j-due-hint">
+                    <p class="hint" id="j-due-hint">30 days on, Kumasi Wholesale Ltd's terms.</p>
+                  </div>
+                </div>
+              </div>
+              <div class="line">
+                <div class="picker"><input type="text" value="4000 · Sales" aria-label="Account"><span class="caret">▼</span></div>
+                <input type="text" aria-label="Memo">
+                <input type="text" class="num-input" aria-label="Debit">
+                <input type="text" class="num-input" value="1,000.00" aria-label="Credit">
+                <button type="button" class="remove" aria-label="Remove line 2">×</button>
+              </div>
+              <div class="line">
+                <div class="picker"><input type="text" value="2100 · VAT payable" aria-label="Account"><span class="caret">▼</span></div>
+                <input type="text" aria-label="Memo">
+                <input type="text" class="num-input" aria-label="Debit">
+                <input type="text" class="num-input" value="150.00" aria-label="Credit">
+                <button type="button" class="remove" aria-label="Remove line 3">×</button>
+              </div>
+              <p class="hint" style="margin: 10px 0">✓ Balanced: debits equal credits.</p>
+              <div class="form-foot"><button type="submit" class="btn primary">Save entry</button><a href="#" class="btn">Cancel</a></div>
+            </form>
+          </section>
+
+          <!-- ===== An account's cash-flow class (P11, amending G4) ===== -->
+          <section id="accountform-screen" hidden>
+            <a href="#" class="back">← Furniture and fittings</a>
+            <div class="page-head"><h1>Edit Furniture and fittings</h1></div>
+            <form class="card" onsubmit="return false">
+              <div class="form-grid">
+                <div class="field"><label for="a-type">Type</label><select id="a-type" disabled><option>Asset</option></select></div>
+                <div class="field"><label for="a-sub">Sub-type</label><select id="a-sub" disabled><option>Fixed assets</option></select></div>
+                <div class="field"><label for="a-code">Code <span class="muted">(optional)</span></label><input type="text" id="a-code" value="1510"></div>
+                <div class="field"><label for="a-name">Name</label><input type="text" id="a-name" value="Furniture and fittings"></div>
+                <div class="field">
+                  <label for="a-cf">In the cash flow statement</label>
+                  <select id="a-cf" aria-describedby="a-cf-hint">
+                    <option selected>Investing (as its sub-type)</option>
+                    <option>Operating</option>
+                    <option>Financing</option>
+                  </select>
+                  <p class="hint" id="a-cf-hint">Where cash paid to or received from this account shows. Fixed assets are investing, loans and equity financing, the rest operating.</p>
+                </div>
+                <div class="field wide"><label for="a-desc">Description <span class="muted">(optional)</span></label><textarea id="a-desc">Shop counters, shelving and office furniture.</textarea></div>
+              </div>
+              <div class="form-foot"><button type="submit" class="btn primary">Save changes</button><a href="#" class="btn">Cancel</a></div>
+            </form>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- ===== The printed report (P7): no sidebar or controls ===== -->
+    <div class="printed" id="print-screen" hidden>
+      <div class="sheet">
+        <header>
+          <div><h1>Profit and loss</h1><p>Mensah &amp; Sons Trading</p></div>
+          <div style="text-align:right"><p>October 2026</p><p>in Ghanaian cedi (GH₵)</p></div>
+        </header>
+        <div id="print-body"></div>
+        <footer><span>Printed from Ledger on 2 Nov 2026 by Ama Mensah</span><span>Page 1 of 1</span></footer>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes" id="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">On this screen</h2>
+    <div id="notes-body"></div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  const state = { screen: 'pl', compare: 'none', state: 'loaded', role: 'recorder', summary: false, zeros: false, exportOpen: false, lineError: false, notes: true, period: 'Last month' };
+
+  // Amounts in pesewas; negative in brackets.
+  const money = value => value == null ? '—' : (value < 0 ? `(${(-value / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 })})` : (value / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 }));
+  const change = (now, then) => then == null || then === 0 ? '—' : `${now >= then ? '+' : '−'}${Math.abs((now - then) / Math.abs(then) * 100).toFixed(1)}%`;
+
+  const REPORTS = {
+    pl: { name: 'Profit and loss', url: '/reports/profit-and-loss', range: true, compare: true, switches: true },
+    bs: { name: 'Balance sheet', url: '/reports/balance-sheet', range: false, compare: true, switches: true },
+    tb: { name: 'Trial balance', url: '/reports/trial-balance', range: false, compare: true, switches: true },
+    gl: { name: 'General ledger', url: '/reports/general-ledger', range: true, compare: false, switches: false, account: true },
+    cf: { name: 'Cash flow', url: '/reports/cash-flow', range: true, compare: true, switches: true },
+    vat: { name: 'VAT summary', url: '/reports/vat', range: true, compare: true, switches: false },
+    ar: { name: 'Aged receivables', url: '/reports/aged-receivables', range: false, compare: false, switches: false },
+    ap: { name: 'Aged payables', url: '/reports/aged-payables', range: false, compare: false, switches: false },
+  };
+  const OTHER_URLS = { contacts: '/contacts', contact: '/contacts/3', contactform: '/contacts/new', journal: '/transactions/new', accountform: '/accounts/9/edit', print: '/reports/profit-and-loss?period=last-month (printing)' };
+
+  // ---------- Profit and loss: October 2026, against September (illustrative) ----------
+  const PL = [
+    { type: 'Income', groups: [
+      { sub: 'Operating income', rows: [['4000', 'Sales', 2641000, 2488000, 0], ['4100', 'Service income', 385000, 348000, 0]] },
+      { sub: 'Other income', rows: [['4900', 'Other income', 0, 0, 0], ['', 'Unrealised exchange gain', 4000, 0, 0, true]] },
+    ] },
+    { type: 'Cost of sales', groups: [
+      { sub: 'Cost of sales', rows: [['5000', 'Cost of goods sold', 1351300, 1466600, 0]] },
+    ] },
+    { type: 'Expenses', groups: [
+      { sub: 'Operating expenses', rows: [
+        ['6000', 'Rent', 198000, 198000], ['6010', 'Salaries and wages', 456000, 456000], ['6020', 'Utilities', 110200, 98640],
+        ['6030', 'Transport and fuel', 70200, 65500], ['6040', 'Telephone and internet', 18600, 18600], ['6050', 'Bank and mobile money fees', 9850, 9125],
+        ['6060', 'Office supplies', 0, 24000], ['6070', 'Repairs and maintenance', 0, 0],
+      ] },
+      { sub: 'Other expenses', rows: [['6900', 'Other expenses', 0, 0]] },
+    ] },
+  ];
+
+  // ---------- Balance sheet: as at 2 Nov 2026 (the stub's real balances), against 2 Oct 2026 (illustrative) ----------
+  const BS = [
+    { type: 'Assets', groups: [
+      { sub: 'Cash and bank', rows: [['1000', 'Cash on hand', 543050, 498200], ['1010', 'GCB current account', 10565850, 9970400], ['1020', 'MTN Mobile Money', 638950, 591300], ['1030', 'Ecobank USD account (US$ 800.00 at 12.00)', 960000, 928000]] },
+      { sub: 'Receivables', rows: [['1100', 'Accounts receivable', 642814, 718000]] },
+      { sub: 'Inventory', rows: [['1200', 'Inventory', 1787450, 1902300]] },
+      { sub: 'Fixed assets', rows: [['1500', 'Equipment', 6000000, 6000000], ['1510', 'Furniture and fittings', 450000, 330000], ['1520', 'Delivery van (sold)', 0, 0]] },
+    ] },
+    { type: 'Liabilities', groups: [
+      { sub: 'Payables', rows: [['2000', 'Accounts payable', 1180100, 1254000]] },
+      { sub: 'Tax', rows: [['2100', 'VAT payable', 88664, 124000], ['2110', 'PAYE and SSNIT payable', 60000, 60000]] },
+      { sub: 'Loans', rows: [['2500', 'Bank loan', 2300000, 2350000]] },
+    ] },
+    { type: 'Equity', groups: [
+      { sub: "Owner's equity", rows: [['3000', "Owner's equity", 5000000, 5000000]] },
+      { sub: 'Retained earnings', rows: [['3100', 'Retained earnings', 6800000, 6800000]] },
+      { sub: 'Current year earnings', rows: [['', 'Current year earnings', 6159350, 5350200, 0, true]] },
+    ] },
+  ];
+
+  const TB = [
+    ['1000', 'Cash on hand', 543050, 0], ['1010', 'GCB current account', 10565850, 0], ['1020', 'MTN Mobile Money', 638950, 0], ['1030', 'Ecobank USD account', 960000, 0],
+    ['1100', 'Accounts receivable', 642814, 0], ['1200', 'Inventory', 1787450, 0], ['1500', 'Equipment', 6000000, 0], ['1510', 'Furniture and fittings', 450000, 0],
+    ['2000', 'Accounts payable', 0, 1180100], ['2100', 'VAT payable', 0, 88664], ['2110', 'PAYE and SSNIT payable', 0, 60000], ['2500', 'Bank loan', 0, 2300000],
+    ['3000', "Owner's equity", 0, 5000000], ['3100', 'Retained earnings', 0, 6800000],
+    ['4000', 'Sales', 0, 24927350], ['4100', 'Service income', 0, 3651850], ['4900', 'Other income', 0, 200000], ['', 'Unrealised exchange gain', 0, 12000],
+    ['5000', 'Cost of goods sold', 13641000, 0], ['6000', 'Rent', 1980000, 0], ['6010', 'Salaries and wages', 4560000, 0], ['6020', 'Utilities', 1064400, 0],
+    ['6030', 'Transport and fuel', 687000, 0], ['6040', 'Telephone and internet', 186000, 0], ['6050', 'Bank and mobile money fees', 94750, 0],
+    ['6060', 'Office supplies', 121200, 0], ['6070', 'Repairs and maintenance', 197500, 0], ['6900', 'Other expenses', 100000, 0],
+  ];
+
+  function statementRows(sections, opts) {
+    const cols = opts.compare ? 4 : 2;
+    const head = `<thead><tr><th scope="col">Account</th><th scope="col" class="num">${opts.nowLabel}</th>${opts.compare ? `<th scope="col" class="num">${opts.thenLabel}</th><th scope="col" class="num">Change</th>` : ''}</tr></thead>`;
+    const totals = [];
+    let body = '';
+
+    for (const section of sections) {
+      let sectionNow = 0, sectionThen = 0;
+      body += `<tr class="type"><td colspan="${cols}">${section.type}</td></tr>`;
+
+      for (const group of section.groups) {
+        const rows = group.rows.filter(row => state.zeros || row[2] || (opts.compare && row[3]));
+        const now = group.rows.reduce((sum, row) => sum + row[2], 0);
+        const then = group.rows.reduce((sum, row) => sum + row[3], 0);
+        sectionNow += now; sectionThen += then;
+
+        if (!rows.length && !state.zeros) continue;
+
+        // A section of one group named as it is (cost of sales) needs no sub-heading or subtotal of its own.
+        const alone = (section.groups.length === 1 && group.sub === section.type) || (group.rows.length === 1 && group.rows[0][1] === group.sub);
+
+        if (alone && !state.summary) {
+          for (const [code, name, n, t, , worked] of rows)
+            body += `<tr class="account${worked ? ' worked' : ''}"><td>${code ? `<span class="muted">${code}</span> ` : ''}${name}</td><td class="num">${worked ? money(n) : `<a href="#">${money(n)}</a>`}</td>${opts.compare ? `<td class="num">${money(t)}</td><td class="num">${change(n, t)}</td>` : ''}</tr>`;
+          continue;
+        }
+
+        if (state.summary) {
+          body += `<tr class="subtotal"><td>${group.sub}</td><td class="num">${money(now)}</td>${opts.compare ? `<td class="num">${money(then)}</td><td class="num">${change(now, then)}</td>` : ''}</tr>`;
+          continue;
+        }
+
+        body += `<tr class="subtype"><td colspan="${cols}">${group.sub}</td></tr>`;
+        for (const [code, name, n, t, , worked] of rows)
+          body += `<tr class="account${worked ? ' worked' : ''}"><td>${code ? `<span class="muted">${code}</span> ` : ''}${name}</td><td class="num">${worked ? money(n) : `<a href="#" title="Its entries for the report's dates (P6)">${money(n)}</a>`}</td>${opts.compare ? `<td class="num">${money(t)}</td><td class="num">${change(n, t)}</td>` : ''}</tr>`;
+        body += `<tr class="subtotal"><td>Total ${group.sub.toLowerCase()}</td><td class="num">${money(now)}</td>${opts.compare ? `<td class="num">${money(then)}</td><td class="num">${change(now, then)}</td>` : ''}</tr>`;
+      }
+
+      body += `<tr class="total"><td>Total ${section.type.toLowerCase()}</td><td class="num">${money(sectionNow)}</td>${opts.compare ? `<td class="num">${money(sectionThen)}</td><td class="num">${change(sectionNow, sectionThen)}</td>` : ''}</tr>`;
+      totals.push([sectionNow, sectionThen]);
+    }
+
+    return { head, body, totals, cols };
+  }
+
+  function compareLabels(range) {
+    if (state.compare === 'previous') return range ? 'Sept 2026' : '2 Oct 2026';
+    if (state.compare === 'year') return range ? 'Oct 2025' : '2 Nov 2025';
+    return '';
+  }
+
+  function renderPL() {
+    const compare = state.compare !== 'none';
+    const lastYear = state.compare === 'year';
+    // Last year has no books (they start 1 Jan 2026): its column shows dashes.
+    const sections = lastYear ? PL.map(s => ({ ...s, groups: s.groups.map(g => ({ ...g, rows: g.rows.map(r => [r[0], r[1], r[2], null, 0, r[5]]) })) })) : PL;
+    const { head, body, totals, cols } = statementRows(sections, { compare, nowLabel: 'Oct 2026', thenLabel: compareLabels(true) });
+    const [income, cost, expenses] = totals;
+    const gross = [income[0] - cost[0], income[1] - cost[1]];
+    const net = [gross[0] - expenses[0], gross[1] - expenses[1]];
+    const line = (label, pair, cls) => `<tr class="${cls}"><td>${label}</td><td class="num">${money(pair[0])}</td>${compare ? `<td class="num">${lastYear ? '—' : money(pair[1])}</td><td class="num">${lastYear ? '—' : change(pair[0], pair[1])}</td>` : ''}</tr>`;
+    const parts = body.split('<tr class="type">');
+    // Gross profit after cost of sales; net profit at the end.
+    const html = parts[0] + '<tr class="type">' + parts[1] + '<tr class="type">' + parts[2] + line('Gross profit', gross, 'total') + '<tr class="type">' + parts[3] + line('Net profit', net, 'grand');
+
+    return `<div class="table-wrap"><table class="statement">${head}<tbody>${html}</tbody></table></div>${lastYear ? '<p class="hint" style="margin-top:10px">Nothing was recorded in October 2025: the books start on 1 Jan 2026.</p>' : ''}<span hidden>${cols}</span>`;
+  }
+
+  function renderBS() {
+    const compare = state.compare !== 'none';
+    const { head, body, totals } = statementRows(BS, { compare, nowLabel: '2 Nov 2026', thenLabel: compareLabels(false) });
+    const le = [totals[1][0] + totals[2][0], totals[1][1] + totals[2][1]];
+
+    return `<div class="table-wrap"><table class="statement">${head}<tbody>${body}<tr class="grand"><td>Total liabilities and equity</td><td class="num">${money(le[0])}</td>${compare ? `<td class="num">${money(le[1])}</td><td class="num">${change(le[0], le[1])}</td>` : ''}</tr></tbody></table></div>
+      <p class="balanced">✓ Assets equal liabilities and equity: GH₵ ${money(totals[0][0])}.</p>`;
+  }
+
+  function renderTB() {
+    const rows = TB.filter(row => state.zeros || row[2] || row[3]);
+    const debit = TB.reduce((s, r) => s + r[2], 0), credit = TB.reduce((s, r) => s + r[3], 0);
+
+    return `<div class="table-wrap"><table class="statement"><thead><tr><th scope="col">Account</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th>${state.compare !== 'none' ? `<th scope="col" class="num">Debit, ${compareLabels(false)}</th><th scope="col" class="num">Credit, ${compareLabels(false)}</th>` : ''}</tr></thead><tbody>
+      ${rows.map(([code, name, d, c]) => `<tr class="account${code ? '' : ' worked'}"><td>${code ? `<span class="muted">${code}</span> ` : ''}${name}</td><td class="num">${d ? `<a href="#">${money(d)}</a>` : ''}</td><td class="num">${c ? (code ? `<a href="#">${money(c)}</a>` : money(c)) : ''}</td>${state.compare !== 'none' ? '<td class="num">…</td><td class="num">…</td>' : ''}</tr>`).join('')}
+      <tr class="grand"><td>Totals</td><td class="num">${money(debit)}</td><td class="num">${money(credit)}</td>${state.compare !== 'none' ? '<td class="num">…</td><td class="num">…</td>' : ''}</tr>
+      </tbody></table></div><p class="balanced">✓ Debits equal credits.</p>`;
+  }
+
+  function renderGL() {
+    const account = (title, opening, lines) => {
+      let balance = opening;
+      return `<div class="gl-account"><h3>${title}</h3><div class="table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th><th scope="col" class="num">Balance</th></tr></thead><tbody>
+        <tr><td></td><td class="muted">Opening balance, 1 Oct 2026</td><td class="num"></td><td class="num"></td><td class="num">${money(opening)}</td></tr>
+        ${lines.map(([date, desc, ref, d, c]) => { balance += d - c; return `<tr><td>${date}</td><td><a href="#">${desc}</a> <span class="muted">${ref}</span></td><td class="num">${d ? money(d) : ''}</td><td class="num">${c ? money(c) : ''}</td><td class="num">${money(balance)}</td></tr>`; }).join('')}
+        <tr class="total" style="font-weight:700"><td></td><td>Closing balance, 31 Oct 2026</td><td class="num">${money(lines.reduce((s, l) => s + l[3], 0))}</td><td class="num">${money(lines.reduce((s, l) => s + l[4], 0))}</td><td class="num">${money(balance)}</td></tr>
+        </tbody></table></div></div>`;
+    };
+
+    return account('1000 · Cash on hand', 512400, [
+      ['4 Oct 2026', 'Cash sales, week 1', 'JE-0245', 128500, 0], ['8 Oct 2026', 'Banked takings', 'JE-0248', 0, 120000],
+      ['11 Oct 2026', 'Cash sales, week 2', 'JE-0250', 134200, 0], ['15 Oct 2026', 'Fuel for deliveries', 'JE-0252', 0, 18400],
+    ]) + account('1010 · GCB current account', 9970400, [
+      ['1 Oct 2026', 'Rent for October', 'JE-0242', 0, 198000], ['8 Oct 2026', 'Banked takings', 'JE-0248', 120000, 0],
+      ['14 Oct 2026', 'Payment from Kumasi Wholesale', 'JE-0251', 240000, 0], ['28 Oct 2026', 'Salaries for October', 'JE-0262', 0, 396000],
+    ]) + '<p class="hint" style="margin-top:12px">…and every other account with a balance or entries in the period, in code order. The Account filter narrows it to one.</p>';
+  }
+
+  function renderCF() {
+    const compare = state.compare !== 'none';
+    const block = (title, rows) => {
+      const total = rows.reduce((s, r) => s + r[1], 0);
+      return `<tr class="type"><td colspan="${compare ? 3 : 2}">${title}</td></tr>${rows.filter(r => state.zeros || r[1]).map(([name, n]) => state.summary ? '' : `<tr class="account"><td>${name}</td><td class="num">${money(n)}</td>${compare ? '<td class="num">…</td>' : ''}</tr>`).join('')}<tr class="total"><td>Net cash from ${title.toLowerCase().replace(' activities', '')} activities</td><td class="num">${money(total)}</td>${compare ? '<td class="num">…</td>' : ''}</tr>`;
+    };
+
+    return `<div class="table-wrap"><table class="statement"><thead><tr><th scope="col">Cash paid to or received from</th><th scope="col" class="num">Oct 2026</th>${compare ? `<th scope="col" class="num">${compareLabels(true)}</th>` : ''}</tr></thead><tbody>
+      <tr class="account"><td><b>Cash and bank at the start, 1 Oct 2026</b></td><td class="num"><b>${money(12156700)}</b></td>${compare ? '<td class="num">…</td>' : ''}</tr>
+      ${block('Operating activities', [['Sales', 1824000], ['Service income', 385000], ['Accounts receivable', 739000], ['Accounts payable', -1260000], ['Salaries and wages', -396000], ['PAYE and SSNIT payable', -60000], ['Rent', -198000], ['Utilities', -110200], ['Transport and fuel', -70200], ['Telephone and internet', -18600], ['Bank and mobile money fees', -9850], ['VAT payable', -124000], ['Office supplies', 0]])}
+      ${block('Investing activities', [['Furniture and fittings', -120000], ['Equipment', 0]])}
+      ${block('Financing activities', [['Bank loan', -50000], ["Owner's equity", 0]])}
+      <tr class="total"><td>Net change in cash and bank</td><td class="num">${money(531150)}</td>${compare ? '<td class="num">…</td>' : ''}</tr>
+      <tr class="grand"><td>Cash and bank at the end, 31 Oct 2026</td><td class="num">${money(12687850)}</td>${compare ? '<td class="num">…</td>' : ''}</tr>
+      </tbody></table></div><p class="hint" style="margin-top:10px">Moves between cash and bank accounts (banking the takings) leave it out. Figures are illustrative.</p>`;
+  }
+
+  function renderVAT() {
+    const compare = state.compare !== 'none';
+    const rows = [['2100', 'VAT payable', 396200, 124000], ['2110', 'PAYE and SSNIT payable', 60000, 60000]];
+
+    return `<div class="table-wrap"><table class="statement"><thead><tr><th scope="col">Tax account</th><th scope="col" class="num">Collected</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Net</th>${compare ? `<th scope="col" class="num">Net, ${compareLabels(true)}</th>` : ''}</tr></thead><tbody>
+      ${rows.map(([code, name, c, p]) => `<tr class="account"><td><span class="muted">${code}</span> ${name}</td><td class="num"><a href="#">${money(c)}</a></td><td class="num"><a href="#">${money(p)}</a></td><td class="num">${money(c - p)}</td>${compare ? '<td class="num">…</td>' : ''}</tr>`).join('')}
+      <tr class="grand"><td>To pay</td><td class="num">${money(456200)}</td><td class="num">${money(184000)}</td><td class="num">${money(272200)}</td>${compare ? '<td class="num">…</td>' : ''}</tr>
+      </tbody></table></div><p class="hint" style="margin-top:10px">Collected is what each Tax account was credited in the period; paid, what it was debited (input tax, and payments to the tax office). A negative net is to reclaim.</p>`;
+  }
+
+  function renderAgeing(receivable) {
+    const rows = receivable
+      ? [['Kumasi Wholesale Ltd', 0, 128800, 170000, 0, 0], ['Labadi Beach Café', 0, 0, 0, 30000, 100000], ['Osu Mart', 140000, 74014, 0, 0, 0]]
+      : [['Asante Office Supplies', 0, 0, 120000, 0, 0], ['Tema Distributors', 620000, 225000, 0, 0, 0], ['Volta Packaging', 215100, 0, 0, 0, 0]];
+    const sum = i => rows.reduce((s, r) => s + r[i], 0);
+    const total = r => r.slice(1).reduce((s, v) => s + v, 0);
+
+    return `<div class="table-wrap"><table class="statement ageing"><thead><tr><th scope="col">${receivable ? 'Customer' : 'Supplier'}</th><th scope="col" class="num">Not yet due</th><th scope="col" class="num">1–30 days</th><th scope="col" class="num">31–60 days</th><th scope="col" class="num">61–90 days</th><th scope="col" class="num">Over 90 days</th><th scope="col" class="num">Total</th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="account"><td><a href="#" data-goto="contact">${r[0]}</a></td>${r.slice(1).map(v => `<td class="num">${v ? money(v) : ''}</td>`).join('')}<td class="num"><b>${money(total(r))}</b></td></tr>`).join('')}
+      <tr class="grand"><td>Totals</td>${[1, 2, 3, 4, 5].map(i => `<td class="num">${money(sum(i))}</td>`).join('')}<td class="num">${money(rows.reduce((s, r) => s + total(r), 0))}</td></tr>
+      </tbody></table></div><p class="balanced">✓ Agrees with ${receivable ? 'Accounts receivable' : 'Accounts payable'}'s balance on 2 Nov 2026.</p>`;
+  }
+
+  const RENDER = { pl: renderPL, bs: renderBS, tb: renderTB, gl: renderGL, cf: renderCF, vat: renderVAT, ar: () => renderAgeing(true), ap: () => renderAgeing(false) };
+
+  const CONTACTS = [
+    ['Adom Traders', 'Both', 'adom@traders.test · 020 555 0110', 0, 0],
+    ['Asante Office Supplies', 'Supplier', '030 555 0147', 0, 120000],
+    ['Harbor Studio', 'Customer', 'billing@harbor.test', 0, 0],
+    ['Kumasi Wholesale Ltd', 'Customer', 'accounts@kumasiwholesale.test · 024 555 0182', 298800, 0],
+    ['Labadi Beach Café', 'Customer', '055 555 0193', 130000, 0],
+    ['Osu Mart', 'Customer', 'osumart@mail.test', 214014, 0],
+    ['Tema Distributors', 'Supplier', 'sales@temadist.test · 030 555 0120', 0, 845000],
+    ['Volta Packaging', 'Supplier', 'orders@voltapack.test', 0, 215100],
+  ];
+
+  const NOTES = {
+    report: [
+      'Each report is a sub-item of Reports in the sidebar, with a page of its own (P2), unfolded while a report shows, as Settings’ sections are. <code>/reports</code> opens profit and loss. On a phone they’re in the drawer.',
+      'What it covers (P3): a preset — this or last month, quarter or year, year to date, following the fiscal year (D2) — or Custom… with from and to. The balance sheet, trial balance and ageing take an <b>As at</b> date instead. All of it is the URL’s query (<code>?period=last-month&amp;compare=previous&amp;summary=1</code>), so a report can be bookmarked; each change replaces the URL, as Transactions’ filters do, so Back leaves the report.',
+      'Compare with (P4): nothing, the period before or the same period last year — one more column and the change. Try <b>Compare with</b>. Not on the general ledger or ageing.',
+      'Detail (P5): type, sub-type, account, with subtotals; accounts with nothing in the period are left out. <b>Summary</b> shows sub-type totals only; <b>Show zero balances</b> brings the empty accounts back.',
+      'An account’s amount opens its page with its entries for these dates (P6, T8); Back comes back here as it was.',
+      'Export (P7, P8): Print (a print stylesheet; the browser’s Save as PDF too), CSV, and Excel and PDF files written by Ledger itself. Try <b>Export menu open</b>, then Print.',
+      'States (P15): <b>First load</b>, <b>Reloading</b> (the last figures dimmed), <b>Error</b> with Try again, and <b>Nothing in period</b>.',
+      'Every role opens Reports (P14).',
+    ],
+    pl: ['Profit and loss: income, cost of sales and gross profit, expenses, net profit. An account in another currency is valued at the rate on the report’s date, and the difference from what was recorded is an <b>Unrealised exchange gain</b> (or loss), under other income or expenses (P10).', 'October’s figures are illustrative; September’s are its comparison.'],
+    bs: ['Balance sheet as at a date. <b>Current year earnings</b> (income less expenses since the fiscal year started) is worked out, and earlier years’ profit folds into Retained earnings: no closing entries (P9).', 'The US$ account shows at 2 Nov’s rate (P10); its gain since it was recorded is in Current year earnings, so it balances. These are the stub’s real balances on 2 Nov 2026.'],
+    tb: ['Trial balance as at a date: every account’s balance as a debit or a credit, and their totals, which must agree. The unrealised exchange gain shows as its own line (P10).', 'These are the stub’s real balances; income and expenses are since the fiscal year started.'],
+    gl: ['General ledger: for each account with a balance or entries in the period, its opening balance, every line, and its closing balance — what an accountant asks for. <b>Account</b> narrows it to one. Each entry opens its page (T7).'],
+    cf: ['Cash flow, the direct method (P11): each cash or bank line in the period, classed by the account on the other side — fixed assets investing, loans and equity financing, the rest operating — with cash at the start and the end.', 'An account can override its class in its form: see <b>An account’s cash-flow class</b>.'],
+    vat: ['VAT summary (P12): each account under the Tax sub-type, what it collected (credits) and paid (debits) in the period, and the net to pay or reclaim.'],
+    ar: ['Aged receivables as at a date (P13): by customer, their payments settling their oldest charges first; what’s left in brackets by due date. A name opens the contact’s page. The total agrees with Accounts receivable.', 'Needs Contacts (K) and a contact and due date on each Receivables line (K4).'],
+    ap: ['Aged payables: the same, for suppliers and Accounts payable.'],
+    print: ['The printed report (P7): no sidebar or controls; the organization, the report, the period and the currency at the top; who printed it and when, and the page, at the foot. The same layout heads the PDF file (P8).'],
+    contacts: ['Contacts (K2) is its own sidebar item, between Transactions and Reports: search, a kind filter, Show archived, and what each owes you or you owe them.', 'Anyone who records manages contacts; a viewer reads them (S11): try <b>Your role: Viewer</b>.'],
+    contact: ['A contact’s page (K2): what they owe (or are owed) as at today, by how overdue (P13), and their lines on Receivables or Payables with each due date and the running balance.', 'Archive (K3): one with lines can only be archived — hidden from pickers and the list, kept in reports; one without can be deleted (as G5).'],
+    contactform: ['A contact (K1): name, kind (customer, supplier or both), email, phone, payment terms in days (30 by default) and notes. A page, as an account’s is (G4).'],
+    journal: ['A line on a Receivables or Payables account names a contact (K4): the line opens a box with a contact picker (C16, customers for Receivables, suppliers for Payables) and the due date, which starts as the entry’s date plus the contact’s terms and can be changed. Try <b>Line without a contact</b>.', 'The API refuses such a line without one, on the line.'],
+    accountform: ['The account form gains its cash-flow class (P11, amending G4): its sub-type’s by default (fixed assets investing, loans and equity financing, the rest operating), or overridden. Only balance-sheet accounts that aren’t cash or bank have it.'],
+  };
+
+  function render() {
+    const { screen } = state;
+    const report = REPORTS[screen];
+    const recorder = state.role === 'recorder';
+
+    $('#url').textContent = report ? `${report.url}${report.range ? '?period=last-month' : '?as-at=2026-11-02'}${state.compare !== 'none' && report.compare ? `&compare=${state.compare}` : ''}${state.summary && report.switches ? '&summary=1' : ''}${state.zeros && report.switches ? '&zeros=1' : ''}` : OTHER_URLS[screen];
+
+    $('#shell').hidden = screen === 'print';
+    $('#print-screen').hidden = screen !== 'print';
+    $('#report-screen').hidden = !report;
+    for (const id of ['contacts', 'contact', 'contactform', 'journal', 'accountform']) $(`#${id}-screen`).hidden = screen !== id;
+
+    // The sidebar: Reports unfolds while a report shows.
+    $('#reports-sub').hidden = !report;
+    $('#reports-link').classList.toggle('open', !!report);
+    for (const link of $$('#reports-sub a')) link.toggleAttribute('aria-current', link.dataset.goto === screen);
+    for (const link of $$('[data-nav]')) link.toggleAttribute('aria-current', (link.dataset.nav === 'contacts' && ['contacts', 'contact', 'contactform'].includes(screen)) || (link.dataset.nav === 'transactions' && screen === 'journal') || (link.dataset.nav === 'accounts' && screen === 'accountform'));
+
+    for (const element of $$('[data-record]')) element.hidden = !recorder;
+
+    if (report) {
+      $('#report-name').textContent = report.name;
+      $('#report-title').textContent = report.name;
+      $('#t-period').hidden = !report.range;
+      const custom = report.range && $('#r-period').value === 'custom';
+      $('#t-from').hidden = !custom;
+      $('#t-to').hidden = !custom;
+      $('#t-asat').hidden = report.range;
+      $('#t-account').hidden = !report.account;
+      $('#t-compare').hidden = !report.compare;
+      $('#r-compare').value = state.compare;
+      $('#t-switches').hidden = !report.switches;
+      $('#r-summary').checked = state.summary;
+      $('#r-zeros').checked = state.zeros;
+      $('#export-menu').hidden = !state.exportOpen;
+      $('#export-button').setAttribute('aria-expanded', String(state.exportOpen));
+
+      const period = report.range ? (custom ? `${$('#r-from').value} to ${$('#r-to').value}` : 'October 2026') : 'as at 2 Nov 2026';
+      $('#report-sub').textContent = `Mensah & Sons Trading · ${period} · in Ghanaian cedi (GH₵)`;
+
+      $('#report-error').hidden = state.state !== 'error';
+      $('#report-loading').hidden = state.state !== 'loading';
+      $('#report-card').hidden = state.state === 'loading' || state.state === 'error';
+      $('#report-card').classList.toggle('stale', state.state === 'reloading');
+      $('#report-card').setAttribute('aria-busy', String(state.state === 'reloading'));
+      $('#report-body').innerHTML = state.state === 'empty'
+        ? `<p class="empty">Nothing was recorded ${report.range ? 'in October 2026' : 'by 2 Nov 2026'}. Try another ${report.range ? 'period' : 'date'}.</p>`
+        : RENDER[screen]();
+    }
+
+    if (screen === 'print') {
+      const keep = { ...state };
+      state.compare = 'none'; state.summary = false; state.zeros = false;
+      $('#print-body').innerHTML = renderPL().replace(/<a href="#"[^>]*>([^<]*)<\/a>/g, '$1');
+      Object.assign(state, keep);
+    }
+
+    $('#contacts-rows').innerHTML = CONTACTS.map(([name, kind, reach, owes, owed]) => `<tr><td><a href="#" data-goto="contact">${name}</a></td><td>${kind}</td><td class="muted">${reach}</td><td class="num">${owes ? money(owes) : ''}</td><td class="num">${owed ? money(owed) : ''}</td></tr>`).join('');
+
+    $('#j-contact').value = state.lineError ? '' : 'Kumasi Wholesale Ltd';
+    $('#j-contact').setAttribute('aria-invalid', String(state.lineError));
+    $('#j-contact-error').hidden = !state.lineError;
+    $('#j-due-hint').textContent = state.lineError ? 'Starts from the contact’s terms once one is chosen.' : '30 days on, Kumasi Wholesale Ltd’s terms.';
+
+    document.body.classList.toggle('no-notes', !state.notes);
+    $('#notes').hidden = !state.notes;
+    $('#notes-body').innerHTML = [...(NOTES[screen] ?? []), ...(report ? NOTES.report : [])].map(note => `<p>${note}</p>`).join('');
+  }
+
+  function set(name, value) {
+    state[name] = value;
+    const input = name === 'screen' ? $('#c-screen') : $(`#controls [name="${name}"]${typeof value === 'boolean' ? '' : `[value="${value}"]`}`);
+    if (!input) return;
+    if (input.tagName === 'SELECT') input.value = value;
+    else input.checked = typeof value === 'boolean' ? value : true;
+  }
+
+  $('#controls').addEventListener('change', event => {
+    const { name, value, checked, type } = event.target;
+    if (!(name in state)) return;
+    state[name] = type === 'checkbox' ? checked : value;
+    render();
+  });
+
+  // The report's own controls follow the wireframe's.
+  $('#r-compare').addEventListener('change', event => { set('compare', event.target.value); render(); });
+  $('#r-summary').addEventListener('change', event => { set('summary', event.target.checked); render(); });
+  $('#r-zeros').addEventListener('change', event => { set('zeros', event.target.checked); render(); });
+  $('#r-period').addEventListener('change', render);
+
+  document.addEventListener('click', event => {
+    const goto = event.target.closest('[data-goto]');
+    if (goto) { event.preventDefault(); set('exportOpen', false); set('screen', goto.dataset.goto); render(); return; }
+    if (event.target.closest('#export-button')) { set('exportOpen', !state.exportOpen); render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,4 @@
-import type { ApplicationPlugin } from "#!";
-import type Application from "#/Application";
+import type { Application, ApplicationPlugin } from "#core";
 import { registerStores } from "#internal/debug";
 import { STORES } from "#internal/store";
 import type {

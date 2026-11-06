@@ -1,4 +1,4 @@
-import type Application from "#/Application";
+import type { Application } from "#core";
 import { collectHooks } from "#internal/lifecycle";
 import { findUnserializable, resolveStorage, restoreBinding } from "#internal/persistence";
 import { isRef, watch } from "#internal/reactivity";

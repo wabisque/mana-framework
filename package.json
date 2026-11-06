@@ -8,6 +8,9 @@
     "#!": "./build/index.js",
     "#/index": null,
     "#/*": "./build/*.js",
+    "#core": "./build/core/index.js",
+    "#core/index": null,
+    "#core/*": "./build/core/*.js",
     "#event": "./build/event/index.js",
     "#event/index": null,
     "#event/*": "./build/event/*.js",
@@ -40,6 +43,15 @@
     "./*": {
       "types": "./build/*.d.ts",
       "default": "./build/*.js"
+    },
+    "./core": {
+      "types": "./build/core/index.d.ts",
+      "default": "./build/core/index.js"
+    },
+    "./core/index": null,
+    "./core/*": {
+      "types": "./build/core/*.d.ts",
+      "default": "./build/core/*.js"
     },
     "./event": {
       "types": "./build/event/index.d.ts",

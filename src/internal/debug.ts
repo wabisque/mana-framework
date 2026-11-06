@@ -1,5 +1,4 @@
-import type { ComponentBindings, ComponentProps } from "#!";
-import type Application from "#/Application";
+import type { Application, ComponentBindings, ComponentProps } from "#core";
 import { isRef } from "#internal/reactivity";
 import { Effect, Signal } from "#reactivity";
 import type { ComponentSnapshot, Entity } from "#renderer";

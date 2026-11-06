@@ -1,5 +1,4 @@
-import type { ApplicationPlugin } from "#!";
-import type Application from "#/Application";
+import type { Application, ApplicationPlugin } from "#core";
 import type { EventKey, EventListenerEntry } from "#event";
 import { EVENTS } from "#internal/events";
 import { own } from "#internal/tracking";

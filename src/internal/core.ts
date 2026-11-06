@@ -1,9 +1,9 @@
+import { Application } from "#core";
 import type {
   Component,
   ComponentPropDefinitionMap,
   DefinedComponent,
-} from "#!";
-import Application from "#/Application";
+} from "#core";
 
 export function createApp(component: Component) {
   return new Application(component);

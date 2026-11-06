@@ -1,5 +1,4 @@
-import type { ApplicationPlugin, Component } from "#!";
-import type Application from "#/Application";
+import type { Application, ApplicationPlugin, Component } from "#core";
 import { buildUrl, compileRoutes, matchRoute, ROUTER, routeIs, routeMiddleware } from "#internal/router";
 import { Signal } from "#reactivity";
 import type {

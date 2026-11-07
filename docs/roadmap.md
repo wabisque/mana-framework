@@ -34,11 +34,13 @@ IDs stay fixed, so a problem can be referred to in discussion and commits: **R**
 ## Where things stand
 
 ### Next
-Reports, step 7: Excel (.xlsx) and PDF files in the Export menu, from writers of Ledger's own with no packages (P8): an .xlsx as an uncompressed zip of its XML parts with CRC-32, a PDF in the built-in Helvetica with its tables laid out by Ledger.
+Nothing planned yet: Reports is done.
 
 ### Milestones
 Newest first.
 
+- **2026-11-07 · Milestone** — **Reports is done** (P1–P16) on a stub API, in seven steps — Contacts (K1–K6) on Receivables and Payables lines; the eight reports as sub-items of Reports, each with its period or day, Compare with and its switches in the URL; profit and loss, the balance sheet, the trial balance, the general ledger, cash flow, the VAT summary, and aged receivables and payables, every figure tracing back to its entries; and the Export menu: Print, CSV, Excel and PDF.
+- 2026-11-07 · Progress — Reports, step 7: Excel (.xlsx) and PDF files in the Export menu, written by Ledger itself with no packages (P8) — the .xlsx an uncompressed zip of its XML parts, amounts as numbers, the headings frozen; the PDF on A4, turned sideways when the table is too wide, its headings repeated on every page with "Page n of N". The printed foot now shows on every printed page, in the page's margin.
 - 2026-11-04 · Progress — Reports, step 6: an Export menu on every report (the menu button pattern), Print — a print stylesheet showing just the report, its title and what it covers, footed by who printed it and when — and CSV, each report giving its own sheet (P7).
 - 2026-11-04 · Progress — Reports, step 5: aged receivables and payables (P13) — as at a day, a row per customer or supplier by how overdue, their payments settling their oldest charges first; totals that agree with Accounts receivable and payable; a name opens the contact. All eight reports are built.
 - 2026-11-04 · Progress — Reports, step 4: the cash flow statement (the direct method: cash at the start, each account on the other side of the cash lines by its class with each class's net, the net change, the effect of exchange rates, cash at the end; the opening entry and moves between cash accounts left out; Compare with, Summary) and an account's cash-flow class in its form (P11, amending G4); the VAT summary (each Tax account's collected, paid and net, to pay or reclaim, P12).
@@ -327,7 +329,7 @@ It surfaces C18 (a page's leave guard) and C19 (switching organization). It will
 It may surface a framework problem once built; none is known yet. It will test a second picker (C16) inside the journal form's rows.
 
 ### Reports (P)
-**Status:** Being built (2026-11-03): P1–P16 decided; steps 1 (Contacts, K), 2 (the report frame; profit and loss and the balance sheet), 3 (the trial balance and the general ledger), 4 (cash flow and the VAT summary), 5 (aged receivables and payables) and 6 (Print and CSV) are done; Excel and PDF files (step 7) remain.
+**Status:** Done on a stub API (2026-11-07): P1–P16 decided and built, in seven steps — Contacts (K); the report frame with profit and loss and the balance sheet; the trial balance and the general ledger; cash flow and the VAT summary; aged receivables and payables; Print and CSV; and Excel and PDF files.
 
 **Wireframe:** [`wireframe/ledger-reports-wireframe.html`](../wireframe/ledger-reports-wireframe.html) — the reports as sub-items of Reports in the sidebar; each report with its period, Compare with, Summary and Show zero balances; profit and loss, balance sheet, trial balance, general ledger, cash flow, VAT summary, and aged receivables and payables; Export (print, CSV, Excel, PDF) and the printed page; loading, error and nothing-in-the-period states; an account's cash-flow class in its form.
 
@@ -359,7 +361,7 @@ It may surface a framework problem once built; none is known yet. It will test a
 | P15 | What shows while a report loads, fails, or has nothing in its period? | Decided 2026-11-03 | As the dashboard does (D10): a placeholder the first time, the last figures dimmed while new ones load, a message with Try again, and "Nothing was recorded in this period" (with the period) when it's empty. |
 | P16 | What does the stub API do? | Decided 2026-11-03 | Works each report out from the stub's entries (and contacts, K5): one endpoint per report, taking the period, Compare with and the switches. |
 
-It may surface framework problems as it's built; none is known yet. It will test many sub-items in the sidebar (C11), state kept in the URL's query (T6), large tables, and a download from the browser.
+It surfaced no framework problem. It tested many sub-items in the sidebar (C11), state kept in the URL's query (T6), large tables, and a download from the browser, and they held.
 
 ### Not yet planned
 Nothing else, for now.

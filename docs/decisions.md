@@ -53,6 +53,9 @@ When a problem in the [roadmap](roadmap.md) is settled, it's recorded here by ID
 - [C18 — Leaving a page](#c18--leaving-a-page)
 - [C19 — Starting afresh with `:key`](#c19--starting-afresh-with-key)
 
+**Testing**
+- [Q1–Q7 — Tests in the repos](#q1q7--tests-in-the-repos)
+
 **Across several problems**
 - [Loose ends](#loose-ends)
 
@@ -672,6 +675,23 @@ Surfaced by Settings (S12): switching organization mustn't leave anything of the
 - Verified with 8 checks (`leave-key.mjs`), and every earlier suite.
 
 ---
+
+## Testing
+
+### Q1–Q7 — Tests in the repos
+*Decided 2026-11-07.*
+
+Until now the 69 suites (45 for Mana, 24 for Ledger) lived in a scratch folder outside both repos, each a plain script with its own `check()` helper and a jsdom setup line, run by two shell scripts. They move into the repos, so whoever writes the code can run them.
+- **The runner (Q1):** `node:test` and `node:assert/strict`, both part of Node. `node --test` finds and runs the files, `--watch` reruns them on a change, `--test-name-pattern` runs one test, and a failed assertion shows what was expected against what came. *Rejected:* keeping the `check()` scripts (no watching, filtering or diffs); Vitest or Jest (packages, for what Node already does).
+- **The DOM (Q2):** jsdom, with its types, as dev dependencies — tools, like TypeScript and Vite, so the rule of no third-party packages still holds for what ships. *Rejected:* happy-dom (lighter, but less complete where the suites need it: dialogs, focus).
+- **Where they live (Q3):** `tests/` in each repo, for the code it checks. Mana's suites import the build (`#!`, through the package's `imports`), so its `npm test` builds first (`pretest`); Ledger's run its TypeScript as it is, and need Mana built.
+- **Setup (Q4):** *revised 2026-11-08.* The suites each start their DOM differently — their own markup, and often a URL for the router — so instead of one `--import` setup, `tests/support/dom.mjs` gives `useDom(html, options)`: a jsdom window, with what the code expects (`window`, `document`, `Node`, `HTMLElement`, the events…) put on `globalThis`, and `sessionStorage` when there's a URL (jsdom refuses it without one). `tests/support/check.mjs` gives `check(label, ok, detail)`: a node:test test that passes when the check held, else fails with the detail — the condition is worked out when it's called, so a suite still reads top to bottom. Ledger's `tests/support/paths.mjs`, loaded with `node --import`, resolves `@/` as Vite does (`registerHooks`): `@/api/stub` to src/api/stub.ts, `@/router` to src/router/index.ts.
+- **Fixtures:** ten of Mana's suites use Ledger's sign-in page and its components as real markup. They read copies in `tests/fixtures/` — Button, TextField and AppLogo as they are (they import only `@ighx/mana`), and the templates of SignIn, Register and App — so Mana's tests don't reach into Ledger's folder, and don't change when Ledger does.
+- **The language (Q5):** *revised 2026-11-08.* JavaScript for now (`*.test.mjs`): typing 5,400 lines of tests to Mana's strict settings is a task of its own. `tests/tsconfig.json` is ready for TypeScript tests — `checkJs` off until then, so the JavaScript ones aren't flagged.
+- **Real browsers (Q6):** left out for now — Playwright is a large dependency, and jsdom covers the logic; layout, printing and downloads are checked in a browser by hand.
+- **Moving them (Q7):** *revised 2026-11-08.* Claude converted all 69, by a script applying the same few changes to each — the DOM's setup and `check()` from the helpers, the summary line gone, paths to the fixtures, `#!` as `@ighx/mana` in Ledger — and nothing else.
+- **Speed:** Mana's 45 suites take about 4 seconds; Ledger's 24 about a minute and a half, nearly all of it waiting on the stub's 600 ms answers. Some of Ledger's checks wait a fixed time, so a machine busy enough can fail one ("while the entries load…"); waiting for what's checked instead would end that.
+- Verified: every check the old suites made, in their new form — Mana's 1,178 and Ledger's 704 — passes with jsdom 29, and Mana's in Wesley's own folder.
 
 ## Across several problems
 

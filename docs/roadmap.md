@@ -1,11 +1,11 @@
 # Mana & Ledger — Roadmap
 
-_Last updated: 2026-11-02_
+_Last updated: 2026-11-07_
 
 ## Contents
 - [Approach](#approach)
 - [Where things stand](#where-things-stand) — [next](#next), [milestones](#milestones)
-- [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [out of scope](#out-of-framework-scope)
+- [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [testing (Q)](#testing-q), [out of scope](#out-of-framework-scope)
 - [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [Settings (S)](#settings-s), [Contacts (K)](#contacts-k), [Reports (P)](#reports-p), [not yet planned](#not-yet-planned)
 
 ---
@@ -27,18 +27,20 @@ Ledger — a sellable, multi-tenant accounting app — is the baseline project d
 - **[Architecture](architecture.md)** — how Mana's code is laid out today.
 - **Wireframes** — [auth](../wireframe/ledger-auth-wireframe.html), [dashboard](../wireframe/ledger-dashboard-wireframe.html), [accounts](../wireframe/ledger-accounts-wireframe.html), [transactions](../wireframe/ledger-transactions-wireframe.html), [settings](../wireframe/ledger-settings-wireframe.html), [reports and contacts](../wireframe/ledger-reports-wireframe.html).
 
-IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, and one letter per app module (**A** auth, **D** dashboard, **G** accounts — the general ledger's, **T** transactions, **S** settings, **K** contacts, **P** reports — R being taken).
+IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, **Q** testing, and one letter per app module (**A** auth, **D** dashboard, **G** accounts — the general ledger's, **T** transactions, **S** settings, **K** contacts, **P** reports — R being taken).
 
 ---
 
 ## Where things stand
 
 ### Next
-Moving the test suites into the repos, with `npm test` in each: seven questions to settle first — what runs them, where the DOM comes from, where they live, their shared setup, their language, real-browser checks, and who converts them.
+Nothing planned yet. Open in testing: Ledger's suites wait a fixed time for the stub's answers (600 ms each), so a busy machine can fail a check; waiting for what's checked would end that. The suites can move to TypeScript one by one (Q5).
 
 ### Milestones
 Newest first.
 
+- 2026-11-08 · Progress — Testing: the 69 suites are in the repos — 45 in `mana-framework/tests/` (1,178 checks, about 4 seconds) and 24 in `mana-project/tests/` (704 checks, about a minute and a half, mostly the stub's delays) — each repo's `npm test` running them with `node:test` and jsdom. Each `check()` is now a node:test test; the suites are otherwise as they were, in JavaScript for now.
+- 2026-11-07 · Progress — Testing (Q1–Q7) decided: the 69 suites move into the repos, each with `npm test` — `node:test` and `node:assert`, a jsdom DOM (dev-only), TypeScript test files, one shared setup per repo; real-browser checks stay out for now. Wesley converts the first framework and Ledger suites; Claude the rest, for his review.
 - 2026-11-07 · Progress — Ledger's loose files in `src/` sorted into folders: `api/` (the stub, `ApiError`, the sample), `composables/`, `exports/` (the sheet, CSV — split out — Excel, PDF and the zip), `shared/` (each module's rules and the components' helpers) and `utilities/` (formatting, the URL's query); only `main.ts` and `App.ts` stay at the root. No index files: imports name the file (`@/api/stub`). See [Ledger's source folders](decisions.md#ledgers-source-folders).
 - **2026-11-07 · Milestone** — **Reports is done** (P1–P16) on a stub API, in seven steps — Contacts (K1–K6) on Receivables and Payables lines; the eight reports as sub-items of Reports, each with its period or day, Compare with and its switches in the URL; profit and loss, the balance sheet, the trial balance, the general ledger, cash flow, the VAT summary, and aged receivables and payables, every figure tracing back to its entries; and the Export menu: Print, CSV, Excel and PDF.
 - 2026-11-07 · Progress — Reports, step 7: Excel (.xlsx) and PDF files in the Export menu, written by Ledger itself with no packages (P8) — the .xlsx an uncompressed zip of its XML parts, amounts as numbers, the headings frozen; the PDF on A4, turned sideways when the table is too wide, its headings repeated on every page with "Page n of N". The printed foot now shows on every printed page, in the page's margin.
@@ -150,6 +152,19 @@ Each problem's question, its status, and — once decided — the decision in on
 | C17 | How does component code reach an element in its own template — to measure the picker's field, focus it, scroll an option into view — or a child component's instance? | Decided and built 2026-11-02 | Both of Vue's ways: `ref="name"` fills a ref setup() returns, and `useTemplateRef("name")` (optionally typed: `useTemplateRef("field", HTMLInputElement)`) needs none; inside `m-for` a list. On a component's tag, its public instance — what setup() returns, or what it passes to `expose()`. [log](decisions.md#c17--template-refs) | Transactions (C16) |
 | C18 | How does a page stop someone leaving with unsaved changes (S4: Settings' forms, and the journal and account forms)? A leave guard for the page that's showing, like Vue Router's `onBeforeRouteLeave()` — what can it do (cancel, ask and then go on), and does it cover leaving the app, reloading or closing the tab (`beforeunload`)? | Decided and built 2026-11-03 | Vue Router's `onBeforeRouteLeave()` and `onBeforeRouteUpdate()`, called in setup() by a page or anything inside it: false stays, true goes, a route redirects, a promise waits (for a dialog); the back button too. Reloading or closing the tab stays Ledger's (a composable adding `beforeunload`). [log](decisions.md#c18--leaving-a-page) | Settings |
 | C19 | When what the whole signed-in app works in changes without signing out — switching organization (S12) — how do stores start afresh and kept-alive pages (C14) get dropped, so nothing from the last organization shows? | Decided and built 2026-11-03 | `:key` on any element or component, as in Vue: a new key rebuilds it from scratch, so `<RouterView keep-alive :key="organization.id">` drops the last organization's pages. Stores reload by themselves: what belongs to an organization loads through `resource()` reading its id (R12), and anything else is cleared with `$reset()`. [log](decisions.md#c19--starting-afresh-with-key) | Settings |
+
+### Testing (Q)
+The suites that check Mana and Ledger, until now kept outside the repos and run by hand.
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| Q1 | What runs the tests? | Decided 2026-11-07 | Node's own `node:test` and `node:assert` — no packages: `node --test`, `--watch`, a test by name, a diff when an assertion fails. [log](decisions.md#q1q7--tests-in-the-repos) |
+| Q2 | Where does the DOM come from? | Decided 2026-11-07 | jsdom, a dev dependency (as TypeScript and Vite are): nothing of it ships. |
+| Q3 | Where do the suites live? | Decided 2026-11-07, built 2026-11-08 | In the repo whose code they check: `mana-framework/tests/` (against the build, so `npm test` builds first) and `mana-project/tests/`; each repo's `npm test` runs its own. |
+| Q4 | What do the suites share? | Decided 2026-11-07, revised 2026-11-08 | Helpers in each repo's `tests/support/`: `check()`, and `useDom()`, which makes a suite's DOM from its own markup and URL (they differ, so one setup for all can't). Ledger's `@/` paths are taught to Node by a file loaded with `node --import`. |
+| Q5 | What are the tests written in? | Decided 2026-11-07, revised 2026-11-08 | JavaScript for now (`*.test.mjs`), as they were written; TypeScript (`*.test.ts`, type-checked) is the aim, a suite at a time. |
+| Q6 | Are there real-browser checks? | Decided 2026-11-07 | Not yet: Playwright is a large dependency, and jsdom covers the logic; a real browser is checked by hand. |
+| Q7 | Who moves the 69 suites over? | Decided 2026-11-07, revised 2026-11-08 | Claude, all of them, for now. |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:

@@ -1,0 +1,1051 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger — invoices and bills wireframe</title>
+<style>
+  :root {
+    --page: #EEF0F3;
+    --paper: #FFFFFF;
+    --ink: #1C2128;
+    --muted: #5B6573;
+    --line: #B8C0CC;
+    --line-soft: #DDE2E9;
+    --fill: #E6E9EE;
+    --note: #2B59E0;
+    --note-soft: #EAF0FE;
+    --danger: #B42318;
+    --danger-soft: #FDECEA;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--font); -webkit-text-size-adjust: 100%; }
+  :focus-visible { outline: 2px solid var(--note); outline-offset: 2px; }
+
+  /* ---------- wireframe controls (tooling, not part of the design) ---------- */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
+    padding: 12px 20px; background: var(--paper); border-bottom: 1.5px dashed var(--line); font-size: 13px;
+  }
+  .controls-title { margin: 0; font-weight: 700; color: var(--muted); }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .ctl-label { color: var(--muted); }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .seg .opt + .opt { border-left: 1.5px solid var(--ink); }
+  .opt { position: relative; display: block; }
+  .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg .opt span { display: block; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .seg .opt input:checked + span { background: var(--ink); color: #fff; }
+  .seg .opt input:focus-visible + span { outline: 2px solid var(--note); outline-offset: -3px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .check input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
+  select.ctl-select { height: 30px; padding: 0 8px; border: 1.5px solid var(--ink); border-radius: 3px; background: #fff; font: inherit; font-size: 13px; }
+
+  /* ---------- stage ---------- */
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; max-width: 1380px; margin: 0 auto; padding: 24px 20px 48px; align-items: start; }
+  body.no-notes .stage { grid-template-columns: minmax(0, 1fr); max-width: 1060px; }
+  .frame { position: relative; background: var(--paper); border: 1.5px solid var(--ink); min-width: 0; overflow: hidden; }
+  .chrome { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1.5px solid var(--ink); }
+  .url { min-width: 180px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 14px; border: 1.5px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; }
+
+  /* ---------- app shell (as on the dashboard) ---------- */
+  .app { position: relative; display: flex; flex-direction: column; min-height: 720px; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1.5px solid var(--line); }
+  .logo-ph {
+    width: 28px; height: 28px; border: 1.5px solid var(--ink);
+    background:
+      linear-gradient(to top right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px)),
+      linear-gradient(to bottom right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px));
+  }
+  .brand { font-weight: 700; }
+  .spacer { flex: 1; }
+  .muted { color: var(--muted); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 3px;
+    background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none;
+  }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .link-button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .switcher-button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; }
+  .switcher-button .caret { font-size: 11px; color: var(--muted); }
+  .user-name { font-size: 14px; }
+  .body { display: flex; flex: 1; min-width: 0; }
+  .nav { flex: none; width: 200px; padding: 16px 10px; border-right: 1.5px solid var(--line); }
+  .nav ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .nav a { display: block; padding: 7px 10px; border-radius: 3px; color: var(--ink); text-decoration: none; font-size: 14px; }
+  .nav a[aria-current] { background: var(--fill); font-weight: 700; }
+  .nav a.open { font-weight: 700; }
+  .nav .sub { margin: 2px 0 6px; padding: 0 0 0 12px; display: grid; gap: 2px; }
+  .nav .sub a { padding: 6px 10px; font-size: 13.5px; }
+  .menu { display: none; }
+  main.content { flex: 1; min-width: 0; padding: 20px; }
+  .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; }
+  .page-head h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+  .card { position: relative; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); min-width: 0; margin-bottom: 16px; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .card-head h2 { margin: 0; font-size: 15px; }
+  .alert { margin-bottom: 16px; padding: 10px 12px; border: 1.5px solid var(--danger); border-radius: 3px; background: var(--danger-soft); font-size: 14px; }
+  .skeleton { display: block; border-radius: 3px; background: var(--fill); }
+  .back { display: inline-block; margin-bottom: 8px; color: var(--ink); font-size: 14px; font-weight: 600; text-underline-offset: 2px; }
+  .meta { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; font-size: 11px; font-weight: 600; color: var(--muted); vertical-align: 1px; }
+  .empty { padding: 24px 8px; text-align: center; color: var(--muted); }
+  .hint { margin: 0; color: var(--muted); font-size: 13px; }
+  .error { margin: 0; color: var(--danger); font-size: 13px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; border-bottom: 1.5px solid var(--line); white-space: nowrap; }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  td a { color: var(--ink); text-underline-offset: 2px; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow-x: auto; }
+
+  /* ---------- forms ---------- */
+  .field { display: grid; gap: 6px; margin-bottom: 14px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label, .label { font-size: 14px; font-weight: 600; }
+  input[type="text"], input[type="email"], input[type="tel"], input[type="date"], input[type="number"], input[type="search"], select, textarea {
+    width: 100%; height: 40px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 3px;
+    background: #fff; color: var(--ink); font: inherit; font-size: 14px;
+  }
+  textarea { height: 72px; padding: 8px 12px; resize: vertical; }
+  input[aria-invalid="true"] { border-color: var(--danger); }
+  .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .form-grid .wide { grid-column: 1 / -1; }
+  .kinds { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; border: 0; }
+  .kinds legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+
+  /* ---------- the report's controls (P3–P5, P7) ---------- */
+  .report-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 16px; }
+  .report-tools .field { margin: 0; }
+  .report-tools select, .report-tools input[type="date"] { width: auto; min-width: 150px; height: 36px; }
+  .report-tools .switches { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-bottom: 8px; font-size: 14px; }
+  .export { position: relative; margin-left: auto; }
+  .export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; width: 220px; padding: 6px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); }
+  .export-menu ul { margin: 0; padding: 0; list-style: none; }
+  .export-menu button { display: flex; justify-content: space-between; width: 100%; padding: 8px 10px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .export-menu button small { color: var(--muted); }
+
+  /* ---------- a report ---------- */
+  .report { padding: 18px 20px; }
+  .report-title { margin: 0 0 2px; font-size: 17px; }
+  .report-sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  table.statement td, table.statement th { padding: 6px 8px; }
+  table.statement tr.type td { padding-top: 16px; font-weight: 700; border-bottom: 1.5px solid var(--line); }
+  table.statement tr.subtype td { font-weight: 600; color: var(--muted); font-size: 13px; }
+  table.statement tr.account td:first-child { padding-left: 24px; }
+  table.statement tr.subtotal td { font-weight: 600; }
+  table.statement tr.subtotal td:first-child { padding-left: 16px; }
+  table.statement tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+  table.statement tr.grand td { font-weight: 700; font-size: 15px; border-top: 1.5px solid var(--ink); border-bottom: 3px double var(--ink); }
+  table.statement tr.worked td:first-child::after { content: " (worked out)"; color: var(--muted); font-weight: 400; font-size: 12px; }
+  .change-up { color: var(--ink); }
+  .stale { opacity: .55; }
+  .balanced { margin: 12px 0 0; font-size: 14px; }
+  .ageing td.num a { font-weight: 600; }
+  .gl-account { margin-top: 18px; }
+  .ref, td.date { white-space: nowrap; }
+  .gl-account h3 { margin: 0 0 6px; font-size: 14px; }
+
+  /* ---------- a contact (K2) ---------- */
+  .summary-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .figure { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .strip div { padding: 8px; border: 1.5px solid var(--line); border-radius: 3px; font-size: 13px; }
+  .strip b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+  .list-tools input[type="search"] { width: 260px; }
+  .list-tools select { width: auto; }
+
+  /* ---------- a journal line naming a contact (K4) ---------- */
+  .line { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+  .line.head { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid var(--line); }
+  .line .party { grid-column: 1 / 3; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 8px; padding: 8px; border: 1.5px dashed var(--line); border-radius: 3px; }
+  .line .party .field { margin: 0; }
+  .picker { position: relative; }
+  .picker .caret { position: absolute; right: 10px; top: 9px; color: var(--muted); font-size: 12px; pointer-events: none; }
+  .remove { width: 32px; height: 40px; border: 0; background: none; color: var(--muted); font-size: 18px; }
+  .num-input { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ---------- the printed page (P7) ---------- */
+  .printed { padding: 32px; background: var(--page); }
+  .sheet { max-width: 760px; margin: 0 auto; padding: 40px 48px; background: #fff; border: 1px solid var(--line); box-shadow: 0 4px 0 rgba(28, 33, 40, .08); }
+  .sheet header { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1.5px solid var(--ink); }
+  .sheet header h1 { margin: 0; font-size: 18px; }
+  .sheet header p { margin: 0; font-size: 13px; color: var(--muted); }
+  .sheet footer { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+
+  /* ---------- annotation layer ---------- */
+  .notes { position: sticky; top: 16px; padding: 16px; border: 1.5px dashed var(--note); background: var(--note-soft); font-size: 14px; }
+  .notes h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--note); }
+  .notes p { margin: 0 0 8px; }
+  .notes p:last-child { margin-bottom: 0; }
+
+  @media (max-width: 1100px) {
+    .stage { grid-template-columns: minmax(0, 1fr); }
+    .notes { position: static; }
+  }
+  @media (max-width: 640px) {
+    .controls { padding: 12px 16px; }
+    .ctl { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+    .menu { display: inline-flex; }
+    .nav { display: none; }
+    main.content { padding: 16px; }
+    .user-name { display: none; }
+    .report { padding: 14px 12px; }
+    .report-tools select, .report-tools input[type="date"] { min-width: 0; width: 100%; }
+    .report-tools .field { flex: 1 1 140px; }
+    .export { margin-left: 0; }
+    .summary-row, .field-row, .form-grid { grid-template-columns: minmax(0, 1fr); }
+    .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .list-tools input[type="search"] { width: 100%; }
+    .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; }
+    .line .party { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
+    .printed { padding: 12px; }
+    .sheet { padding: 20px 16px; }
+  }
+
+  /* ---------- dialogs (C15), as in the settings wireframe ---------- */
+  .scrim { position: absolute; inset: 0; z-index: 5; display: grid; place-items: start center; padding: 56px 16px 16px; background: rgba(28, 33, 40, .45); }
+  .dialog { width: min(100%, 480px); border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1.5px solid var(--line); }
+  .dialog-head h2 { margin: 0; font-size: 17px; }
+  .close { width: 28px; height: 28px; border: 0; border-radius: 3px; background: none; color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
+  .dialog-body { padding: 14px 16px 4px; }
+  .dialog-body > p { margin: 0 0 14px; font-size: 14px; }
+  .dialog-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1.5px solid var(--line); }
+
+  /* ---------- lists of documents (I11) ---------- */
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+  .tabs a { display: inline-block; padding: 5px 10px; border: 1.5px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 13px; text-decoration: none; }
+  .tabs a[aria-current] { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .tabs a b { font-variant-numeric: tabular-nums; }
+  .owed-line { margin: 0 0 12px; font-size: 14px; }
+  .tag.draft { border-style: dashed; }
+  .tag.overdue { border-color: var(--danger); color: var(--danger); }
+  .tag.paid { border-color: var(--ink); color: var(--ink); }
+  .tag.void { text-decoration: line-through; }
+  .tag.big { margin-left: 8px; padding: 1px 8px; font-size: 12px; vertical-align: 3px; }
+  td .sub { display: block; color: var(--muted); font-size: 12px; }
+  .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 13px; }
+
+  /* ---------- a document's page (I5–I7) ---------- */
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  .actions .more { position: relative; }
+  .actions .menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; width: 220px; padding: 6px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); list-style: none; margin: 0; }
+  .actions .menu-list button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .actions .menu-list button.danger { color: var(--danger); }
+  .actions .menu-list button[disabled] { color: var(--muted); cursor: default; }
+  .actions .menu-list small { display: block; color: var(--muted); font-size: 12px; }
+  .doc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .side .card { margin-bottom: 0; }
+  .side a, .meta a, .note-box a, .doc-head a, .owed-line a { color: var(--ink); text-underline-offset: 2px; }
+  .doc-head { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; margin-bottom: 12px; font-size: 14px; }
+  .doc-head span { display: block; color: var(--muted); font-size: 12px; }
+  table.totals { width: auto; margin-left: auto; min-width: 280px; }
+  table.totals td { border: 0; padding: 4px 8px; }
+  table.totals tr.total td { font-weight: 700; border-top: 1.5px solid var(--ink); }
+  table.totals tr.owed td { font-weight: 700; font-size: 15px; border-top: 1px solid var(--line); }
+  .side .card h2 { margin: 0 0 8px; font-size: 15px; }
+  .side ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; }
+  .side li { display: flex; justify-content: space-between; gap: 8px; }
+  .side li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .postings { width: 100%; font-size: 13px; }
+  .postings td { padding: 4px 0; border: 0; }
+  .note-box { margin: 0 0 16px; padding: 10px 12px; border: 1.5px solid var(--line); border-left-width: 4px; border-radius: 3px; background: var(--fill); font-size: 14px; }
+  .note-box.danger { border-color: var(--danger); background: var(--danger-soft); }
+
+  /* ---------- the invoice form's lines (I2, I3) ---------- */
+  .inv-line { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.7fr) minmax(0, .55fr) minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, .9fr) 32px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+  .inv-line.head { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid var(--line); }
+  .inv-line .amount { padding-top: 10px; text-align: right; font-variant-numeric: tabular-nums; }
+  .inv-line .field { margin: 0; }
+  .form-grid .field, .field-row .field { align-content: start; }
+  .hidden-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .field-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+  .credit-line { display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+  .credit-line.head { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid var(--line); }
+  .credit-line .num, .credit-line input { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ---------- the invoice as a PDF (I9) ---------- */
+  .invoice-sheet { max-width: 760px; margin: 0 auto; padding: 40px 48px; background: #fff; border: 1px solid var(--line); box-shadow: 0 4px 0 rgba(28, 33, 40, .08); font-size: 13px; }
+  .invoice-sheet header { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 14px; border-bottom: 1.5px solid var(--ink); }
+  .invoice-sheet h1 { margin: 0; font-size: 22px; letter-spacing: .06em; }
+  .invoice-sheet p { margin: 0; }
+  .invoice-sheet .from { text-align: right; }
+  .invoice-sheet .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 18px 0; }
+  .invoice-sheet .parties dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+  .invoice-sheet dt { color: var(--muted); }
+  .invoice-sheet dd { margin: 0; text-align: right; }
+  .invoice-sheet h2 { margin: 0 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .invoice-sheet footer { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+
+  /* ---------- Settings' sections (S1) ---------- */
+  .settings-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; padding: 0; list-style: none; border-bottom: 1.5px solid var(--line); }
+  .settings-tabs a { display: block; padding: 8px 12px; color: var(--ink); font-size: 14px; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1.5px; }
+  .settings-tabs a[aria-current] { border-bottom-color: var(--ink); font-weight: 700; }
+  fieldset.section { margin: 0 0 16px; padding: 14px 16px 2px; border: 1.5px solid var(--line); border-radius: 3px; }
+  fieldset.section legend { padding: 0 6px; font-weight: 700; font-size: 15px; }
+  .numbering { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+
+  .viewer-only { display: none; }
+  body.viewer .rec { display: none !important; }
+  body.viewer .viewer-only { display: block; }
+
+  @media (max-width: 900px) {
+    .side { grid-template-columns: minmax(0, 1fr); }
+    .doc-head { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .inv-line { grid-template-columns: minmax(0, .7fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+    .inv-line select { padding: 0 6px; }
+    .inv-line .amount { grid-column: 1 / 3; padding-top: 6px; text-align: left; font-weight: 600; }
+    .inv-line .remove { justify-self: end; height: 32px; }
+    .inv-line .desc, .inv-line .acct { grid-column: 1 / -1; }
+    .inv-line.head { display: none; }
+    .inv-line .hidden-label { position: static; width: auto; height: auto; clip: auto; font-size: 12px; color: var(--muted); }
+    .credit-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .credit-line .what { grid-column: 1 / -1; }
+    .credit-line.head { display: none; }
+    .invoice-sheet { padding: 20px 16px; }
+    .invoice-sheet header, .invoice-sheet .parties { display: block; }
+    .invoice-sheet .from { text-align: left; margin-top: 10px; }
+    .numbering { grid-template-columns: minmax(0, 1fr); }
+    table.totals { min-width: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="controls" id="controls" role="group" aria-label="Wireframe controls">
+  <p class="controls-title">Wireframe controls</p>
+
+  <div class="ctl">
+    <label class="ctl-label" for="c-screen">Screen</label>
+    <select class="ctl-select" id="c-screen" name="screen">
+      <optgroup label="Sales">
+        <option value="invoices" selected>Invoices</option>
+        <option value="invoice">An invoice</option>
+        <option value="invoiceform">New invoice</option>
+        <option value="creditnote">Credit an invoice</option>
+        <option value="pdf">An invoice's PDF</option>
+      </optgroup>
+      <optgroup label="Purchases">
+        <option value="bills">Bills</option>
+        <option value="billform">New bill</option>
+      </optgroup>
+      <optgroup label="Elsewhere">
+        <option value="entry">Transactions: an invoice's entry</option>
+        <option value="taxrates">Settings: Tax rates</option>
+        <option value="orgdetails">Settings: Organization</option>
+        <option value="books">Settings: Books</option>
+      </optgroup>
+    </select>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-status" id="c-status">
+    <span class="ctl-label" id="l-status">Invoice</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="status" value="draft"><span>Draft</span></label>
+      <label class="opt"><input type="radio" name="status" value="issued"><span>Awaiting payment</span></label>
+      <label class="opt"><input type="radio" name="status" value="part" checked><span>Part paid</span></label>
+      <label class="opt"><input type="radio" name="status" value="overdue"><span>Overdue</span></label>
+      <label class="opt"><input type="radio" name="status" value="paid"><span>Paid</span></label>
+      <label class="opt"><input type="radio" name="status" value="void"><span>Void</span></label>
+    </div>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-dialog" id="c-dialog">
+    <span class="ctl-label" id="l-dialog">Dialog</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="dialog" value="none" checked><span>None</span></label>
+      <label class="opt"><input type="radio" name="dialog" value="payment"><span>Record payment</span></label>
+      <label class="opt"><input type="radio" name="dialog" value="void"><span>Void</span></label>
+      <label class="opt"><input type="radio" name="dialog" value="rate"><span>New tax rate</span></label>
+    </div>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-state">
+    <span class="ctl-label" id="l-state">State</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="state" value="loaded" checked><span>Loaded</span></label>
+      <label class="opt"><input type="radio" name="state" value="loading"><span>First load</span></label>
+      <label class="opt"><input type="radio" name="state" value="error"><span>Error</span></label>
+      <label class="opt"><input type="radio" name="state" value="empty"><span>None yet</span></label>
+    </div>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-role">
+    <span class="ctl-label" id="l-role">Your role</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="role" value="recorder" checked><span>Owner/Admin/Accountant</span></label>
+      <label class="opt"><input type="radio" name="role" value="viewer"><span>Viewer</span></label>
+    </div>
+  </div>
+
+  <label class="check"><input type="checkbox" name="inclusive"> Prices include tax</label>
+  <label class="check"><input type="checkbox" name="moreOpen"> More menu open</label>
+  <label class="check"><input type="checkbox" name="notes" checked> Annotations</label>
+</div>
+
+<main class="stage">
+  <div class="frame">
+    <div class="chrome"><span class="url" id="url">/sales/invoices</span></div>
+
+    <div class="app" id="shell">
+      <header class="topbar">
+        <button type="button" class="btn small menu" aria-expanded="false" aria-controls="nav">Menu</button>
+        <div class="logo-ph" aria-hidden="true"></div>
+        <span class="brand">Ledger</span>
+        <div class="spacer"></div>
+        <span class="switcher-button">Mensah &amp; Sons Trading <span class="caret" aria-hidden="true">▼</span></span>
+        <span class="user-name">Ama Mensah</span>
+        <button type="button" class="btn small">Sign out</button>
+      </header>
+
+      <div class="body">
+        <nav class="nav" id="nav" aria-label="Main">
+          <ul>
+            <li><a href="#">Dashboard</a></li>
+            <li><a href="#">Accounts</a></li>
+            <li><a href="#" data-goto="entry" data-nav="transactions">Transactions</a></li>
+            <li>
+              <a href="#" data-goto="invoices" data-nav="sales">Sales</a>
+              <!-- Unfolded while a sales page shows (I11), as Reports' are (P2). -->
+              <ul class="sub" data-sub="sales">
+                <li><a href="#" data-goto="invoices" data-nav="invoices">Invoices</a></li>
+                <li><a href="#" data-nav="sales-credits">Credit notes</a></li>
+              </ul>
+            </li>
+            <li>
+              <a href="#" data-goto="bills" data-nav="purchases">Purchases</a>
+              <ul class="sub" data-sub="purchases">
+                <li><a href="#" data-goto="bills" data-nav="bills">Bills</a></li>
+                <li><a href="#" data-nav="purchase-credits">Credit notes</a></li>
+              </ul>
+            </li>
+            <li><a href="#">Contacts</a></li>
+            <li><a href="#">Reports</a></li>
+            <li><a href="#" data-goto="taxrates" data-nav="settings">Settings</a></li>
+          </ul>
+        </nav>
+
+        <main class="content" id="content">
+          <!-- ===== Sales › Invoices (I11) ===== -->
+          <section id="invoices-screen">
+            <div class="page-head"><h1>Invoices</h1><div class="spacer"></div><a href="#" class="btn primary rec" data-goto="invoiceform">New invoice</a></div>
+            <ul class="tabs" aria-label="Show">
+              <li><a href="#" aria-current="page">All <b>14</b></a></li>
+              <li><a href="#">Drafts <b>1</b></a></li>
+              <li><a href="#">Awaiting payment <b>3</b></a></li>
+              <li><a href="#">Overdue <b>1</b></a></li>
+              <li><a href="#">Paid <b>8</b></a></li>
+              <li><a href="#">Void <b>1</b></a></li>
+            </ul>
+            <form class="list-tools" role="search" onsubmit="return false">
+              <input type="search" aria-label="Search invoices" placeholder="Number or customer">
+              <label class="field-inline">Issued from <input type="date" style="width:auto"></label>
+              <label class="field-inline">to <input type="date" style="width:auto"></label>
+            </form>
+            <div class="list-body" data-list="invoices"></div>
+          </section>
+
+          <!-- ===== An invoice (I5–I7, I10) ===== -->
+          <section id="invoice-screen" hidden>
+            <a href="#" class="back" data-goto="invoices">← Invoices</a>
+            <div class="page-head"><h1 id="inv-title">INV-0012</h1></div>
+            <p class="meta" id="inv-meta" style="margin:-10px 0 14px"></p>
+            <div id="inv-note"></div>
+            <div class="actions" id="inv-actions"></div>
+            <div class="doc-grid">
+              <div>
+                <section class="card">
+                  <div class="doc-head">
+                    <div><span>Customer</span><a href="#">Kumasi Traders</a></div>
+                    <div><span>Issued</span><b id="inv-issued">20 Oct 2026</b></div>
+                    <div><span>Due</span><b>19 Nov 2026</b></div>
+                    <div><span>Amounts</span>before tax</div>
+                  </div>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th scope="col">Description</th><th scope="col">Account</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Price</th><th scope="col">Tax</th><th scope="col" class="num">Amount</th></tr></thead>
+                      <tbody>
+                        <tr><td>Rice, 50 kg bags</td><td><span class="muted">4000</span> Sales</td><td class="num">20</td><td class="num">450.00</td><td>VAT 20%</td><td class="num">9,000.00</td></tr>
+                        <tr><td>Delivery to Kumasi</td><td><span class="muted">4100</span> Service income</td><td class="num">1</td><td class="num">350.00</td><td>VAT 20%</td><td class="num">350.00</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <table class="totals" id="inv-totals"></table>
+                  <p class="hint" style="margin-top:10px">Notes (printed): Payment to GCB current account 1234567890, or MTN MoMo 024 000 0000.</p>
+                </section>
+              </div>
+              <div class="side" id="inv-side"></div>
+            </div>
+
+            <!-- Record a payment (I7) -->
+            <div class="scrim" id="payment-dialog" hidden>
+              <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+                <div class="dialog-head"><h2 id="pay-title">Record a payment on INV-0012</h2><button type="button" class="close" aria-label="Close">×</button></div>
+                <div class="dialog-body">
+                  <p>Kumasi Traders owes <b>GH₵ 6,220.00</b> on this invoice.</p>
+                  <div class="field-row">
+                    <div class="field"><label for="pay-date">Date</label><input type="date" id="pay-date" value="2026-11-02"></div>
+                    <div class="field"><label for="pay-amount">Amount (GH₵)</label><input type="text" id="pay-amount" class="num-input" value="6,220.00"></div>
+                  </div>
+                  <div class="field"><label for="pay-into">Paid into</label><div class="picker"><input type="text" id="pay-into" value="1010 · GCB current account"><span class="caret">▼</span></div><p class="hint">Cash and bank accounts only.</p></div>
+                  <div class="field"><label for="pay-ref">Reference <span class="muted">(optional)</span></label><input type="text" id="pay-ref" placeholder="e.g. transfer or MoMo ID"></div>
+                </div>
+                <div class="dialog-foot"><button type="button" class="btn primary">Record payment</button><button type="button" class="btn">Cancel</button></div>
+              </div>
+            </div>
+
+            <!-- Void (I6) -->
+            <div class="scrim" id="void-dialog" hidden>
+              <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="void-title">
+                <div class="dialog-head"><h2 id="void-title">Void INV-0011?</h2><button type="button" class="close" aria-label="Close">×</button></div>
+                <div class="dialog-body">
+                  <p>Its entry, JE-0254, comes out of the books, so Tamale Stores no longer owes GH₵ 4,680.00 on it. The invoice stays, marked void, and its number isn't used again.</p>
+                </div>
+                <div class="dialog-foot"><button type="button" class="btn danger">Void invoice</button><button type="button" class="btn">Keep it</button></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===== New invoice / New bill (I2, I3, I8) ===== -->
+          <section id="invoiceform-screen" hidden>
+            <a href="#" class="back" data-goto="invoices" id="form-back">← Invoices</a>
+            <div class="page-head"><h1 id="form-title">New invoice</h1></div>
+            <form class="card" onsubmit="return false" style="padding:18px 20px">
+              <div class="form-grid">
+                <div class="field"><label for="f-party" id="f-party-label">Customer</label><div class="picker"><input type="text" id="f-party" value="Kumasi Traders"><span class="caret">▼</span></div></div>
+                <div class="field" id="f-number-field"><label for="f-number">Number</label><input type="text" id="f-number" value="" placeholder="Given when it's issued: INV-0013" disabled><p class="hint">The next from Books (I8); a draft has none, so numbers have no gaps.</p></div>
+                <div class="field" id="f-supplier-number-field" hidden><label for="f-supplier-number">Supplier's number</label><input type="text" id="f-supplier-number" value="TS-4471"><p class="hint">As on their bill: one per bill from this supplier.</p></div>
+                <div class="field-row">
+                  <div class="field"><label for="f-date" id="f-date-label">Issue date</label><input type="date" id="f-date" value="2026-11-02"></div>
+                  <div class="field"><label for="f-due">Due date</label><input type="date" id="f-due" value="2026-12-02"><p class="hint" id="f-due-hint">From Kumasi Traders' terms: 30 days.</p></div>
+                </div>
+                <fieldset class="kinds wide" style="margin-bottom:14px">
+                  <legend>Amounts are</legend>
+                  <label class="check"><input type="radio" name="f-tax" value="before" checked> Before tax</label>
+                  <label class="check"><input type="radio" name="f-tax" value="including"> Including tax</label>
+                </fieldset>
+              </div>
+
+              <div class="inv-line head" aria-hidden="true"><span>Description</span><span id="f-account-head">Account</span><span class="num">Qty</span><span class="num">Price</span><span>Tax</span><span class="num">Amount</span><span></span></div>
+              <div id="f-lines"></div>
+              <p style="margin:10px 0 0"><button type="button" class="link-button">+ Add a line</button></p>
+              <table class="totals" id="f-totals"></table>
+
+              <div class="field" style="margin-top:12px"><label for="f-notes">Notes <span class="muted">(printed on it)</span></label><textarea id="f-notes">Payment to GCB current account 1234567890, or MTN MoMo 024 000 0000.</textarea></div>
+              <div class="form-foot">
+                <button type="button" class="btn primary" id="f-issue">Issue invoice</button>
+                <button type="button" class="btn">Save as draft</button>
+                <a href="#" class="btn" data-goto="invoices">Cancel</a>
+              </div>
+            </form>
+          </section>
+
+          <!-- ===== Credit an invoice (I1) ===== -->
+          <section id="creditnote-screen" hidden>
+            <a href="#" class="back" data-goto="invoice">← INV-0012</a>
+            <div class="page-head"><h1>Credit INV-0012</h1></div>
+            <form class="card" onsubmit="return false" style="padding:18px 20px">
+              <div class="form-grid">
+                <div class="field"><label for="cn-date">Date</label><input type="date" id="cn-date" value="2026-11-02"></div>
+                <div class="field"><label for="cn-reason">Reason <span class="muted">(printed on it)</span></label><input type="text" id="cn-reason" value="2 bags returned damaged"></div>
+              </div>
+              <div class="credit-line head" aria-hidden="true"><span>From the invoice</span><span class="num">Invoiced</span><span class="num">Credit qty</span><span class="num">Credit</span></div>
+              <div class="credit-line"><span class="what">Rice, 50 kg bags <span class="muted">· 450.00 each · VAT 20%</span></span><span class="num">20</span><input type="text" aria-label="Credit quantity: Rice" value="2"><span class="num">900.00</span></div>
+              <div class="credit-line"><span class="what">Delivery to Kumasi <span class="muted">· 350.00 · VAT 20%</span></span><span class="num">1</span><input type="text" aria-label="Credit quantity: Delivery" value="0"><span class="num">0.00</span></div>
+              <table class="totals">
+                <tr><td>Before tax</td><td class="num">900.00</td></tr>
+                <tr><td>VAT 20%</td><td class="num">180.00</td></tr>
+                <tr class="total"><td>Credit, CN-0003</td><td class="num">GH₵ 1,080.00</td></tr>
+              </table>
+              <p class="note-box" style="margin-top:12px">INV-0012 then has <b>GH₵ 5,140.00</b> owed on it (6,220.00 less 1,080.00). A credit beyond what's owed stays with Kumasi Traders and settles their next invoices first.</p>
+              <div class="form-foot"><button type="button" class="btn primary">Issue credit note</button><a href="#" class="btn" data-goto="invoice">Cancel</a></div>
+            </form>
+          </section>
+
+          <!-- ===== Purchases › Bills (I11) ===== -->
+          <section id="bills-screen" hidden>
+            <div class="page-head"><h1>Bills</h1><div class="spacer"></div><a href="#" class="btn primary rec" data-goto="billform">New bill</a></div>
+            <ul class="tabs" aria-label="Show">
+              <li><a href="#" aria-current="page">All <b>9</b></a></li>
+              <li><a href="#">Drafts <b>0</b></a></li>
+              <li><a href="#">Awaiting payment <b>2</b></a></li>
+              <li><a href="#">Overdue <b>0</b></a></li>
+              <li><a href="#">Paid <b>7</b></a></li>
+              <li><a href="#">Void <b>0</b></a></li>
+            </ul>
+            <form class="list-tools" role="search" onsubmit="return false">
+              <input type="search" aria-label="Search bills" placeholder="Supplier or their number">
+            </form>
+            <div class="list-body" data-list="bills"></div>
+          </section>
+
+          <!-- ===== Transactions: an invoice's entry (I5) ===== -->
+          <section id="entry-screen" hidden>
+            <a href="#" class="back">← Transactions</a>
+            <div class="page-head"><h1>INV-0012 · Kumasi Traders</h1></div>
+            <p class="meta" style="margin:-10px 0 14px">20 Oct 2026 · JE-0259 · recorded by Ama Mensah when the invoice was issued</p>
+            <p class="note-box">Made by invoice <a href="#" data-goto="invoice">INV-0012</a>. It changes only through the invoice: edit it, credit it or void it there.</p>
+            <section class="card">
+              <table>
+                <thead><tr><th scope="col">Account</th><th scope="col">Memo</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="muted">1100</span> Accounts receivable<span class="sub">Kumasi Traders · due 19 Nov 2026</span></td><td>INV-0012</td><td class="num">11,220.00</td><td class="num"></td></tr>
+                  <tr><td><span class="muted">4000</span> Sales</td><td>Rice, 50 kg bags</td><td class="num"></td><td class="num">9,000.00</td></tr>
+                  <tr><td><span class="muted">4100</span> Service income</td><td>Delivery to Kumasi</td><td class="num"></td><td class="num">350.00</td></tr>
+                  <tr><td><span class="muted">2100</span> VAT payable</td><td>VAT 20%</td><td class="num"></td><td class="num">1,870.00</td></tr>
+                </tbody>
+                <tfoot><tr><td colspan="2"><b>Total</b></td><td class="num"><b>11,220.00</b></td><td class="num"><b>11,220.00</b></td></tr></tfoot>
+              </table>
+            </section>
+            <p class="hint">No Edit or Delete here, for anyone.</p>
+          </section>
+
+          <!-- ===== Settings: Tax rates (I3) ===== -->
+          <section id="taxrates-screen" hidden>
+            <div class="page-head"><h1>Settings</h1></div>
+            <ul class="settings-tabs"><li><a href="#">Profile</a></li><li><a href="#" data-goto="orgdetails">Organization</a></li><li><a href="#" data-goto="books">Books</a></li><li><a href="#" aria-current="page">Tax rates</a></li><li><a href="#">Members</a></li></ul>
+            <section class="card">
+              <div class="card-head"><h2>Tax rates</h2><button type="button" class="btn small rec" data-dialog="rate">New tax rate</button></div>
+              <p class="hint" style="margin-bottom:10px">Each line of an invoice or bill picks one. The tax goes to its account, so the VAT summary (P12) shows it.</p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th scope="col">Name</th><th scope="col" class="num">Rate</th><th scope="col">Account</th><th scope="col" class="num">Used on</th><th scope="col"><span class="hidden-label">Actions</span></th></tr></thead>
+                  <tbody>
+                    <tr><td>VAT 20% <span class="tag">Default</span><span class="sub">VAT 15% + NHIL 2.5% + GETFund 2.5%, on the price</span></td><td class="num">20%</td><td><span class="muted">2100</span> VAT payable</td><td class="num">41 lines</td><td><button type="button" class="link-button rec">Edit</button></td></tr>
+                    <tr><td>Zero-rated<span class="sub">Exports</span></td><td class="num">0%</td><td><span class="muted">2100</span> VAT payable</td><td class="num">3 lines</td><td><button type="button" class="link-button rec">Edit</button></td></tr>
+                    <tr><td>Exempt</td><td class="num">0%</td><td class="muted">—</td><td class="num">12 lines</td><td><button type="button" class="link-button rec">Edit</button></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="hint" style="margin-top:10px">A rate that's been used can only be archived, not deleted, as accounts (G5); its percentage can't change, since issued invoices keep theirs: a new rate takes over.</p>
+            </section>
+
+            <div class="scrim" id="rate-dialog" hidden>
+              <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rate-title">
+                <div class="dialog-head"><h2 id="rate-title">New tax rate</h2><button type="button" class="close" aria-label="Close">×</button></div>
+                <div class="dialog-body">
+                  <div class="field"><label for="rate-name">Name</label><input type="text" id="rate-name" value="Tourism levy 1%"></div>
+                  <div class="field-row">
+                    <div class="field"><label for="rate-pct">Rate (%)</label><input type="text" id="rate-pct" class="num-input" value="1"></div>
+                    <div class="field"><label for="rate-account">Account</label><select id="rate-account"><option>2100 · VAT payable</option><option>2110 · PAYE and SSNIT payable</option></select><p class="hint">Tax accounts only.</p></div>
+                  </div>
+                  <label class="check"><input type="checkbox"> The default for new lines</label>
+                </div>
+                <div class="dialog-foot"><button type="button" class="btn primary">Add tax rate</button><button type="button" class="btn">Cancel</button></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===== Settings: Organization, what invoices show (I9) ===== -->
+          <section id="orgdetails-screen" hidden>
+            <div class="page-head"><h1>Settings</h1></div>
+            <ul class="settings-tabs"><li><a href="#">Profile</a></li><li><a href="#" aria-current="page">Organization</a></li><li><a href="#" data-goto="books">Books</a></li><li><a href="#" data-goto="taxrates">Tax rates</a></li><li><a href="#">Members</a></li></ul>
+            <form class="card" onsubmit="return false" style="padding:18px 20px">
+              <div class="form-grid">
+                <div class="field"><label for="o-name">Name</label><input type="text" id="o-name" value="Mensah &amp; Sons Trading"></div>
+                <div class="field"><label for="o-currency">Base currency</label><select id="o-currency" disabled><option>Ghanaian cedi (GH₵)</option></select><p class="hint">Locked: it has transactions (D5).</p></div>
+              </div>
+              <fieldset class="section">
+                <legend>On invoices</legend>
+                <div class="form-grid">
+                  <div class="field wide"><label for="o-address">Address</label><textarea id="o-address">14 Liberation Road, Accra
+GA-123-4567</textarea></div>
+                  <div class="field"><label for="o-phone">Phone</label><input type="tel" id="o-phone" value="030 200 0000"></div>
+                  <div class="field"><label for="o-email">Email</label><input type="email" id="o-email" value="accounts@mensah.test"></div>
+                  <div class="field"><label for="o-tin">TIN</label><input type="text" id="o-tin" value="C0001234567"></div>
+                  <div class="field"><label for="o-vat">VAT registration number</label><input type="text" id="o-vat" value="V0012345678"><p class="hint">Leave empty if not registered: invoices then say nothing of VAT numbers.</p></div>
+                </div>
+              </fieldset>
+              <div class="form-foot"><button type="button" class="btn primary rec" disabled>Save changes</button></div>
+            </form>
+          </section>
+
+          <!-- ===== Settings: Books, numbering (I8) ===== -->
+          <section id="books-screen" hidden>
+            <div class="page-head"><h1>Settings</h1></div>
+            <ul class="settings-tabs"><li><a href="#">Profile</a></li><li><a href="#" data-goto="orgdetails">Organization</a></li><li><a href="#" aria-current="page">Books</a></li><li><a href="#" data-goto="taxrates">Tax rates</a></li><li><a href="#">Members</a></li></ul>
+            <form class="card" onsubmit="return false" style="padding:18px 20px">
+              <fieldset class="section">
+                <legend>Numbers</legend>
+                <div class="numbering">
+                  <div class="field"><label for="b-je">Journal entries</label><input type="text" id="b-je" value="JE-"><p class="hint">Next: JE-0263</p></div>
+                  <div class="field"><label for="b-inv">Invoices</label><input type="text" id="b-inv" value="INV-"><p class="hint">Next: INV-0013</p></div>
+                  <div class="field"><label for="b-cn">Credit notes</label><input type="text" id="b-cn" value="CN-"><p class="hint">Next: CN-0003</p></div>
+                </div>
+                <p class="hint" style="margin-bottom:14px">Bills and suppliers' credit notes keep the supplier's own number.</p>
+              </fieldset>
+              <p class="hint">The fiscal year, the lock date and the rest of Books as before (S5–S7).</p>
+              <div class="form-foot"><button type="button" class="btn primary rec" disabled>Save changes</button></div>
+            </form>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- ===== The invoice as a PDF (I9): Ledger's own writer, the built-in font, amounts in GHS ===== -->
+    <div class="printed" id="pdf-screen" hidden>
+      <div class="invoice-sheet">
+        <header>
+          <div><h1>INVOICE</h1><p style="margin-top:6px"><b>INV-0012</b></p></div>
+          <div class="from">
+            <p><b>Mensah &amp; Sons Trading</b></p>
+            <p>14 Liberation Road, Accra · GA-123-4567</p>
+            <p>030 200 0000 · accounts@mensah.test</p>
+            <p>TIN C0001234567 · VAT reg. V0012345678</p>
+          </div>
+        </header>
+        <div class="parties">
+          <div><h2>Bill to</h2><p><b>Kumasi Traders</b></p><p>Adum, Kumasi</p><p>orders@kumasitraders.test · 032 200 0000</p><p>TIN C0007654321</p></div>
+          <dl><dt>Issued</dt><dd>20 Oct 2026</dd><dt>Due</dt><dd>19 Nov 2026</dd><dt>Amount due</dt><dd><b>GHS 6,220.00</b></dd></dl>
+        </div>
+        <table>
+          <thead><tr><th scope="col">Description</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Price</th><th scope="col">Tax</th><th scope="col" class="num">Amount</th></tr></thead>
+          <tbody>
+            <tr><td>Rice, 50 kg bags</td><td class="num">20</td><td class="num">450.00</td><td>VAT 20%</td><td class="num">9,000.00</td></tr>
+            <tr><td>Delivery to Kumasi</td><td class="num">1</td><td class="num">350.00</td><td>VAT 20%</td><td class="num">350.00</td></tr>
+          </tbody>
+        </table>
+        <table class="totals" style="margin-top:8px">
+          <tr><td>Before tax</td><td class="num">9,350.00</td></tr>
+          <tr><td>VAT 20%</td><td class="num">1,870.00</td></tr>
+          <tr class="total"><td>Total</td><td class="num">GHS 11,220.00</td></tr>
+          <tr><td>Paid 25 Oct 2026</td><td class="num">−5,000.00</td></tr>
+          <tr class="owed"><td>Amount due</td><td class="num">GHS 6,220.00</td></tr>
+        </table>
+        <p style="margin-top:18px">Payment to GCB current account 1234567890, or MTN MoMo 024 000 0000.</p>
+        <footer><span>Mensah &amp; Sons Trading · INV-0012</span><span>Page 1 of 1</span></footer>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes" id="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">On this screen</h2>
+    <div id="notes-body"></div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  const state = { screen: 'invoices', status: 'part', dialog: 'none', state: 'loaded', role: 'recorder', inclusive: false, moreOpen: false, notes: true };
+
+  const money = value => (value / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 });
+
+  const SCREENS = {
+    invoices: { url: '/sales/invoices', nav: 'invoices', sub: 'sales' },
+    invoice: { url: '/sales/invoices/12', nav: 'invoices', sub: 'sales' },
+    invoiceform: { url: '/sales/invoices/new', nav: 'invoices', sub: 'sales' },
+    creditnote: { url: '/sales/invoices/12/credit', nav: 'invoices', sub: 'sales' },
+    pdf: { url: '/sales/invoices/12 (Download PDF)', nav: null },
+    bills: { url: '/purchases/bills', nav: 'bills', sub: 'purchases' },
+    billform: { url: '/purchases/bills/new', nav: 'bills', sub: 'purchases', section: 'invoiceform' },
+    entry: { url: '/transactions/259', nav: 'transactions' },
+    taxrates: { url: '/settings/tax-rates', nav: 'settings' },
+    orgdetails: { url: '/settings/organization', nav: 'settings' },
+    books: { url: '/settings/books', nav: 'settings' },
+  };
+
+  // ---------- the lists (I11) ----------
+  const INVOICES = [
+    ['Draft', 'Osu Mart', '—', '—', 236000, null, 'draft', 'Not issued'],
+    ['INV-0012', 'Kumasi Traders', '20 Oct 2026', '19 Nov 2026', 1122000, 622000, 'part', '5,000.00 paid 25 Oct'],
+    ['INV-0011', 'Tamale Stores', '14 Oct 2026', '13 Nov 2026', 468000, 468000, 'issued', 'Sent 15 Oct'],
+    ['INV-0010', 'Accra Wholesale', '2 Oct 2026', '1 Nov 2026', 792000, 792000, 'overdue', '1 day overdue'],
+    ['INV-0009', 'Cape Coast Mart', '28 Sep 2026', '28 Oct 2026', 234000, 0, 'paid', 'Paid 20 Oct'],
+    ['INV-0008', 'Kumasi Traders', '15 Sep 2026', '15 Oct 2026', 540000, 0, 'void', 'Voided 16 Sep'],
+    ['INV-0007', 'Tamale Stores', '2 Sep 2026', '2 Oct 2026', 642814, 0, 'paid', 'Paid 30 Sep'],
+  ];
+  const BILLS = [
+    ['TS-4471', 'Tema Supplies', '28 Oct 2026', '27 Nov 2026', 1180100, 1180100, 'issued', 'Awaiting payment'],
+    ['VP/2026/118', 'Volta Packaging', '10 Oct 2026', '9 Nov 2026', 141600, 141600, 'issued', 'Awaiting payment'],
+    ['TS-4398', 'Tema Supplies', '29 Sep 2026', '29 Oct 2026', 1254000, 0, 'paid', 'Paid 27 Oct'],
+  ];
+  const TAG = { draft: 'Draft', part: 'Part paid', issued: 'Awaiting payment', overdue: 'Overdue', paid: 'Paid', void: 'Void' };
+
+  function list(kind) {
+    const bills = kind === 'bills';
+    const noun = bills ? 'bills' : 'invoices';
+
+    if (state.state === 'loading')
+      return `<div class="card" aria-busy="true" aria-label="Loading the ${noun}">${'<span class="skeleton" style="height:16px;margin:10px 0"></span>'.repeat(6)}</div>`;
+    if (state.state === 'error')
+      return `<div class="alert">Couldn't load the ${noun}. <button type="button" class="link-button">Try again</button></div>`;
+    if (state.state === 'empty')
+      return `<div class="card empty"><p>No ${noun} yet.</p>${bills ? '<p class="hint">A bill records what a supplier charges you; paying it settles it.</p>' : '<p class="hint">An invoice charges a customer; once issued it\'s in the books, and their payments settle it.</p>'}<p class="rec"><a href="#" class="btn primary" data-goto="${bills ? 'billform' : 'invoiceform'}">New ${bills ? 'bill' : 'invoice'}</a></p></div>`;
+
+    const rows = (bills ? BILLS : INVOICES).map(([number, party, issued, due, total, owed, status, note]) => `
+      <tr>
+        <td>${status === 'draft' ? `<a href="#" data-goto="invoice" data-status="draft"><i>Draft</i></a>` : `<a href="#" data-goto="${bills ? 'bills' : 'invoice'}" data-status="${status}">${number}</a>`}</td>
+        <td>${party}</td>
+        <td class="date">${issued}</td>
+        <td class="date">${due}</td>
+        <td class="num">${money(total)}</td>
+        <td class="num">${owed == null ? '—' : money(owed)}</td>
+        <td><span class="tag ${status}">${TAG[status]}</span><span class="sub">${note}</span></td>
+      </tr>`).join('');
+
+    return `
+      <p class="owed-line">${bills ? 'You owe' : 'Owed to you'} <b>GH₵ ${bills ? '13,217.00' : '18,820.00'}</b>${bills ? '' : ', of which <b>GH₵ 7,920.00</b> overdue'}.</p>
+      <div class="card" style="padding:0 0 4px">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">${bills ? "Supplier's number" : 'Number'}</th><th scope="col">${bills ? 'Supplier' : 'Customer'}</th><th scope="col">${bills ? 'Dated' : 'Issued'}</th><th scope="col">Due</th><th scope="col" class="num">Total</th><th scope="col" class="num">Owed</th><th scope="col">Status</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="pager"><span class="muted">1–${bills ? 3 : 7} of ${bills ? 9 : 14}</span><span><button type="button" class="btn small" disabled>Previous</button> <button type="button" class="btn small">Next</button></span></div>`;
+  }
+
+  // ---------- an invoice's page, by its status (I5–I7, I10) ----------
+  function invoicePage() {
+    const s = state.status;
+    const draft = s === 'draft', voided = s === 'void', paid = s === 'paid', overdue = s === 'overdue', unpaid = s === 'issued' || overdue;
+    const paidSoFar = s === 'part' ? 500000 : paid ? 1122000 : 0;
+    const owed = draft || voided ? 0 : 1122000 - paidSoFar;
+
+    $('#inv-title').innerHTML = `${draft ? 'Draft invoice' : 'INV-0012'} <span class="tag big ${s}">${TAG[s]}</span>`;
+    $('#inv-issued').textContent = draft ? 'Not yet' : '20 Oct 2026';
+    $('#inv-meta').textContent = draft
+      ? 'Kumasi Traders · saved 2 Nov 2026 by Ama Mensah · not in the books'
+      : `Kumasi Traders · issued 20 Oct 2026 by Ama Mensah · ${overdue ? 'due 19 Nov 2026 — 3 days overdue (as if today were 22 Nov)' : 'due 19 Nov 2026'} · ${s === 'issued' ? 'not marked as sent' : 'sent 21 Oct 2026'}`;
+
+    $('#inv-note').innerHTML = voided
+      ? '<p class="note-box danger">Voided 23 Oct 2026 by Ama Mensah. Its entry came out of the books; the number INV-0012 isn\'t used again.</p>'
+      : paid ? '<p class="note-box">Paid in full on 30 Oct 2026. It can no longer be edited or voided; a credit note still can be made from it, leaving a credit with Kumasi Traders.</p>'
+      : s === 'part' ? '<p class="note-box">A payment is recorded on it, so it can no longer be edited or voided: a credit note changes what\'s owed (I6).</p>'
+      : '';
+
+    const more = draft
+      ? `<li><button type="button" class="danger">Delete draft</button></li>`
+      : `<li><button type="button" ${paid || s === 'part' || voided ? 'disabled' : ''}>Edit${paid || s === 'part' ? '<small>Not once a payment is recorded</small>' : ''}</button></li>
+         <li><button type="button" data-goto="creditnote" ${voided ? 'disabled' : ''}>Credit this invoice</button></li>
+         <li><button type="button" class="danger" data-dialog="void" ${unpaid ? '' : 'disabled'}>Void${unpaid ? '' : '<small>Only while nothing\'s paid</small>'}</button></li>`;
+
+    $('#inv-actions').innerHTML = draft
+      ? `<a href="#" class="btn primary rec">Issue invoice</a><a href="#" class="btn rec" data-goto="invoiceform">Edit</a><div class="more rec"><button type="button" class="btn" aria-expanded="${state.moreOpen}">More ▾</button>${state.moreOpen ? `<ul class="menu-list">${more}</ul>` : ''}</div>`
+      : `${owed && !voided ? '<button type="button" class="btn primary rec" data-dialog="payment">Record payment</button>' : ''}
+         <a href="#" class="btn" data-goto="pdf">Download PDF</a><button type="button" class="btn">Print</button>
+         ${!voided && s === 'issued' ? '<button type="button" class="btn rec">Mark as sent</button>' : ''}
+         ${voided ? '' : `<div class="more rec"><button type="button" class="btn" aria-expanded="${state.moreOpen}">More ▾</button>${state.moreOpen ? `<ul class="menu-list">${more}</ul>` : ''}</div>`}`;
+
+    const inclusive = state.inclusive;
+    $('#inv-totals').innerHTML = `
+      <tr><td>${inclusive ? 'Of which before tax' : 'Before tax'}</td><td class="num">9,350.00</td></tr>
+      <tr><td>VAT 20%</td><td class="num">1,870.00</td></tr>
+      <tr class="total"><td>Total</td><td class="num">GH₵ 11,220.00</td></tr>
+      ${paidSoFar ? `<tr><td>Paid</td><td class="num">−${money(paidSoFar)}</td></tr>` : ''}
+      ${draft || voided ? '' : `<tr class="owed"><td>Owed</td><td class="num">GH₵ ${money(owed)}</td></tr>`}`;
+
+    const payments = s === 'part'
+      ? '<li><span>25 Oct · into GCB current account · <a href="#">JE-0261</a></span><span>5,000.00</span></li>'
+      : paid ? '<li><span>25 Oct · into GCB current account · <a href="#">JE-0261</a></span><span>5,000.00</span></li><li><span>30 Oct · into MTN Mobile Money · <a href="#">JE-0262</a></span><span>6,220.00</span></li>'
+      : '';
+
+    $('#inv-side').innerHTML = draft
+      ? '<section class="card"><h2>In the books</h2><p class="hint">Not until it\'s issued. Issuing gives it the next number, INV-0013, and makes its entry.</p></section>'
+      : `<section class="card"><h2>Payments and credits</h2>${payments ? `<ul>${payments}</ul>` : '<p class="hint">None yet.</p>'}</section>
+         <section class="card"><h2>In the books</h2>${voided ? '<p class="hint">Nothing: its entry, JE-0259, was taken out when it was voided.</p>' : `
+           <p class="hint" style="margin-bottom:6px">Entry <a href="#" data-goto="entry">JE-0259</a>, 20 Oct 2026, read-only in Transactions:</p>
+           <table class="postings">
+             <tr><td>Accounts receivable · Kumasi Traders</td><td class="num">11,220.00 Dr</td></tr>
+             <tr><td>Sales</td><td class="num">9,000.00 Cr</td></tr>
+             <tr><td>Service income</td><td class="num">350.00 Cr</td></tr>
+             <tr><td>VAT payable</td><td class="num">1,870.00 Cr</td></tr>
+           </table>`}</section>
+         <section class="card"><h2>History</h2><ul><li><span>Issued by Ama Mensah</span><span>20 Oct</span></li>${s !== 'issued' ? '<li><span>Marked as sent</span><span>21 Oct</span></li>' : ''}${voided ? '<li><span>Voided by Ama Mensah</span><span>23 Oct</span></li>' : ''}</ul></section>`;
+  }
+
+  // ---------- the form's lines: an invoice or a bill (I2, I3) ----------
+  function formLines() {
+    const bill = state.screen === 'billform';
+    const inclusive = state.inclusive;
+    const lines = bill
+      ? [['Rice, 50 kg bags (stock)', '1200 · Inventory', '25', inclusive ? '396.00' : '330.00', 'VAT 20%', inclusive ? '9,900.00' : '8,250.00'], ['Transport from Tema', '6030 · Transport and fuel', '1', inclusive ? '1,668.00' : '1,390.00', 'VAT 20%', inclusive ? '1,668.00' : '1,390.00']]
+      : [['Rice, 50 kg bags', '4000 · Sales', '20', inclusive ? '540.00' : '450.00', 'VAT 20%', inclusive ? '10,800.00' : '9,000.00'], ['Delivery to Kumasi', '4100 · Service income', '1', inclusive ? '420.00' : '350.00', 'VAT 20%', inclusive ? '420.00' : '350.00'], ['', '', '1', '', 'VAT 20%', '0.00']];
+
+    $('#f-lines').innerHTML = lines.map(([desc, acct, qty, price, tax, amount], i) => `
+      <div class="inv-line">
+        <div class="field desc"><label class="hidden-label" for="l${i}-d">Description</label><input type="text" id="l${i}-d" value="${desc}" placeholder="What it's for"></div>
+        <div class="field acct"><label class="hidden-label" for="l${i}-a">Account</label><div class="picker"><input type="text" id="l${i}-a" value="${acct}" placeholder="${bill ? 'Expense or asset' : 'Income account'}"><span class="caret">▼</span></div></div>
+        <div class="field"><label class="hidden-label" for="l${i}-q">Qty</label><input type="text" id="l${i}-q" class="num-input" value="${qty}"></div>
+        <div class="field"><label class="hidden-label" for="l${i}-p">Price</label><input type="text" id="l${i}-p" class="num-input" value="${price}"></div>
+        <div class="field"><label class="hidden-label" for="l${i}-t">Tax</label><select id="l${i}-t"><option>${tax}</option><option>Zero-rated</option><option>Exempt</option></select></div>
+        <div class="amount">${amount}</div>
+        <button type="button" class="remove" aria-label="Remove line ${i + 1}">×</button>
+      </div>`).join('');
+
+    const [net, tax, total] = bill ? ['9,640.00', '1,928.00', '11,568.00'] : ['9,350.00', '1,870.00', '11,220.00'];
+    $('#f-totals').innerHTML = `
+      <tr><td>${inclusive ? 'Of which before tax' : 'Before tax'}</td><td class="num">${net}</td></tr>
+      <tr><td>${inclusive ? 'Of which VAT 20%' : 'VAT 20%'}</td><td class="num">${tax}</td></tr>
+      <tr class="total"><td>Total</td><td class="num">GH₵ ${total}</td></tr>`;
+
+    $(`input[name="f-tax"][value="${inclusive ? 'including' : 'before'}"]`).checked = true;
+    $('#form-title').textContent = bill ? 'New bill' : 'New invoice';
+    $('#form-back').textContent = bill ? '← Bills' : '← Invoices';
+    $('#form-back').dataset.goto = bill ? 'bills' : 'invoices';
+    $('#f-party-label').textContent = bill ? 'Supplier' : 'Customer';
+    $('#f-party').value = bill ? 'Tema Supplies' : 'Kumasi Traders';
+    $('#f-date-label').textContent = bill ? 'Bill date' : 'Issue date';
+    $('#f-due-hint').textContent = bill ? "From Tema Supplies' terms: 30 days." : "From Kumasi Traders' terms: 30 days.";
+    $('#f-number-field').hidden = bill;
+    $('#f-supplier-number-field').hidden = !bill;
+    $('#f-account-head').textContent = bill ? 'Expense or asset' : 'Account';
+    $('#f-issue').textContent = bill ? 'Enter bill' : 'Issue invoice';
+    $('#f-notes').closest('.field').hidden = bill;
+  }
+
+  // ---------- notes ----------
+  const NOTES = {
+    invoices: [
+      '<b>Sales › Invoices</b> (I11): Sales and Purchases are sidebar items with sub-items, unfolded while one of their pages shows, as Reports\' are (P2).',
+      'A tab per status, with counts; search by number or customer; issued from–to. All in the URL, as Transactions\' filters are (T6), and paged 25 at a time.',
+      '<b>Overdue</b> isn\'t stored: it\'s an issued invoice with something owed past its due date. <b>Owed</b> is its total less the payments and credit notes on it (I7).',
+      'A draft has no number yet (I8): it gets the next when it\'s issued, so numbers never have gaps.',
+      'A viewer sees the lists and documents but no New, Record payment, Edit, Credit or Void (I12).',
+    ],
+    invoice: [
+      '<b>An invoice</b> (I5–I7). Try each status above. Issuing makes its entry (receivables against income and tax); a draft isn\'t in the books.',
+      '<b>Editable until paid</b> (I6): an issued invoice can be edited, and its entry rewritten, until a payment or credit note is recorded on it. An unpaid one can be voided, taking its entry out. Nothing dated on or before the lock date changes (S7).',
+      '<b>Record payment</b> (I7): date, amount (what\'s owed, to start), the cash or bank account it went into, a reference. It makes an entry: the bank account against Accounts receivable, naming the customer, settling this invoice. A part payment leaves it part paid.',
+      'A payment entered in Transactions instead still settles the customer\'s oldest invoices and charges first, as ageing does (P13), so statuses and ageing always agree.',
+      '<b>Download PDF</b> and <b>Print</b> (I9, I10); <b>Mark as sent</b> records when it went out. Emailing waits for a real server.',
+    ],
+    invoiceform: [
+      '<b>New invoice</b>, and with the screen <i>New bill</i>, the same form for a supplier (I2).',
+      'Free lines: description, account (income for an invoice; expense or asset for a bill, with the account picker, C16), quantity, price and tax rate. A catalogue of items can come later.',
+      '<b>Amounts are</b> before tax or including it, per document (I3): toggle <i>Prices include tax</i> above. Including, a line\'s tax is worked out of its amount.',
+      'The due date starts from the contact\'s terms (K4) and can be changed. Base currency only (I4).',
+      '<b>Issue invoice</b> numbers it and puts it in the books; <b>Save as draft</b> keeps it out. A bill has the supplier\'s own number instead of one of Ledger\'s, required and unique for that supplier (I8); <b>Enter bill</b> puts it in the books.',
+      'Each line\'s tax goes to its rate\'s Tax account, so the VAT summary (P12) shows what invoices collected and bills paid.',
+    ],
+    creditnote: [
+      '<b>Credit this invoice</b> (I1): a credit note made from an invoice, crediting some or all of each line\'s quantity, at its price and tax.',
+      'Its entry is the invoice\'s reversed for those amounts: income and tax against Accounts receivable. It reduces what\'s owed on the invoice.',
+      'A credit beyond what\'s owed (after a full payment, say) stays with the customer and settles their next invoices first. Credit notes are numbered CN- (I8) and listed under Sales › Credit notes.',
+      'Suppliers\' credit notes work the same way from a bill, under Purchases › Credit notes.',
+    ],
+    pdf: [
+      '<b>The invoice as a PDF</b> (I9), written by Ledger\'s own PDF writer (P8), in the built-in Helvetica: amounts in the currency\'s code, <b>GHS</b>, since the font has no ₵.',
+      'The organization\'s address, phone, email, TIN and VAT registration number come from Settings › Organization (S2 left them for invoices). The customer\'s address and TIN come from their contact: contacts gain both (amends K1).',
+      'Paid and part-paid invoices show the payments and the amount due. Print uses the same layout through the print stylesheet.',
+      'Reporting invoices electronically to GRA (E-VAT) needs a real server, so it waits.',
+    ],
+    bills: [
+      '<b>Purchases › Bills</b> (I11): what suppliers charge. The same statuses, tabs and filters as invoices; the number is the supplier\'s own.',
+      'Entering a bill makes its entry: each line\'s account and the tax (input VAT, reclaimable) against Accounts payable, naming the supplier with the due date.',
+      '<b>Record payment</b> on a bill: the cash or bank account it was paid from, against Accounts payable. A payment to a supplier entered in Transactions settles their oldest bills first.',
+    ],
+    entry: [
+      '<b>An invoice\'s entry in Transactions</b> (I5): listed like any other, its reference the invoice\'s number, but read-only for everyone — no Edit or Delete — with a link to the invoice that made it.',
+      'So the invoice and the books never disagree: editing the invoice rewrites this entry; voiding it takes the entry out; a credit note and a payment each make entries of their own, read-only the same way.',
+    ],
+    taxrates: [
+      '<b>Settings › Tax rates</b> (I3), a new section next to Books: each rate a name, a percentage and the Tax account its tax goes to. One is the default for new lines.',
+      'Since January 2026 Ghana\'s VAT is 20% on the price (VAT 15%, NHIL 2.5%, GETFund 2.5%, no longer stacked), so one rate covers it. The sample organization starts with VAT 20%, Zero-rated and Exempt.',
+      'A rate in use is archived rather than deleted, and its percentage is fixed: issued invoices keep the rate they were issued at.',
+      'The owner and admins manage the rates, as the rest of Settings (S11). Try <i>New tax rate</i> under Dialog.',
+    ],
+    orgdetails: [
+      '<b>Settings › Organization</b> gains <b>On invoices</b> (I9): address, phone, email, TIN and VAT registration number, printed at the top of every invoice and credit note.',
+      'S2 left address and tax details for invoices; this is that.',
+    ],
+    books: [
+      '<b>Settings › Books</b>: invoices and credit notes get a prefix and the next number, as journal entries do (S6, I8).',
+      'Bills and suppliers\' credit notes keep the supplier\'s number, so they need none.',
+    ],
+  };
+
+  function render() {
+    const screen = SCREENS[state.screen];
+    const section = screen.section ?? state.screen;
+
+    document.body.classList.toggle('no-notes', !state.notes);
+    document.body.classList.toggle('viewer', state.role === 'viewer');
+    $('#notes').hidden = !state.notes;
+    $('#url').textContent = screen.url;
+
+    $$('main.content > section').forEach(el => { el.hidden = el.id !== `${section}-screen`; });
+    $('#shell').hidden = state.screen === 'pdf';
+    $('#pdf-screen').hidden = state.screen !== 'pdf';
+
+    $$('.nav a').forEach(a => a.removeAttribute('aria-current'));
+    $$('.nav a').forEach(a => a.classList.remove('open'));
+    $$('.nav .sub').forEach(sub => { sub.hidden = sub.dataset.sub !== screen.sub; });
+    if (screen.nav) $$(`.nav a[data-nav="${screen.nav}"]`).forEach(a => a.setAttribute('aria-current', 'page'));
+    if (screen.sub) $(`.nav a[data-nav="${screen.sub}"]`).classList.add('open');
+
+    $$('.list-body').forEach(el => { el.innerHTML = list(el.dataset.list); });
+    invoicePage();
+    if (section === 'invoiceform') formLines();
+
+    $('#payment-dialog').hidden = !(state.screen === 'invoice' && state.dialog === 'payment');
+    $('#void-dialog').hidden = !(state.screen === 'invoice' && state.dialog === 'void');
+    $('#rate-dialog').hidden = !(state.screen === 'taxrates' && state.dialog === 'rate');
+
+    $('#notes-body').innerHTML = (NOTES[state.screen] ?? NOTES.invoiceform).map(note => `<p>${note}</p>`).join('');
+  }
+
+  function set(key, value) {
+    state[key] = value;
+    const control = $(`[name="${key}"]`);
+    if (control?.type === 'checkbox') control.checked = value;
+    else if (control?.tagName === 'SELECT') control.value = value;
+    else $$(`[name="${key}"]`).forEach(radio => { radio.checked = radio.value === value; });
+    render();
+  }
+
+  $('#controls').addEventListener('change', event => {
+    const { name, type, checked, value } = event.target;
+    if (!(name in state)) return;
+    set(name, type === 'checkbox' ? checked : value);
+  });
+
+  document.addEventListener('click', event => {
+    const go = event.target.closest('[data-goto]');
+    const dialog = event.target.closest('[data-dialog]');
+    const close = event.target.closest('.close, .dialog-foot .btn');
+    const more = event.target.closest('.more > .btn');
+
+    if (go && !go.disabled) {
+      event.preventDefault();
+      if (go.dataset.status) state.status = go.dataset.status;
+      $$('[name="status"]').forEach(radio => { radio.checked = radio.value === state.status; });
+      state.dialog = 'none'; state.moreOpen = false;
+      $$('[name="dialog"]').forEach(radio => { radio.checked = radio.value === 'none'; });
+      $('[name="moreOpen"]').checked = false;
+      set('screen', go.dataset.goto);
+    } else if (dialog && !dialog.disabled) {
+      state.moreOpen = false; $('[name="moreOpen"]').checked = false;
+      set('dialog', dialog.dataset.dialog);
+    } else if (close) {
+      set('dialog', 'none');
+    } else if (more) {
+      set('moreOpen', !state.moreOpen);
+    } else if (event.target.closest('a[href="#"]')) {
+      event.preventDefault();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

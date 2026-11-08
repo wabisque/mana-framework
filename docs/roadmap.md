@@ -6,7 +6,7 @@ _Last updated: 2026-11-07_
 - [Approach](#approach)
 - [Where things stand](#where-things-stand) — [next](#next), [milestones](#milestones)
 - [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [testing (Q)](#testing-q), [out of scope](#out-of-framework-scope)
-- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [Settings (S)](#settings-s), [Contacts (K)](#contacts-k), [Reports (P)](#reports-p), [not yet planned](#not-yet-planned)
+- [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [Settings (S)](#settings-s), [Contacts (K)](#contacts-k), [Reports (P)](#reports-p), [Invoices and bills (I)](#invoices-and-bills-i), [not yet planned](#not-yet-planned)
 
 ---
 
@@ -25,20 +25,22 @@ Ledger — a sellable, multi-tenant accounting app — is the baseline project d
 - **This roadmap** — where things stand, the problems (framework-wide, then per app module) and their status. Problems that cut across modules are tracked once, centrally, so a problem surfaced by one module stays visible to every later module that runs into it.
 - **[Decision log](decisions.md)** — each settled problem: the decision, the options weighed, and why.
 - **[Architecture](architecture.md)** — how Mana's code is laid out today.
-- **Wireframes** — [auth](../wireframe/ledger-auth-wireframe.html), [dashboard](../wireframe/ledger-dashboard-wireframe.html), [accounts](../wireframe/ledger-accounts-wireframe.html), [transactions](../wireframe/ledger-transactions-wireframe.html), [settings](../wireframe/ledger-settings-wireframe.html), [reports and contacts](../wireframe/ledger-reports-wireframe.html).
+- **Wireframes** — [auth](../wireframe/ledger-auth-wireframe.html), [dashboard](../wireframe/ledger-dashboard-wireframe.html), [accounts](../wireframe/ledger-accounts-wireframe.html), [transactions](../wireframe/ledger-transactions-wireframe.html), [settings](../wireframe/ledger-settings-wireframe.html), [reports and contacts](../wireframe/ledger-reports-wireframe.html), [invoices and bills](../wireframe/ledger-invoices-wireframe.html).
 
-IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, **Q** testing, and one letter per app module (**A** auth, **D** dashboard, **G** accounts — the general ledger's, **T** transactions, **S** settings, **K** contacts, **P** reports — R being taken).
+IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, **Q** testing, and one letter per app module (**A** auth, **D** dashboard, **G** accounts — the general ledger's, **T** transactions, **S** settings, **K** contacts, **P** reports, **I** invoices and bills — R being taken).
 
 ---
 
 ## Where things stand
 
 ### Next
-Invoices and bills: the next Ledger module (D7 left it for later), to be planned — problems first, then a wireframe. Open in testing: the suites can move to TypeScript one by one (Q5).
+Invoices and bills, step 2: invoices — drafts and issuing, the read-only entry in Transactions (I5), the list by status and an invoice's page (I11), with the sample's invoices (I13). Open in testing: the suites can move to TypeScript one by one (Q5).
 
 ### Milestones
 Newest first.
 
+- 2026-11-08 · Progress — Invoices and bills, step 1: Settings' groundwork. Settings › Tax rates (I3): every organization starts with VAT 20% (the default), Zero-rated and Exempt; rates are added and edited in a dialog, archived, restored and deleted, with one default always. Organization gains what invoices show (address, phone, email, TIN, VAT registration number, I9); Books gains invoices' and credit notes' prefixes and next numbers, each prefix its own (I8); contacts gain an address and a TIN (amending K1).
+- 2026-11-08 · Progress — Invoices and bills planned (I1–I14) and wireframed: invoices, bills and credit notes on free lines, with tax rates in Settings; issuing makes a read-only entry; payments settle their document first, any other the oldest; editable until paid, voidable while unpaid; numbered from Books; a PDF in GHS.
 - 2026-11-08 · Progress — Testing: Ledger's suites no longer guess with fixed waits. The stub's answers take `stub.delay` (600 ms; the suites use 200) and it counts those on their way (`stub.pending`); `settle()` waits until there are none, and `until()` until something is true of the page — for a page part-way through loading, or a search waiting for typing to pause. Ledger's `npm test` takes about 50 seconds instead of 90, the same however busy the machine is.
 - 2026-11-08 · Progress — Testing: the 69 suites are in the repos — 45 in `mana-framework/tests/` (1,178 checks, about 4 seconds) and 24 in `mana-project/tests/` (704 checks, about a minute and a half, mostly the stub's delays) — each repo's `npm test` running them with `node:test` and jsdom. Each `check()` is now a node:test test; the suites are otherwise as they were, in JavaScript for now.
 - 2026-11-07 · Progress — Testing (Q1–Q7) decided: the 69 suites move into the repos, each with `npm test` — `node:test` and `node:assert`, a jsdom DOM (dev-only), TypeScript test files, one shared setup per repo; real-browser checks stay out for now. Wesley converts the first framework and Ledger suites; Claude the rest, for his review.
@@ -336,7 +338,7 @@ It surfaces C18 (a page's leave guard) and C19 (switching organization). It will
 
 | ID | Problem | Status | Decision |
 |---|---|---|---|
-| K1 | What does a contact hold? | Decided 2026-11-03 | Name, kind (customer, supplier or both), email, phone, payment terms in days (30 by default) and notes. |
+| K1 | What does a contact hold? | Decided 2026-11-03, amended 2026-11-08 | Name, kind (customer, supplier or both), email, phone, payment terms in days (30 by default) and notes; and, for invoices, an address and a TIN (I9). |
 | K2 | Where do contacts live, and who manages them? | Decided 2026-11-03 | A Contacts module, its own sidebar item between Transactions and Reports: the list (search, a kind filter, what each owes or is owed), a contact's page (that balance, its ageing, its lines) and New and Edit pages, like the account's (G4). Anyone who records (S11) manages them; a viewer reads them. |
 | K3 | What happens to a contact that's no longer used? | Decided 2026-11-03 | As accounts (G5): one with lines can only be archived (hidden from pickers and the list unless Show archived, kept in reports); one without can be deleted. |
 | K4 | Which journal lines name a contact, and where does a due date come from? | Decided 2026-11-03 | A line on a Receivables or Payables account must name one (the journal form's line gains a contact picker and a due date; the API refuses it otherwise). The due date starts as the entry's date plus the contact's terms and can be changed on the line. Amends T1–T3. |
@@ -379,6 +381,38 @@ It may surface a framework problem once built; none is known yet. It will test a
 | P16 | What does the stub API do? | Decided 2026-11-03 | Works each report out from the stub's entries (and contacts, K5): one endpoint per report, taking the period, Compare with and the switches. |
 
 It surfaced no framework problem. It tested many sub-items in the sidebar (C11), state kept in the URL's query (T6), large tables, and a download from the browser, and they held.
+
+### Invoices and bills (I)
+**Status:** Being built (2026-11-08): I1–I14 decided and wireframed; step 1 (Settings' groundwork, contacts' address and TIN) is done, of seven — Settings' groundwork (tax rates, what invoices show, numbering) and contacts' address and TIN; invoices, drafts and issuing; payments; changing an issued invoice; credit notes; bills (Purchases); the PDF, Print and Mark as sent.
+
+**Wireframe:** [`wireframe/ledger-invoices-wireframe.html`](../wireframe/ledger-invoices-wireframe.html) — Sales and Purchases as sidebar items with sub-items; the invoices list by status; an invoice's page in each status, with Record payment and Void; the invoice and bill form, prices before or including tax; crediting an invoice; the invoice as a PDF; the bills list; an invoice's read-only entry in Transactions; Settings' Tax rates, what invoices show (Organization) and their numbers (Books); loading, error and none-yet states.
+
+**What it needs to do:**
+- **Charge customers properly** — a numbered invoice with lines, tax and a due date, that puts what they owe in the books
+- **Record what suppliers charge** — their bills, under their own numbers
+- **Know what's paid** — payments and credit notes settle the documents they're for, and ageing agrees
+- **Hand over a proper document** — a PDF with the organization's and customer's details and tax numbers
+
+**Problems:**
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| I1 | Which documents are in the first version? | Decided 2026-11-08 | Sales invoices, purchase bills and credit notes. A credit note is made from an invoice (or bill), crediting some or all of its lines, and reduces what's owed on it; a credit beyond that stays with the contact and settles their next documents first. Quotes, recurring invoices and cash sales wait. |
+| I2 | What goes on a line? | Decided 2026-11-08 | Free lines: description, account (income on an invoice; expense or asset on a bill, with the account picker, C16), quantity, price and tax rate. A catalogue of items waits. |
+| I3 | How does tax work? | Decided 2026-11-08 | Tax rates in a new Settings section, each a name, a percentage and the Tax account its tax goes to (so the VAT summary, P12, shows it), one the default; a rate in use is archived, not deleted, and its percentage is fixed. Each document says whether its prices are before tax or include it. Ghana's VAT is one rate since January 2026 (20%: VAT 15%, NHIL 2.5%, GETFund 2.5%, not stacked). |
+| I4 | Which currency can a document be in? | Decided 2026-11-08 | The base currency only, so payments make no exchange gains or losses. Other currencies wait. |
+| I5 | How does a document reach the books? | Decided 2026-11-08 | Issuing an invoice (entering a bill) makes its journal entry — Receivables against income and tax, naming the customer with the due date (K4); for a bill, the lines and input tax against Payables. The entry shows in Transactions, its reference the document's number, read-only for everyone, linked to the document. |
+| I6 | What can change once it's issued? | Decided 2026-11-08 | A draft changes freely and isn't in the books. An issued document can be edited, its entry rewritten, until a payment or credit note is recorded on it; then only a credit note changes it. An unpaid one can be voided, taking its entry out; it stays, marked void, its number not used again. Nothing dated on or before the lock date changes (S7). |
+| I7 | How do payments settle documents? | Decided 2026-11-08 | Record payment on a document (date, amount, the cash or bank account, a reference) makes an entry settling that document; part payments leave it part paid. Any other payment to or from the contact, entered in Transactions, settles their oldest open documents and charges first, as ageing does (P13), so statuses and ageing always agree. Overdue isn't stored: an issued document with something owed past its due date. |
+| I8 | How are documents numbered? | Decided 2026-11-08 | Invoices `INV-0001` and credit notes `CN-0001`, each with a prefix and next number in Books, as journal entries (S6). A draft has none: it gets the next when issued, so numbers have no gaps. Bills and suppliers' credit notes keep the supplier's own number, required and unique for that supplier. |
+| I9 | What does the document show, and how? | Decided 2026-11-08 | A PDF from Ledger's own writer (P8) in the built-in Helvetica, so amounts are in the currency's code (GHS 1,250.00), not ₵. Settings › Organization gains what invoices show: address, phone, email, TIN and VAT registration number (S2 left them for this). Contacts gain an address and a TIN, for "Bill to" (amends K1). Print uses the same layout. Reporting invoices to GRA electronically (E-VAT) waits for a real server. |
+| I10 | How does an invoice reach the customer? | Decided 2026-11-08 | Download its PDF or print it; Mark as sent records when it went out. Emailing waits for a real server. |
+| I11 | Where do the pages go? | Decided 2026-11-08 | Two sidebar items between Transactions and Contacts: Sales (Invoices, Credit notes) and Purchases (Bills, Credit notes), unfolded while one of their pages shows, as Reports (P2). Each list has a tab per status with counts, a search and dates, in the URL (T6), 25 to a page; each document has its page and form. |
+| I12 | Who works with them? | Decided 2026-11-08 | Anyone who records (S11) creates, issues, records payments, credits and voids; a viewer reads and downloads. The owner and admins manage tax rates and what invoices show, as the rest of Settings. |
+| I13 | What about the sample year? | Decided 2026-11-08 | Its credit sales become issued invoices and its stock bought on credit bills, with their payments recorded on them, plus a draft, an overdue invoice and a voided one; ageing stays as it is. |
+| I14 | What does the stub API do? | Decided 2026-11-08 | Keeps documents, tax rates and the new settings per organization for the session; issuing, paying, crediting, editing and voiding make, rewrite and take out their entries as above; the lists filter, search and page. |
+
+It may surface framework problems as it's built; none is known yet. It will test a form whose lines add up as they're typed, a third picker (contacts on a document), and the menu button pattern again (More).
 
 ### Not yet planned
 Nothing else, for now.

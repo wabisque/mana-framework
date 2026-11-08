@@ -34,11 +34,12 @@ IDs stay fixed, so a problem can be referred to in discussion and commits: **R**
 ## Where things stand
 
 ### Next
-Nothing planned yet. Open in testing: Ledger's suites wait a fixed time for the stub's answers (600 ms each), so a busy machine can fail a check; waiting for what's checked would end that. The suites can move to TypeScript one by one (Q5).
+Invoices and bills: the next Ledger module (D7 left it for later), to be planned — problems first, then a wireframe. Open in testing: the suites can move to TypeScript one by one (Q5).
 
 ### Milestones
 Newest first.
 
+- 2026-11-08 · Progress — Testing: Ledger's suites no longer guess with fixed waits. The stub's answers take `stub.delay` (600 ms; the suites use 200) and it counts those on their way (`stub.pending`); `settle()` waits until there are none, and `until()` until something is true of the page — for a page part-way through loading, or a search waiting for typing to pause. Ledger's `npm test` takes about 50 seconds instead of 90, the same however busy the machine is.
 - 2026-11-08 · Progress — Testing: the 69 suites are in the repos — 45 in `mana-framework/tests/` (1,178 checks, about 4 seconds) and 24 in `mana-project/tests/` (704 checks, about a minute and a half, mostly the stub's delays) — each repo's `npm test` running them with `node:test` and jsdom. Each `check()` is now a node:test test; the suites are otherwise as they were, in JavaScript for now.
 - 2026-11-07 · Progress — Testing (Q1–Q7) decided: the 69 suites move into the repos, each with `npm test` — `node:test` and `node:assert`, a jsdom DOM (dev-only), TypeScript test files, one shared setup per repo; real-browser checks stay out for now. Wesley converts the first framework and Ledger suites; Claude the rest, for his review.
 - 2026-11-07 · Progress — Ledger's loose files in `src/` sorted into folders: `api/` (the stub, `ApiError`, the sample), `composables/`, `exports/` (the sheet, CSV — split out — Excel, PDF and the zip), `shared/` (each module's rules and the components' helpers) and `utilities/` (formatting, the URL's query); only `main.ts` and `App.ts` stay at the root. No index files: imports name the file (`@/api/stub`). See [Ledger's source folders](decisions.md#ledgers-source-folders).

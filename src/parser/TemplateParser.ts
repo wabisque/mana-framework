@@ -1,8 +1,10 @@
 import type {
   TemplateExtract,
+  TemplateParseOptions,
   TemplateRefinerMap,
   TemplateToken,
 } from "#parser";
+import ParseError from "#parser/ParseError";
 import Parser from "#parser/Parser";
 import TemplateLexer from "#parser/TemplateLexer";
 import TemplateStage from "#parser/TemplateStage";
@@ -37,16 +39,30 @@ export default class TemplateParser extends Parser<TemplateToken, TemplateStage,
     },
   };
 
-  // Parses a template once; later calls with the same source and start get the cached extract.
-  // Only successful parses are cached, so a failed template can be fixed and parsed again.
-  static exec(source: string, start = 0) {
-    const pointer = JSON.stringify([source, start]);
-    let extract = TemplateParser.cache.get(pointer);
+  // Parses a template once; later calls with the same source and options get the cached extract.
+  // Only successful parses are cached, so a failed template can be fixed and parsed again; with
+  // `cache: false`, nothing is. With a terminator, the template ends before the end tag that closes it
+  // (TemplateLexer), where the extract's span ends.
+  static exec(source: string, options: TemplateParseOptions = {}) {
+    const start = options.start ?? 0;
+    const terminator = options.terminator ?? null;
+    const cache = options.cache ?? true;
+    const pointer = JSON.stringify([source, start, terminator]);
+    let extract = cache ? TemplateParser.cache.get(pointer) : undefined;
 
     if(!extract) {
-      extract = new TemplateParser(source, start).execute();
+      try {
+        extract = new TemplateParser(source, start, terminator).execute();
+      } catch(error) {
+        // A mistake says where it is in the template, as a line and column.
+        if(error instanceof ParseError)
+          error.locate(source);
 
-      TemplateParser.cache.set(pointer, extract);
+        throw error;
+      }
+
+      if(cache)
+        TemplateParser.cache.set(pointer, extract);
     }
 
     return extract;
@@ -54,8 +70,8 @@ export default class TemplateParser extends Parser<TemplateToken, TemplateStage,
 
   protected readonly refiners;
 
-  private constructor(source: string, start: number) {
-    super(TemplateLexer.exec(source, start), new TemplateStage(source, start));
+  private constructor(source: string, start: number, terminator: string | null) {
+    super(TemplateLexer.exec(source, { start, terminator }), new TemplateStage(source, start));
 
     this.refiners = TemplateParser.refiners;
   }

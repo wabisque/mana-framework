@@ -9,6 +9,7 @@ import type {
   ScriptToken,
   ScriptValue,
 } from "#parser";
+import ParseError from "#parser/ParseError";
 import Parser from "#parser/Parser";
 import ScriptLexer from "#parser/ScriptLexer";
 import ScriptStage from "#parser/ScriptStage";
@@ -88,7 +89,15 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
   static exec(source: string, options: ScriptParseOptions & { syntax: "iteration" }): ScriptExtract<ScriptIteration>;
   static exec(source: string, options: ScriptParseOptions): ScriptExtract<ScriptValue>;
   static exec(source: string, options: ScriptParseOptions = {}) {
-    return new ScriptParser(source, options.start ?? 0, options.terminator ?? null, options.syntax ?? "expression").execute();
+    try {
+      return new ScriptParser(source, options.start ?? 0, options.terminator ?? null, options.syntax ?? "expression").execute();
+    } catch(error) {
+      // A mistake says where it is in the source, as a line and column.
+      if(error instanceof ParseError)
+        error.locate(source);
+
+      throw error;
+    }
   }
 
   protected readonly refiners;

@@ -27,6 +27,7 @@ import type {
   TemplateTag,
   TemplateTagKind,
 } from "#parser";
+import { ParseError } from "#parser";
 
 // The single source of truth: add a directive here and its token type follows.
 export const DIRECTIVE_DEFINITIONS = {
@@ -309,10 +310,10 @@ export function assertDirectiveHost(directive: BuiltinDirective, startTag: Templ
   const host = definition.hosts[startTag.kind];
 
   if(!host || (host.tags && !host.tags.includes(startTag.name)))
-    throw new Error(`${directiveLabel(directive.name)} isn't supported on <${startTag.tagName}> (at ${directive.start}).`);
+    throw new ParseError(`${directiveLabel(directive.name)} isn't supported on <${startTag.tagName}>`, parameterStart(directive));
 
   if(host.argument && !directiveSlotFits(host.argument, directive.argument ?? directive.dynamic))
-    throw new Error(`${directiveLabel(directive.name)} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tagName}> (at ${directive.start}).`);
+    throw new ParseError(`${directiveLabel(directive.name)} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tagName}>`, parameterStart(directive));
 }
 
 // How a directive combines an attribute's written and bound values, if it does. Own keys only, so an
@@ -326,6 +327,11 @@ export function attributeMerger(definition: DirectiveDefinition, argument: strin
 
 // Whether an attribute name is one the framework keeps for itself (`key`, `ref`): never put on an element,
 // passed on to a component's root or made a prop.
+// Where a parameter's name starts, for its mistakes to point at: its span takes in the space before it.
+export function parameterStart(parameter: SourceSpan) {
+  return parameter.start + Math.max(0, parameter.source.search(/\S/));
+}
+
 export function isReservedAttribute(name: string) {
   const { attribute }: DirectiveDefinition = DIRECTIVE_DEFINITIONS.bind;
 
@@ -350,7 +356,7 @@ export function assertTagParameters(parameters: readonly TemplateParameter[]) {
       const other = group == null ? null : groups.get(group);
 
       if(other)
-        throw new Error(`${directiveLabel(parameter.name)} at ${parameter.start} can't share a tag with ${directiveLabel(other.name)}.`);
+        throw new ParseError(`${directiveLabel(parameter.name)} can't share a tag with ${directiveLabel(other.name)}`, parameterStart(parameter));
 
       if(group != null)
         groups.set(group, parameter);
@@ -364,7 +370,7 @@ export function assertTagParameters(parameters: readonly TemplateParameter[]) {
     const other = seen.get(key);
 
     if(other)
-      throw new Error(`${parameterLabel(parameter)} at ${parameter.start} repeats ${parameterLabel(other)} (at ${other.start}).`);
+      throw new ParseError(`${parameterLabel(parameter)} repeats ${parameterLabel(other)} earlier on the same tag`, parameterStart(parameter));
 
     seen.set(key, parameter);
   }

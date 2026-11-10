@@ -32,7 +32,7 @@ check("an object pattern's rest is a name", perr("const { ...{ a } } = x").inclu
 check("a rest has no default", perr("const [...a = 1] = x").includes("can't have a default"), perr("const [...a = 1] = x"));
 check("a string key needs a name after it", perr("const { 'a-b' } = x").startsWith("Unexpected"), perr("const { 'a-b' } = x"));
 check("a key without a target", perr("const { a: } = x").includes("Expected a name"), perr("const { a: } = x"));
-check("unclosed", perr("const { a = x").includes(`The "{" at`), perr("const { a = x"));
+check("unclosed", perr("const { a = x").startsWith(`The "{" is never closed (line 1, column `), perr("const { a = x"));
 check("the declarator's node", (d => d.target.type == "objectPattern" && d.target.properties[0].shorthand && !d.target.properties[1].shorthand && d.target.properties[1].value.type == "patternDefault" && d.target.rest.name == "r")(parse("const { a, b: c = 1, ...r } = o").declarators?.[0] ?? parse("const { a, b: c = 1, ...r } = o; 0").statements[0].declarators[0]));
 
 // Parameters

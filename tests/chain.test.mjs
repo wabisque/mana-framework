@@ -19,7 +19,7 @@ check("[1, 'a', obj.name, [2]]", eq(run("[1, 'a', obj.name, [2]]"), [1, "a", "N"
 check("trailing comma", eq(run("[1, 2,]"), [1, 2]));
 check("holes aren't supported", err("[1, , 2]").includes("Empty array slots"), err("[1, , 2]"));
 check("[,] neither", err("[,]").includes("Empty array slots"));
-check("unclosed [", err("[1, 2").includes(`The "[" at`), err("[1, 2"));
+check("unclosed [", err("[1, 2") == `The "[" is never closed (line 1, column 2).`, err("[1, 2"));
 check("an array in an object and a call", eq(run("{ a: [1, 2] }"), { a: [1, 2] }) && run("log([3])")[0] === 3);
 check("array methods work", run("[1, 2, 3].length") === 3 && run("[3, 1].includes(1)") === true);
 // computed members

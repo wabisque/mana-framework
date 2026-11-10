@@ -28,7 +28,7 @@ check("a declaration alone as an if branch", err("if (a) let b = 1").includes("p
 check("else without if", err("else b()").startsWith("Unexpected"), err("else b()"));
 check("if without its condition", err("if").includes("missing its condition"), err("if"));
 check("if without a statement", err("if (a)").includes("Expected a statement"), err("if (a)"));
-check("unclosed block", err("{ a()").includes(`The "{" at`), err("{ a()"));
+check("unclosed block", err("{ a()") == `The "{" is never closed (line 1, column 2).`, err("{ a()"));
 check("return isn't allowed in an expression", err("return a", expr).includes("reserved word"), err("return a", expr));
 check("an object as a statement needs brackets (as in JavaScript)", body("({ a: 1 })").type == "group");
 check("let as a name after a dot still works", expr("a.let").type == "member");

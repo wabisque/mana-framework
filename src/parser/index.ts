@@ -8,11 +8,16 @@ import type {
   ScriptUpdateOperator,
 } from "#internal/script";
 import type Cursor from "#parser/Cursor";
+import type FileStage from "#parser/FileStage";
 import type ScriptStage from "#parser/ScriptStage";
 import type TemplateStage from "#parser/TemplateStage";
 
 export { default as Cursor } from "#parser/Cursor";
+export { default as FileLexer } from "#parser/FileLexer";
+export { default as FileParser } from "#parser/FileParser";
+export { default as FileStage } from "#parser/FileStage";
 export { default as Lexer } from "#parser/Lexer";
+export { default as ParseError } from "#parser/ParseError";
 export { default as Parser } from "#parser/Parser";
 export { default as ScriptLexer } from "#parser/ScriptLexer";
 export { default as ScriptParser } from "#parser/ScriptParser";
@@ -29,10 +34,16 @@ export interface SourceSpan {
   end: number;
 }
 
+// A place in a source as editors show it: its line and column, both counted from 1.
+export interface SourcePoint {
+  line: number;
+  column: number;
+}
+
 /* ---------- shared ---------- */
 
 // What a parser hands back: its result, plus where in the source it came from.
-export type ParseExtract = ScriptExtract<ScriptValue> | TemplateExtract;
+export type ParseExtract = FileExtract | ScriptExtract<ScriptValue> | TemplateExtract;
 
 // Turns the text at the cursor into a token, or returns null to let the next reader try.
 export type Reader<TToken extends Token, TMode extends string> = (cursor: Cursor<TMode>) => TToken | null;
@@ -45,6 +56,53 @@ export type RefinerMap<TToken extends Token, TStage> = { [TType in keyof TokenMa
 
 export interface Token extends SourceSpan {
   type: string;
+}
+
+// ---------- .mana files (F1) ----------
+
+export type FileCursorMode = "default";
+
+// An attribute on a block's tag: `lang="ts"`, or `scoped` with no value.
+export interface FileAttribute extends SourceSpan {
+  name: string;
+  value: string | null;
+}
+
+// A file's blocks as the lexer reads them: the template parsed where it is, up to its own `</template>`;
+// a script's or style's content as it's written, up to its end tag.
+export interface FileTemplateBlock extends SourceSpan {
+  type: "template";
+  attributes: FileAttribute[];
+  content: TemplateExtract;
+}
+
+export interface FileTextBlock<TType extends "script" | "style" = "script" | "style"> extends SourceSpan {
+  type: TType;
+  attributes: FileAttribute[];
+  content: SourceSpan;
+}
+
+export type FileToken = FileTemplateBlock | FileTextBlock<"script"> | FileTextBlock<"style">;
+
+export type FileReader = Reader<FileToken, FileCursorMode>;
+
+export type FileRefinerMap = RefinerMap<FileToken, FileStage>;
+
+// A file's script: TypeScript with `lang="ts"`, JavaScript without; `source` is its content.
+export interface FileScript extends SourceSpan {
+  lang: "ts" | "js";
+}
+
+// A style: global, or `scoped` to the component's own elements (F3); `source` is its content.
+export interface FileStyle extends SourceSpan {
+  scoped: boolean;
+}
+
+// A `.mana` file, read: its template (parsed and checked), its script if it has one, and its styles.
+export interface FileExtract extends SourceSpan {
+  template: TemplateExtract;
+  script: FileScript | null;
+  styles: FileStyle[];
 }
 
 // Every token type keyed by its `type`: { attribute: TemplateAttribute, comment: TemplateComment, ... }
@@ -888,6 +946,19 @@ export interface TemplateConditional extends SourceSpan {
 }
 
 export type TemplateCursorMode = "default" | "parameter";
+
+// Where a template starts in its source, and the tag whose end tag ends it: a `.mana` file's template is
+// parsed in place, from just after its `<template>` up to its own `</template>` (F1, F2).
+export interface TemplateLexOptions {
+  start?: number;
+  terminator?: string | null;
+}
+
+// `cache: false` parses afresh and keeps nothing: the compiler parses each version of a file once, and
+// a long-running dev server would otherwise keep them all.
+export interface TemplateParseOptions extends TemplateLexOptions {
+  cache?: boolean;
+}
 
 export interface TemplateCustomDirective extends TemplateDirectiveDraft {
   isCustom: true;

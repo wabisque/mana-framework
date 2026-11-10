@@ -9,6 +9,7 @@ import type {
   ScriptStatement,
   SourceSpan,
 } from "#parser";
+import { ParseError } from "#parser";
 
 const ESCAPES: Readonly<Record<string, string>> = {
   "0": "\0",
@@ -409,5 +410,5 @@ export function isOptionalChain(node: ScriptNode): boolean {
 }
 
 export function unexpectedToken(span: SourceSpan) {
-  return new Error(`Unexpected "${span.source}" at ${span.start}.`)
+  return new ParseError(`Unexpected "${span.source}"`, span.start)
 }

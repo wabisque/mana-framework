@@ -1,11 +1,11 @@
 # Mana & Ledger — Roadmap
 
-_Last updated: 2026-11-07_
+_Last updated: 2026-11-10_
 
 ## Contents
 - [Approach](#approach)
 - [Where things stand](#where-things-stand) — [next](#next), [milestones](#milestones)
-- [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [testing (Q)](#testing-q), [out of scope](#out-of-framework-scope)
+- [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [testing (Q)](#testing-q), [single-file components (F)](#single-file-components-f), [out of scope](#out-of-framework-scope)
 - [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [Settings (S)](#settings-s), [Contacts (K)](#contacts-k), [Reports (P)](#reports-p), [Invoices and bills (I)](#invoices-and-bills-i), [not yet planned](#not-yet-planned)
 
 ---
@@ -27,18 +27,20 @@ Ledger — a sellable, multi-tenant accounting app — is the baseline project d
 - **[Architecture](architecture.md)** — how Mana's code is laid out today.
 - **Wireframes** — [auth](../wireframe/ledger-auth-wireframe.html), [dashboard](../wireframe/ledger-dashboard-wireframe.html), [accounts](../wireframe/ledger-accounts-wireframe.html), [transactions](../wireframe/ledger-transactions-wireframe.html), [settings](../wireframe/ledger-settings-wireframe.html), [reports and contacts](../wireframe/ledger-reports-wireframe.html), [invoices and bills](../wireframe/ledger-invoices-wireframe.html).
 
-IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, **Q** testing, and one letter per app module (**A** auth, **D** dashboard, **G** accounts — the general ledger's, **T** transactions, **S** settings, **K** contacts, **P** reports, **I** invoices and bills — R being taken).
+IDs stay fixed, so a problem can be referred to in discussion and commits: **R** core runtime, **C** components and app structure, **Q** testing, **F** single-file components, and one letter per app module (**A** auth, **D** dashboard, **G** accounts — the general ledger's, **T** transactions, **S** settings, **K** contacts, **P** reports, **I** invoices and bills — R being taken).
 
 ---
 
 ## Where things stand
 
 ### Next
-Every planned module is done, and Invoices and bills' loose ends are tidied; the next is Wesley's to choose (Not yet planned). Open in testing: the suites can move to TypeScript one by one (Q5).
+Single-file components, step 2 of 8: scoped styles (F3) — `<style scoped>` rewritten by Mana's own selector rewriter to reach only the component's elements, which the compiler marks in its template, with `:deep()` to reach into children. Then, in Wesley's order: getting Mana ready to publish (performance, docs, an npm release), and after that a real backend for Ledger. Open in testing: the suites can move to TypeScript one by one (Q5).
 
 ### Milestones
 Newest first.
 
+- 2026-11-10 · Progress — Single-file components, step 1: the compiler. `compile(source, { file })`, at `@ighx/mana/compiler`, reads a `.mana` file's template, script and styles, parsing the template where it is in the file, so a mistake in it is a CompileError at `file:line:col`. The parser's mistakes became `ParseError`s with their position as data, reported as a line and column everywhere ("(line 3, column 7)" at runtime too). Measured on Ledger, a prebuilt tree is 24 times its template's size for about 50 ms of parsing saved, so templates ship as text (F2 revised); native tags are a list of HTML's, so the compiler needs no DOM (C1 revised).
+- 2026-11-10 · Progress — Single-file components planned (F1–F9), stage 2 of the build sequence. A `.mana` file holds a template, a script exporting the definition as now, and global or scoped styles; its template is parsed at build time into the tree the runtime renders; a `mana-tsc` checks the scripts' TypeScript; the compiler and a Vite plugin ship inside `@ighx/mana`; styles reload in place, the rest reloads the page; all of Ledger moves over, a group at a time. Next after it: getting Mana ready to publish, then a real backend for Ledger.
 - 2026-11-10 · Progress — Invoices and bills' loose ends: Record payment starts on the account the latest payment on an invoice (or bill) went into (I7); an invoice or bill credited in full is Credited, listed under Paid (I1); the VAT summary nets credit notes' tax off Collected (ours) and Paid (suppliers'), as a VAT return does (P12). Found on the way: the dashboard's chart couldn't draw a month whose income is below zero, as a large credit note makes it; a negative bar now hangs below a zero line (D6).
 - **2026-11-10 · Milestone** — **Invoices and bills is done** (I1–I14) on a stub API, in seven steps — tax rates, what invoices show and their numbers in Settings, and contacts' address and TIN; invoices from draft to issued, their entries read-only in Transactions; payments recorded on them; editing and voiding while nothing's paid; credit notes; bills and suppliers' credit notes under Purchases, the same model; and an invoice or credit note of ours as a PDF and printed, with Mark as sent.
 - 2026-11-10 · Progress — Invoices and bills, step 7: the document as a PDF, Print, and Mark as sent (I9, I10). An issued invoice and a credit note of ours have Download PDF — Ledger's own writer (P8), A4, the organization's and customer's details and tax numbers, amounts in GHS, the payments and credit notes and what's due, the lines carried over to more pages with their headings — and Print, in the same layout through the print stylesheet, for anyone who can see them. Mark as sent records the day and who, in the invoice's meta and history, where Mark as not sent undoes it. The PDF's drawing tools are shared with the reports' PDF.
@@ -144,7 +146,7 @@ Each problem's question, its status, and — once decided — the decision in on
 ### Components and app structure (C)
 | ID | Problem | Status | Decision | Surfaced by |
 |---|---|---|---|---|
-| C1 | How does the runtime tell a component tag apart from a native element? | Decided | Artefacts first, then native elements, then components (local, then app-wide); PascalCase and kebab-case both find a component; an unregistered tag renders as an element. [log](decisions.md#c1-partial--lookup-order) | Auth |
+| C1 | How does the runtime tell a component tag apart from a native element? | Decided, revised 2026-11-10 | Artefacts first, then native elements, then components (local, then app-wide); PascalCase and kebab-case both find a component; an unregistered tag renders as an element. *Revised:* a native element is one in `HTML_TAGS`, HTML's tags — today's and the obsolete ones browsers keep — rather than the browser's answer, so the compiler, with no DOM, decides as the browser does (F2). [log](decisions.md#c1-partial--lookup-order) | Auth |
 | C2 | How does a component declare and receive data from its parent? | Decided | `props` in Vue's object form, typed by `defineComponent()`; live `:prop` bindings. [log](decisions.md#c2--props) | Auth |
 | C3 | How does a component communicate upward to its parent? | Decided | `emits` and `emit()`; `@event` on its tag listens. [log](decisions.md#c3--component-events) | Auth |
 | C4 | Should two-way binding work on custom components — and if so, by what mechanism? | Decided | A linked prop: `m-model` fills `modelValue` (or a named prop), which the child can write. [log](decisions.md#c4--m-model-on-components) | Auth |
@@ -176,6 +178,23 @@ The suites that check Mana and Ledger, until now kept outside the repos and run 
 | Q5 | What are the tests written in? | Decided 2026-11-07, revised 2026-11-08 | JavaScript for now (`*.test.mjs`), as they were written; TypeScript (`*.test.ts`, type-checked) is the aim, a suite at a time. |
 | Q6 | Are there real-browser checks? | Decided 2026-11-07 | Not yet: Playwright is a large dependency, and jsdom covers the logic; a real browser is checked by hand. |
 | Q7 | Who moves the 69 suites over? | Decided 2026-11-07, revised 2026-11-08 | Claude, all of them, for now. |
+
+### Single-file components (F)
+Stage 2 of the build sequence: a component in one `.mana` file — its template, script and styles — compiled at build time, on top of the core that works without a build step.
+
+**Status:** Being built (2026-11-10): F1–F9 decided; step 1 of 8 done. The steps — 1. the compiler: a file's blocks, the template checked where it is, mistakes as file:line:col (F1, F2); 2. scoped styles (F3); 3. the Vite plugin and the tests' Node loader, with Ledger running a first `.mana` file in development, its build and its suites (F5, F6, F9); 4. `mana-tsc` (F4); 5–7. Ledger moved over — its components, then its views in two groups (F7); 8. editor highlighting, the architecture document and the milestone (F8).
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| F1 | What is a single-file component? | Decided 2026-11-10 | A `.mana` file: one `<template>`, one `<script lang="ts">` exporting the definition as now — `export default defineComponent({ … })` without `template:`, which the compiler attaches — and any number of `<style>` blocks. `<script setup>` waits for stage 3. [log](decisions.md#f1f9--single-file-components) |
+| F2 | What does a template compile to? | Decided 2026-11-10, revised the same day | ~~Its parse tree, made at build time and written out as an object literal.~~ *Revised:* its text. The compiler parses it at build time, where it is in the file, so a mistake fails the build with file:line:col, and ships the template as a string, which the runtime parses as it does any template. Measured on Ledger's 61 templates: 151 KB as text (28 KB gzipped), 3.66 MB as trees (364 KB gzipped), for about 50 ms of parsing in all, each template once. A compact form or render functions wait for the performance work, measured. |
+| F3 | What can a file's styles do? | Decided 2026-11-10 | `<style>` is global CSS; `<style scoped>` reaches only the component's own elements, through an attribute on them and selectors rewritten by Mana's own small rewriter, with `:deep()` to reach into children. Ledger's stylesheet stays global; component styles move over when it helps. CSS modules wait. |
+| F4 | How is a file's TypeScript checked? | Decided 2026-11-10 | `mana-tsc`, built on TypeScript's own API (already a dev dependency), checks every script with real types across files, `.mana` imports included, so props stay typed. Checking template expressions waits. |
+| F5 | Where do the compiler and its tooling live? | Decided 2026-11-10 | Inside `@ighx/mana`: `@ighx/mana/compiler` (`compile(source, file)`, for any tool) and `@ighx/mana/vite` (the plugin), with Vite a peer used only by the plugin. |
+| F6 | What happens when a file is saved in development? | Decided 2026-11-10 | A style change applies in place; a template or script change reloads the page. Swapping templates in place waits. |
+| F7 | How much of Ledger moves over? | Decided 2026-11-10 | All of it, a group at a time, every suite passing at each step. Mana keeps string templates fully supported, with their own tests. |
+| F8 | What editor support comes with it? | Decided 2026-11-10 | Highlighting, by mapping `.mana` to an HTML-like grammar in VS Code's settings, documented. A language server waits for template type checking. |
+| F9 | How do the suites load `.mana` files? | Decided 2026-11-10 | A Node module hook in `tests/support/`, compiling each file with `@ighx/mana/compiler` as it's imported, as `paths.mjs` resolves `@/` now. Follows from F5. |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:

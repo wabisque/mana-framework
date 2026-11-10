@@ -7,6 +7,7 @@ import {
   directiveSyntax,
   isDirectiveName,
   normaliseDirectiveSegment,
+  parameterStart,
   resolveDirectiveAlias,
 } from "#internal/directive";
 import {
@@ -26,11 +27,13 @@ import type {
   TemplateDirectiveDraft,
   TemplateDirectiveModifiers,
   TemplateCursorMode,
+  TemplateLexOptions,
   TemplateReader,
   TemplateToken,
 } from "#parser";
 import Cursor from "#parser/Cursor";
 import Lexer from "#parser/Lexer";
+import ParseError from "#parser/ParseError";
 import ScriptParser from "#parser/ScriptParser";
 
 export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMode> {
@@ -75,7 +78,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         return null;
 
       if(match.groups?.tail == null)
-        throw new Error("Unclosed comment.");
+        throw new ParseError("Unclosed comment", cursor.index);
 
       const start = cursor.index;
       const source = match[0];
@@ -188,7 +191,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
 
       // An `=` without a quote: values must be quoted (inline templates always are, once the browser has read them).
       if(quote === "")
-        throw new Error(`Values must be quoted (at ${offset}).`);
+        throw new ParseError("Values must be quoted", offset);
 
       // Read as an attribute's value, so its character references are decoded first (R11), as an in-DOM
       // template's `&amp;&amp;` must be.
@@ -218,7 +221,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       if(isDirectiveName(name)) {
         // The guard narrows `draft` to the built-in directive's exact shape.
         if(!conformsToDirective(name, draft))
-          throw new Error(`${directiveLabel(name)} doesn't match its definition (at ${start}).`);
+          throw new ParseError(`${directiveLabel(name)} doesn't match its definition`, parameterStart(draft));
 
         cursor.advance(source.length);
 
@@ -251,7 +254,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
 
       // Values must be quoted, as they are in inline templates once the browser has read them.
       if(unquoted != null)
-        throw new Error(`Values must be quoted (at ${end - unquoted.length}).`);
+        throw new ParseError("Values must be quoted", end - unquoted.length);
 
       const written = match.groups?.value;
       // Decoded as the browser decodes an attribute's value (R11).
@@ -294,38 +297,84 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
     },
   ];
 
-  // Splits a template into tokens. Anything no reader claims becomes text.
-  static exec(source: string, start = 0): TemplateToken[] {
-    return new TemplateLexer(source, start).execute();
+  // Splits a template into tokens. Anything no reader claims becomes text. With a terminator, it stops
+  // just before the end tag that closes the template — `</template>` for a `.mana` file's — leaving it
+  // unread; one inside the template, closing a `<template>` it opened, doesn't count.
+  static exec(source: string, options: TemplateLexOptions = {}): TemplateToken[] {
+    return new TemplateLexer(source, options.start ?? 0, options.terminator ?? null).execute();
   }
 
   protected readonly readers;
   private notch;
+  private readonly start;
+  private readonly terminator;
+  // How many tags named as the terminator are open, and whether the last start tag was one (its `/>`
+  // closes it at once).
+  private depth;
+  private opening;
 
-  private constructor(source: string, start: number) {
+  private constructor(source: string, start: number, terminator: string | null) {
     super(new Cursor<TemplateCursorMode>(source, start, "default"));
 
     this.notch = start;
     this.readers = TemplateLexer.readers;
+    this.start = start;
+    this.terminator = terminator;
+    this.depth = 0;
+    this.opening = false;
   }
 
   // Unclaimed characters are text: step over them and let flush() collect the run.
   protected unclaimed() {
     if(this.cursor.mode != "default")
-      throw new Error(`Invalid character at ${this.cursor.index}.`);
+      throw new ParseError("Invalid character", this.cursor.index);
 
     this.cursor.advance();
   }
 
-  // Before a token goes in, the text run in front of it goes in first.
+  // Before a token goes in, the text run in front of it goes in first. Tags named as the terminator are
+  // counted as they open and close.
   protected claimed(token: TemplateToken) {
     this.flush(token.start);
 
     this.notch = token.end;
+
+    if(token.type == "startTag") {
+      this.opening = token.tagName == this.terminator;
+
+      if(this.opening)
+        this.depth++;
+    } else if(token.type == "tagCap" && this.opening) {
+      this.opening = false;
+
+      if(token.sealed)
+        this.depth--;
+    } else if(token.type == "endTag" && token.tagName == this.terminator) {
+      this.depth--;
+    }
+  }
+
+  // The template ends at its terminator's end tag.
+  protected halted() {
+    return this.terminated();
   }
 
   protected finish() {
     this.flush(this.cursor.index);
+
+    if(this.terminator != null && !this.terminated())
+      throw new ParseError(`The template is missing its closing </${this.terminator}>`, this.start);
+  }
+
+  // Whether the cursor is at the end tag that closes the template: the terminator's, outside a tag, with
+  // none of the tags it names open.
+  private terminated() {
+    if(this.terminator == null || this.depth > 0 || this.cursor.mode != "default")
+      return false;
+
+    const match = this.cursor.check(/^<\/(?<tag>[A-Za-z][A-Za-z\d]*(?:-[A-Za-z\d]*)*)\s*>/);
+
+    return match != null && regexGroup(match, "tag") == this.terminator;
   }
 
   // Emits whatever sits between the last token and `end` as a text token.

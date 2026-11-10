@@ -20,11 +20,11 @@ const throws = (src) => { try { TemplateParser.exec(src); return "no error"; } c
   check("nested chains grouped too", nested.length == 1 && nested[0].branches[0].tag.children[0].type == "conditional");
   check("two m-ifs in a row are two chains", TemplateParser.exec(`<p m-if="a"></p><p m-if="b"></p>`).nodes.length == 2);
   check("TextField template parses with its m-ifs", (() => { try { TemplateParser.exec(`<div><p m-if="a"></p></div>`); return true; } catch { return false; } })());
-  check("m-else without m-if", throws(`<p m-else></p>`) == "m-else at 2 doesn't follow an m-if or m-else-if.", throws(`<p m-else></p>`));
-  check("text between breaks the chain", throws(`<p m-if="a"></p>x<p m-else></p>`).startsWith("m-else at"), throws(`<p m-if="a"></p>x<p m-else></p>`));
-  check("interpolation between breaks the chain", throws(`<p m-if="a"></p>{{ a }}<p m-else></p>`).startsWith("m-else at"));
-  check("nothing after m-else", throws(`<p m-if="a"></p><p m-else></p><p m-else-if="b"></p>`).startsWith("m-else-if at"));
-  check("m-if and m-else on one tag", throws(`<p m-if="a" m-else></p>`) == "m-else at 11 can't share a tag with m-if.", throws(`<p m-if="a" m-else></p>`));
+  check("m-else without m-if", throws(`<p m-else></p>`) == "m-else doesn't follow an m-if or m-else-if (line 1, column 4).", throws(`<p m-else></p>`));
+  check("text between breaks the chain", throws(`<p m-if="a"></p>x<p m-else></p>`) == "m-else doesn't follow an m-if or m-else-if (line 1, column 21).", throws(`<p m-if="a"></p>x<p m-else></p>`));
+  check("interpolation between breaks the chain", throws(`<p m-if="a"></p>{{ a }}<p m-else></p>`).startsWith("m-else doesn't follow"));
+  check("nothing after m-else", throws(`<p m-if="a"></p><p m-else></p><p m-else-if="b"></p>`).startsWith("m-else-if doesn't follow"));
+  check("m-if and m-else on one tag", throws(`<p m-if="a" m-else></p>`) == "m-else can't share a tag with m-if (line 1, column 13).", throws(`<p m-if="a" m-else></p>`));
   check("m-else with a value is rejected", throws(`<p m-if="a"></p><p m-else="b"></p>`).includes("doesn't match its definition"), throws(`<p m-if="a"></p><p m-else="b"></p>`));
   check("m-else-if needs a value", throws(`<p m-if="a"></p><p m-else-if></p>`).includes("doesn't match its definition"));
 }

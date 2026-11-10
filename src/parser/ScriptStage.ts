@@ -67,6 +67,7 @@ import type {
   ScriptValue,
   SourceSpan,
 } from "#parser";
+import ParseError from "#parser/ParseError";
 import Stage from "#parser/Stage";
 
 export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
@@ -125,12 +126,12 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         if(word == "finally")
           return;
 
-        this.closeTry(frame, null, token.start);
+        this.closeTry(frame, null);
       } else if(frame.kind == "try" && frame.phase == "catch") {
         if(word == "catch" || word == "finally")
           return;
 
-        throw new Error(`The "try" at ${frame.start} needs a "catch" or a "finally" (at ${token.start}).`);
+        throw new ParseError(`The "try" needs a "catch" or a "finally"`, frame.start);
       } else {
         return;
       }
@@ -442,7 +443,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
 
     if(token.name == "in" && frame.kind == "loop" && frame.phase == "init")
-      throw new Error(`"for…in" declares its name with let or const (at ${token.start}).`);
+      throw new ParseError(`"for…in" declares its name with let or const`, token.start);
 
     // `for (let i = 0; …)`: a declaration may start a `for`'s parts.
     if(frame.kind == "loop" && frame.phase == "init" && frame.mode == "operand" && !frame.value && !frame.pending.length && (token.name == "let" || token.name == "const")) {
@@ -514,7 +515,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
-    throw new Error(`"${token.name}" is a reserved word and can't be used here (at ${token.start}).`);
+    throw new ParseError(`"${token.name}" is a reserved word and can't be used here`, token.start);
   }
 
   // A number is a value wherever a value can start.
@@ -542,7 +543,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     // As in JavaScript, `new a?.b()` isn't allowed: what would it construct?
     if(frame.kind == "new")
-      throw new Error(`An optional chain can't be part of what "new" constructs (at ${token.start}).`);
+      throw new ParseError(`An optional chain can't be part of what "new" constructs`, token.start);
 
     if(frame.mode != "operator" || !frame.value)
       throw unexpectedToken(token);
@@ -644,7 +645,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       throw unexpectedToken(token);
 
     if(frame.mode != "operator" || !frame.value)
-      throw new Error(`Expected an expression at ${token.start}.`);
+      throw new ParseError("Expected an expression", token.start);
 
     this.reduce(frame);
 
@@ -705,7 +706,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         frame.target = this.shorthandTarget(frame, token);
 
       if(frame.restStart != null)
-        throw new Error(`A rest element can't have a default (at ${token.start}).`);
+        throw new ParseError("A rest element can't have a default", token.start);
 
       frame.mode = "operand";
 
@@ -733,10 +734,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       const target = frame.value;
 
       if(target.type != "identifier" && target.type != "member")
-        throw new Error(`Can't assign to "${target.source}" (at ${target.start}).`);
+        throw new ParseError(`Can't assign to "${target.source}"`, target.start);
 
       if(isOptionalChain(target))
-        throw new Error(`Can't assign to an optional chain, "${target.source}" (at ${target.start}).`);
+        throw new ParseError(`Can't assign to an optional chain, "${target.source}"`, target.start);
 
       frame.pending.push({
         kind: "assignment",
@@ -749,7 +750,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
       // JavaScript refuses `-a ** b`: it can't tell whether the `-` or the `**` comes first.
       if(symbol == "**" && frame.pending.at(-1)?.kind == "prefix")
-        throw new Error(`The operand before "**" at ${token.start} needs brackets when it starts with a prefix operator.`);
+        throw new ParseError(`The operand before "**" needs brackets when it starts with a prefix operator`, token.start);
 
       // Left to right: an earlier operator at the same level is folded first, so `a === b === c` is
       // `(a === b) === c`. Right to left (`**`): it keeps waiting, so `a ** b ** c` is `a ** (b ** c)`.
@@ -922,7 +923,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     // `for (let i = 0)`: a `for`'s declaration ends at its `;`.
     if(frame.kind == "declaration" && this.stack.at(-2)?.kind == "loop")
-      throw new Error(`Expected ";" at ${token.start}.`);
+      throw new ParseError(`Expected ";"`, token.start);
 
     if(frame.kind == "loop" && frame.mode != "parenthesis" && (frame.phase == "init" || frame.phase == "test" || frame.phase == "update" || frame.phase == "right")) {
       this.loopHead(frame, token);
@@ -933,7 +934,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     // `if (test)`: the consequent follows.
     if(frame.kind == "if" && frame.phase == "test") {
       if(frame.mode != "operator" || !frame.value)
-        throw new Error(`Expected an expression at ${token.start}.`);
+        throw new ParseError("Expected an expression", token.start);
 
       this.reduce(frame);
 
@@ -947,7 +948,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.kind == "group") {
       if(frame.mode != "operator" || !frame.value)
-        throw new Error(`Expected an expression at ${token.start}.`);
+        throw new ParseError("Expected an expression", token.start);
 
       this.reduce(frame);
 
@@ -1037,7 +1038,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         return;
 
       if(frame.kind == "loop" && frame.phase == "init")
-        throw new Error(`"for…of" declares its name with let or const (at ${node.start}).`);
+        throw new ParseError(`"for…of" declares its name with let or const`, node.start);
     }
 
     // m-for's alias: one name (a pattern, or a list in brackets, is read by a pattern frame); then `of` (a
@@ -1054,7 +1055,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.kind == "root" && frame.mode == "in") {
       if(node.type != "identifier" || node.name != "of")
-        throw new Error(`Expected "in" or "of" at ${node.start}.`);
+        throw new ParseError(`Expected "in" or "of"`, node.start);
 
       frame.mode = "operand";
 
@@ -1142,8 +1143,8 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.kind == "conditional")
       throw frame.mode == "operand"
-        ? new Error(`Expected an expression at ${token.start}.`)
-        : new Error(`The "?" at ${frame.start} is missing its ":".`);
+        ? new ParseError("Expected an expression", token.start)
+        : new ParseError(`The "?" is missing its ":"`, frame.start);
 
     if(frame.kind == "root" && this.syntax == "body")
       this.separated = true;
@@ -1227,7 +1228,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const position = this.terminator?.start ?? this.source.length;
 
     if(this.syntax == "iteration" && this.root.mode != "operand" && this.root.mode != "operator")
-      throw new Error(`m-for needs "item in list" (at ${position}).`);
+      throw new ParseError(`m-for needs "item in list"`, position);
 
     this.finish(position);
 
@@ -1238,7 +1239,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         : this.root.value;
 
     if(!node)
-      throw new Error(`Expected an expression at ${position}.`);
+      throw new ParseError("Expected an expression", position);
 
     const end = this.terminator?.end ?? node.end;
 
@@ -1300,10 +1301,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   // frame starts the next one.
   private endStatement(frame: ScriptStatementFrame, position: number) {
     if(frame.mode == "operand" && frame.pending.length)
-      throw new Error(`Expected an expression at ${position}.`);
+      throw new ParseError("Expected an expression", position);
 
     if(frame.mode == "property")
-      throw new Error(`Expected a property name at ${position}.`);
+      throw new ParseError("Expected a property name", position);
 
     this.reduce(frame);
 
@@ -1329,31 +1330,31 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const frame = this.frame;
 
     if(frame.kind == "object" || frame.kind == "block")
-      throw new Error(`The "{" at ${frame.start} is never closed.`);
+      throw new ParseError(`The "{" is never closed`, frame.start);
 
     if(frame.kind == "function" && !frame.concise)
-      throw new Error(`The function at ${frame.start} is never closed.`);
+      throw new ParseError("The function is never closed", frame.start);
 
     if(frame.kind == "call" || frame.kind == "group")
-      throw new Error(`The "(" at ${frame.start} is never closed.`);
+      throw new ParseError(`The "(" is never closed`, frame.start);
 
     if(frame.kind == "array" || frame.kind == "index")
-      throw new Error(`The "[" at ${frame.start} is never closed.`);
+      throw new ParseError(`The "[" is never closed`, frame.start);
 
     if(frame.kind == "pattern")
-      throw new Error(`The "${frame.shape == "object" ? "{" : frame.shape == "array" ? "[" : "("}" at ${frame.start} is never closed.`);
+      throw new ParseError(`The "${frame.shape == "object" ? "{" : frame.shape == "array" ? "[" : "("}" is never closed`, frame.start);
 
     // In body code, a root with nothing in it is just an empty statement.
     const empty = this.syntax == "body" && frame.kind == "root" && !frame.pending.length;
 
     if(frame.mode == "operand" && !empty)
-      throw new Error(`Expected an expression at ${position}.`);
+      throw new ParseError("Expected an expression", position);
 
     if(frame.mode == "property")
-      throw new Error(`Expected a property name at ${position}.`);
+      throw new ParseError("Expected a property name", position);
 
     if(frame.kind == "conditional")
-      throw new Error(`The "?" at ${frame.start} is missing its ":".`);
+      throw new ParseError(`The "?" is missing its ":"`, frame.start);
 
     this.reduce(frame);
   }
@@ -1481,7 +1482,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         // As in JavaScript: a declaration as an `if`'s whole branch, or a loop's whole body, would have
         // nothing to belong to.
         if(frame.kind == "if" || frame.kind == "loop")
-          throw new Error(`A declaration can't be an "if" branch or a loop's body on its own; put it in a block (at ${token.start}).`);
+          throw new ParseError(`A declaration can't be an "if" branch or a loop's body on its own; put it in a block`, token.start);
 
         this.pushDeclaration(token.name, token.start);
 
@@ -1549,7 +1550,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const { consequent, start, test } = frame;
 
     if(!test || !consequent)
-      throw new Error(`Expected a statement at ${position}.`);
+      throw new ParseError("Expected a statement", position);
 
     const end = (alternate ?? consequent).end;
 
@@ -1572,10 +1573,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.kind == "return") {
       if(frame.mode == "operand" && frame.pending.length)
-        throw new Error(`Expected an expression at ${position}.`);
+        throw new ParseError("Expected an expression", position);
 
       if(frame.mode == "property")
-        throw new Error(`Expected a property name at ${position}.`);
+        throw new ParseError("Expected a property name", position);
 
       this.reduce(frame);
       this.stack.pop();
@@ -1588,7 +1589,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         this.placeStatement({ type: "return", argument: value, ...span });
       } else if(keyword == "throw") {
         if(!value)
-          throw new Error(`"throw" needs a value (at ${start}).`);
+          throw new ParseError(`"throw" needs a value`, start);
 
         this.placeStatement({ type: "throw", argument: value, ...span });
       } else {
@@ -1630,10 +1631,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       // (R16). Anything else unfinished is an error.
       if(frame.kind == "loop") {
         if(frame.phase != "body")
-          throw new Error(`The "${frame.loop == "do" ? "do" : frame.loop == "while" ? "while" : "for"}" at ${frame.start} isn't finished.`);
+          throw new ParseError(`The "${frame.loop == "do" ? "do" : frame.loop == "while" ? "while" : "for"}" isn't finished`, frame.start);
 
         if(!frame.value && !frame.pending.length)
-          throw new Error(`Expected a statement at ${position}.`);
+          throw new ParseError("Expected a statement", position);
 
         this.endStatement(frame, position);
         continue;
@@ -1641,9 +1642,9 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
       if(frame.kind == "try") {
         if(frame.phase != "caught")
-          throw new Error(`The "try" at ${frame.start} needs a "catch" or a "finally".`);
+          throw new ParseError(`The "try" needs a "catch" or a "finally"`, frame.start);
 
-        this.closeTry(frame, null, position);
+        this.closeTry(frame, null);
         continue;
       }
 
@@ -1653,9 +1654,9 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       if(frame.phase == "else")
         this.closeIf(frame, null, position);
       else if(frame.phase == "test")
-        throw new Error(`The "if" at ${frame.start} is missing its ${frame.mode == "parenthesis" ? "condition" : '")"'}.`);
+        throw new ParseError(`The "if" is missing its ${frame.mode == "parenthesis" ? "condition" : '")"'}`, frame.start);
       else if(!frame.value && !frame.pending.length)
-        throw new Error(`Expected a statement at ${position}.`);
+        throw new ParseError("Expected a statement", position);
       else
         this.endStatement(frame, position);
     }
@@ -1666,17 +1667,17 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const { target } = frame;
 
     if(!target || frame.mode == "name")
-      throw new Error(`Expected a name at ${position}.`);
+      throw new ParseError("Expected a name", position);
 
     if(frame.mode == "operand" || frame.mode == "property")
-      throw new Error(`Expected an expression at ${position}.`);
+      throw new ParseError("Expected an expression", position);
 
     this.reduce(frame);
 
     const init = frame.mode == "operator" ? frame.value : null;
 
     if(!init && (frame.declaration == "const" || target.type != "identifier"))
-      throw new Error(`"${frame.declaration} ${target.source}" needs a value (at ${target.start}).`);
+      throw new ParseError(`"${frame.declaration} ${target.source}" needs a value`, target.start);
 
     const end = init?.end ?? target.end;
 
@@ -1709,7 +1710,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   private argument(frame: ScriptCallFrame, token: SourceSpan) {
     if(frame.mode != "operator" || !frame.value)
       throw frame.mode == "operand" && (frame.pending.length || frame.spread != null)
-        ? new Error(`Expected an expression at ${token.start}.`)
+        ? new ParseError("Expected an expression", token.start)
         : unexpectedToken(token);
 
     this.reduce(frame);
@@ -1726,10 +1727,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   private element(frame: ScriptArrayFrame, token: SourceSpan) {
     if(frame.mode != "operator" || !frame.value) {
       if(frame.spread != null)
-        throw new Error(`Expected an expression at ${token.start}.`);
+        throw new ParseError("Expected an expression", token.start);
 
       throw frame.mode == "operand" && !frame.pending.length
-        ? new Error(`Empty array slots aren't supported (at ${token.start}).`)
+        ? new ParseError("Empty array slots aren't supported", token.start)
         : unexpectedToken(token);
     }
 
@@ -1751,7 +1752,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.spread != null) {
       if(frame.mode != "operator" || !value)
-        throw new Error(`Expected an expression at ${token.start}.`);
+        throw new ParseError("Expected an expression", token.start);
 
       frame.properties.push(this.spreadOf(frame.spread, value));
       frame.spread = null;
@@ -1826,7 +1827,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
           .some(side => side.type == "logical" && (side.operator == "??") != (pending.operator == "??"));
 
         if(mixed)
-          throw new Error(`"??" can't be mixed with "&&" or "||" without brackets (at ${pending.left.start}).`);
+          throw new ParseError(`"??" can't be mixed with "&&" or "||" without brackets`, pending.left.start);
 
         return {
           type: "logical",
@@ -1857,7 +1858,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   private prefix(symbol: ScriptPrefixOperator, start: number) {
     // `new -A` isn't JavaScript: `new` takes a name or member chain (R16).
     if(this.frame.kind == "new")
-      throw new Error(`Unexpected "${symbol}" at ${start}.`);
+      throw new ParseError(`Unexpected "${symbol}"`, start);
 
     this.frame.pending.push({
       kind: "prefix",
@@ -1897,7 +1898,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const jump = keyword == "break" || keyword == "continue";
 
     if(jump && !this.inLoop())
-      throw new Error(`"${keyword}" only works inside a loop (at ${start}).`);
+      throw new ParseError(`"${keyword}" only works inside a loop`, start);
 
     this.stack.push({
       kind: "return",
@@ -1964,10 +1965,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   // The `;` after a `for`'s first or second part, each of which may be empty (R16).
   private loopPart(frame: ScriptLoopFrame, token: SourceSpan) {
     if(frame.mode == "operand" && frame.pending.length)
-      throw new Error(`Expected an expression at ${token.start}.`);
+      throw new ParseError("Expected an expression", token.start);
 
     if(frame.mode == "property")
-      throw new Error(`Expected a property name at ${token.start}.`);
+      throw new ParseError("Expected a property name", token.start);
 
     this.reduce(frame);
 
@@ -1987,20 +1988,20 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   // the loop), a `for`'s update (which may be empty), or what `for…in` or `for…of` loops over.
   private loopHead(frame: ScriptLoopFrame, token: SourceSpan) {
     if(frame.mode == "operand" && frame.pending.length)
-      throw new Error(`Expected an expression at ${token.start}.`);
+      throw new ParseError("Expected an expression", token.start);
 
     if(frame.mode == "property")
-      throw new Error(`Expected a property name at ${token.start}.`);
+      throw new ParseError("Expected a property name", token.start);
 
     if(frame.loop == "for" && frame.phase != "update")
-      throw new Error(`Expected ";" at ${token.start}.`);
+      throw new ParseError(`Expected ";"`, token.start);
 
     this.reduce(frame);
 
     const { value } = frame;
 
     if(!value && frame.loop != "for")
-      throw new Error(`Expected an expression at ${token.start}.`);
+      throw new ParseError("Expected an expression", token.start);
 
     if(frame.loop == "for")
       frame.update = value;
@@ -2024,7 +2025,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const span = { source: this.source.slice(start, end), start, end };
 
     if(!body)
-      throw new Error(`Expected a statement at ${end}.`);
+      throw new ParseError("Expected a statement", end);
 
     this.stack.pop();
 
@@ -2036,7 +2037,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       case "forIn":
       case "forOf":
         if(!binding || !right)
-          throw new Error(`Expected an expression at ${end}.`);
+          throw new ParseError("Expected an expression", end);
 
         this.placeStatement({ type: frame.loop, kind: binding.kind, target: binding.target, right, body, ...span });
 
@@ -2044,7 +2045,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       case "do":
       case "while":
         if(!test)
-          throw new Error(`Expected an expression at ${end}.`);
+          throw new ParseError("Expected an expression", end);
 
         this.placeStatement(frame.loop == "do" ? { type: "doWhile", body, test, ...span } : { type: "while", test, body, ...span });
 
@@ -2071,18 +2072,18 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       };
       frame.phase = "caught";
     } else if(frame.phase == "finalizer") {
-      this.closeTry(frame, statement, statement.end);
+      this.closeTry(frame, statement);
     } else {
       throw unexpectedToken(statement);
     }
   }
 
   // Finishes a `try`, which needs a catch, a finally or both, and places it as a statement.
-  private closeTry(frame: ScriptTryFrame, finalizer: ScriptBlock | null, position: number) {
+  private closeTry(frame: ScriptTryFrame, finalizer: ScriptBlock | null) {
     const { block, handler, start } = frame;
 
     if(!block || (!handler && !finalizer))
-      throw new Error(`The "try" at ${start} needs a "catch" or a "finally" (at ${position}).`);
+      throw new ParseError(`The "try" needs a "catch" or a "finally"`, start);
 
     const end = (finalizer ?? handler ?? block).end;
 
@@ -2137,7 +2138,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.mode == "operand" || frame.mode == "operator") {
       if(frame.mode == "operand" || !frame.value || !frame.target)
-        throw new Error(`Expected an expression at ${token.start}.`);
+        throw new ParseError("Expected an expression", token.start);
 
       this.reduce(frame);
 
@@ -2157,7 +2158,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(!item) {
       if(frame.restStart != null || frame.key)
-        throw new Error(`Expected a name at ${token.start}.`);
+        throw new ParseError("Expected a name", token.start);
 
       if(!closing) {
         if(frame.shape != "array")
@@ -2171,13 +2172,13 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(frame.restStart != null) {
       if(item.type == "patternDefault")
-        throw new Error(`A rest element can't have a default (at ${item.start}).`);
+        throw new ParseError("A rest element can't have a default", item.start);
 
       if(frame.shape == "object" && item.type != "identifier")
-        throw new Error(`The rest of an object pattern must be a name (at ${item.start}).`);
+        throw new ParseError("The rest of an object pattern must be a name", item.start);
 
       if(!closing)
-        throw new Error(`A rest element must be the last (at ${frame.restStart}).`);
+        throw new ParseError("A rest element must be the last", frame.restStart);
 
       frame.rest = item;
     } else if(frame.shape == "object") {
@@ -2255,7 +2256,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       const [param] = items;
 
       if(items.length != 1 || list.rest || !param || param.type == "patternDefault")
-        throw new Error(`A catch takes one name or pattern (at ${list.start}).`);
+        throw new ParseError("A catch takes one name or pattern", list.start);
 
       owner.param = param;
       owner.phase = "handler";
@@ -2267,28 +2268,28 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       throw unexpectedToken(token);
 
     if(list.rest)
-      throw new Error(`m-for's names can't have a rest (at ${list.rest.start}).`);
+      throw new ParseError("m-for's names can't have a rest", list.rest.start);
 
     const aliases: ScriptPattern[] = [];
 
     for(const item of items) {
       if(item.type == "patternDefault")
-        throw new Error(`m-for's names can't have defaults (at ${item.start}).`);
+        throw new ParseError("m-for's names can't have defaults", item.start);
 
       aliases.push(item);
     }
 
     if(!aliases.length)
-      throw new Error(`Expected a name at ${token.start}.`);
+      throw new ParseError("Expected a name", token.start);
 
     if(aliases.length > 3)
-      throw new Error(`m-for takes at most three names: value, key and index (at ${aliases[3]?.start ?? token.start}).`);
+      throw new ParseError("m-for takes at most three names: value, key and index", aliases[3]?.start ?? token.start);
 
     const names = new Set<string>();
 
     for(const name of aliases.flatMap(patternNames)) {
       if(names.has(name.name))
-        throw new Error(`"${name.name}" is already a name in this m-for (at ${name.start}).`);
+        throw new ParseError(`"${name.name}" is already a name in this m-for`, name.start);
 
       names.add(name.name);
     }
@@ -2322,10 +2323,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const verb = operator == "++" ? "increment" : "decrement";
 
     if(target.type != "identifier" && target.type != "member")
-      throw new Error(`Can't ${verb} "${target.source}" (at ${target.start}).`);
+      throw new ParseError(`Can't ${verb} "${target.source}"`, target.start);
 
     if(isOptionalChain(target))
-      throw new Error(`Can't ${verb} an optional chain, "${target.source}" (at ${target.start}).`);
+      throw new ParseError(`Can't ${verb} an optional chain, "${target.source}"`, target.start);
 
     return {
       type: "update",

@@ -8,6 +8,9 @@
     "#!": "./build/index.js",
     "#/index": null,
     "#/*": "./build/*.js",
+    "#compiler": "./build/compiler/index.js",
+    "#compiler/index": null,
+    "#compiler/*": "./build/compiler/*.js",
     "#core": "./build/core/index.js",
     "#core/index": null,
     "#core/*": "./build/core/*.js",
@@ -43,6 +46,15 @@
     "./*": {
       "types": "./build/*.d.ts",
       "default": "./build/*.js"
+    },
+    "./compiler": {
+      "types": "./build/utilities/compiler.d.ts",
+      "default": "./build/utilities/compiler.js"
+    },
+    "./compiler/index": null,
+    "./compiler/*": {
+      "types": "./build/compiler/*.d.ts",
+      "default": "./build/compiler/*.js"
     },
     "./core": {
       "types": "./build/core/index.d.ts",

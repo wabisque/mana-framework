@@ -99,7 +99,7 @@ export default class Renderer {
   static exec(nodes: readonly TemplateNode[], scope: RenderScope): Entity[];
   static exec(templateOrNodes: string | readonly TemplateNode[], scope: RenderScope, start = 0): Entity[] {
     const nodes = typeof templateOrNodes == "string"
-      ? TemplateParser.exec(templateOrNodes, start).nodes
+      ? TemplateParser.exec(templateOrNodes, { start }).nodes
       : templateOrNodes;
 
     return nodes.map(node => Renderer.node(node, scope, []));

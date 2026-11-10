@@ -21,6 +21,7 @@ import type {
 } from "#parser";
 import Cursor from "#parser/Cursor";
 import Lexer from "#parser/Lexer";
+import ParseError from "#parser/ParseError";
 import ScriptParser from "#parser/ScriptParser";
 
 export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
@@ -88,7 +89,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
       const match = cursor.check(/^(?<quote>['"])(?<value>(?:(?!\k<quote>)[^\\\n]|\\.)*)\k<quote>/);
 
       if(!match)
-        throw new Error(`Unclosed string at ${cursor.index}.`);
+        throw new ParseError("Unclosed string", cursor.index);
 
       const start = cursor.index;
       const source = match[0];
@@ -114,7 +115,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
       const end = scriptLiteralEnd(source, start);
 
       if(end < 0)
-        throw new Error(`Unclosed template literal at ${start}.`);
+        throw new ParseError("Unclosed template literal", start);
 
       const quasis: string[] = [];
       const expressions: ScriptNode[] = [];
@@ -256,7 +257,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
     const space = this.cursor.check(/^\s+/);
 
     if(!space)
-      throw new Error(`Unexpected "${this.cursor.source.slice(this.cursor.index, this.cursor.index + 1)}" at ${this.cursor.index}.`);
+      throw new ParseError(`Unexpected "${this.cursor.source.slice(this.cursor.index, this.cursor.index + 1)}"`, this.cursor.index);
 
     this.cursor.advance(space[0].length);
   }
@@ -268,7 +269,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
 
   protected finish() {
     if(this.terminator != null && !this.terminated())
-      throw new Error(`The value starting at ${this.start} is missing its closing ${this.terminator}.`);
+      throw new ParseError(`The value is missing its closing ${this.terminator}`, this.start);
   }
 
   private terminated() {

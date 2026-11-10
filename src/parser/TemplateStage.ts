@@ -3,9 +3,11 @@ import {
   assertTagParameters,
   branchDirective,
   directiveLabel,
+  parameterStart,
 } from "#internal/directive";
 import { isHTMLWhitespace } from "#internal/html";
 import type {
+  SourceSpan,
   TemplateConditional,
   TemplateEndTag,
   TemplateExtract,
@@ -16,11 +18,14 @@ import type {
   TemplateTagCap,
   TemplateTagHead,
 } from "#parser";
+import ParseError from "#parser/ParseError";
 import Stage from "#parser/Stage";
 
 export default class TemplateStage extends Stage<TemplateExtract> {
 
   private buffer: TemplateTagHead | null;
+  // Where the last token ended: the end of the template, once they're all in.
+  private reach;
   private readonly roots: TemplateNode[];
   private readonly source;
   private readonly stack: TemplateTag[];
@@ -37,6 +42,7 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     this.source = source;
     this.start = start;
     this.buffer = null;
+    this.reach = start;
     this.stack = [];
   }
 
@@ -44,9 +50,9 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     this.guard("append to");
 
     if(this.buffer)
-      throw new Error(`Unexpected content inside the <${this.buffer.startTag.tagName}> tag.`);
+      throw new ParseError(`Unexpected content inside the <${this.buffer.startTag.tagName}> tag`, node.start);
 
-    this.track(node.source);
+    this.track(node);
 
     this.children.push(node);
   }
@@ -55,9 +61,9 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     this.guard("cap");
 
     if(!this.buffer)
-      throw new Error(`Stray ">" at ${tagCap.start}.`);
+      throw new ParseError(`Stray ">"`, tagCap.start);
 
-    this.track(tagCap.source);
+    this.track(tagCap);
 
     const { startTag, parameters } = this.buffer;
 
@@ -76,7 +82,7 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     const owner = this.stack.at(-1);
 
     if(slot && startTag.kind == "artefact" && owner?.type != "component" && !(owner?.type == "artefact" && owner.startTag.name == "component"))
-      throw new Error(`<template ${slot.source.trim()}> at ${startTag.start} must be directly inside a component's tag.`);
+      throw new ParseError(`<template ${slot.source.trim()}> must be directly inside a component's tag`, startTag.start);
 
     // The lexer's kind decides which node this becomes.
     const tag: TemplateTag = {
@@ -109,12 +115,12 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     const tag = this.stack.at(-1);
 
     if(!tag)
-      throw new Error(`Unexpected </${endTag.tagName}> at ${endTag.start}.`);
+      throw new ParseError(`Unexpected </${endTag.tagName}>`, endTag.start);
 
     if(tag.startTag.tagName != endTag.tagName)
-      throw new Error(`Expected </${tag.startTag.tagName}> but found </${endTag.tagName}> at ${endTag.start}.`);
+      throw new ParseError(`Expected </${tag.startTag.tagName}> but found </${endTag.tagName}>`, endTag.start);
 
-    this.track(endTag.source);
+    this.track(endTag);
 
     tag.endTag = endTag;
 
@@ -125,9 +131,9 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     this.guard("open");
 
     if(this.buffer)
-      throw new Error(`<${startTag.tagName}> at ${startTag.start} starts inside another tag.`);
+      throw new ParseError(`<${startTag.tagName}> starts inside another tag`, startTag.start);
 
-    this.track(startTag.source);
+    this.track(startTag);
 
     this.buffer = {
       startTag,
@@ -143,25 +149,26 @@ export default class TemplateStage extends Stage<TemplateExtract> {
         ? `Attribute "${parameter.key}"`
         : `Directive "${directiveLabel(parameter.name)}"`;
 
-      throw new Error(`${label} at ${parameter.start} is outside a tag.`);
+      throw new ParseError(`${label} is outside a tag`, parameterStart(parameter));
     }
 
-    this.track(parameter.source);
+    this.track(parameter);
 
     this.buffer.parameters.push(parameter);
   }
 
   protected conclude() {
     if(this.buffer)
-      throw new Error(`<${this.buffer.startTag.tagName}> at ${this.buffer.startTag.start} is missing its ">".`);
+      throw new ParseError(`<${this.buffer.startTag.tagName}> is missing its ">"`, this.buffer.startTag.start);
 
     const open = this.stack.at(-1);
 
     if(open)
-      throw new Error(`<${open.startTag.tagName}> at ${open.startTag.start} is never closed.`);
+      throw new ParseError(`<${open.startTag.tagName}> is never closed`, open.startTag.start);
 
-    // A template runs to the end of its source.
-    const end = this.source.length;
+    // A template runs to the end of its last token: the end of its source, or, when a terminator ends
+    // it, just before its end tag (TemplateLexer).
+    const end = this.reach;
 
     return {
       nodes: this.group(this.roots),
@@ -200,7 +207,7 @@ export default class TemplateStage extends Stage<TemplateExtract> {
 
       if(directive?.name == "elseIf" || directive?.name == "else") {
         if(!chain)
-          throw new Error(`${directiveLabel(directive.name)} at ${directive.start} doesn't follow an m-if or m-else-if.`);
+          throw new ParseError(`${directiveLabel(directive.name)} doesn't follow an m-if or m-else-if`, parameterStart(directive));
 
         gap = [];
 
@@ -235,10 +242,12 @@ export default class TemplateStage extends Stage<TemplateExtract> {
     return grouped;
   }
 
-  private track(source: string) {
+  private track(span: SourceSpan) {
     for(const tag of this.stack) {
-      tag.source += source;
-      tag.end += source.length;
+      tag.source += span.source;
+      tag.end += span.source.length;
     }
+
+    this.reach = span.end;
   }
 }

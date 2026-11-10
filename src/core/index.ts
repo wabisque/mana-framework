@@ -31,6 +31,9 @@ export interface Component {
   props?: ComponentPropDefinitionMap;
   // Whether the parameters on the component's tag that aren't props pass on to its root (C10). On by default.
   inheritAttrs?: boolean;
+  // The attribute marking the elements its template makes, for its scoped styles (F3), as the compiler
+  // gives it: `data-m-1a2b3c4d`. A child component's root elements get it too.
+  mark?: string;
   // Runs once per instance, with its props and context, and returns what the template can use (R1).
   // Written as a method so a component from defineComponent(), whose setup() takes its own props and
   // events types, still fits.

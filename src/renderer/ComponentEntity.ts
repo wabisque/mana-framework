@@ -114,8 +114,9 @@ export default class ComponentEntity extends TagEntity {
       }
     };
 
-    // Which slots have content, for `slots` in setup() and `$slots` in the template.
-    const slots = componentSlots(usage, "environment" in scope ? scope : null);
+    // Which slots have content, for `slots` in setup() and `$slots` in the template. It's written inside the
+    // tag, so it isn't at any template's root (F3).
+    const slots = componentSlots(usage, "environment" in scope ? { ...scope, rootMarks: [] } : null);
     const given = Object.freeze(Object.fromEntries([...slots.keys()].map(name => [name, true])));
 
     // What passes on to the root, unless the component sets `inheritAttrs: false`; `$attrs` has it either way.
@@ -142,6 +143,11 @@ export default class ComponentEntity extends TagEntity {
       slots,
       // A component used inside an <svg> renders SVG (R13).
       svg: "environment" in scope && scope.svg === true,
+      // Its elements carry its mark, and its root elements the marks of the template its tag is in, with
+      // those that template's root carries when the tag is at it: a page under <RouterView> gets its
+      // layout's (F3). Whatever its inheritAttrs, and however many roots it has.
+      marks: definition.mark ? [definition.mark] : [],
+      rootMarks: "environment" in scope ? [...scope.marks ?? [], ...scope.rootMarks ?? []] : [],
     }, definition.inheritAttrs === false ? [] : passed, tag)));
 
     // `ref="name"` on its tag gives its public instance to the component whose template the tag is in.

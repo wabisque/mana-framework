@@ -39,6 +39,8 @@ export default class ElementEntity extends TagEntity {
   // what the component's tag passes on (C10), evaluated where that tag was written.
   // Inside an `<svg>` (and for `<svg>` itself), the element and its children are SVG elements, created
   // in the SVG namespace under their name as written (R13); `<foreignObject>`'s children are HTML again.
+  // It carries its component's mark for scoped styles, and at a component's root the marks of the
+  // component whose tag that is (F3); its children carry only their component's.
   constructor(name: string, scope: RenderScope, usage: TagUsage, inherited: readonly InheritedParameters[] = []) {
     super();
 
@@ -51,6 +53,9 @@ export default class ElementEntity extends TagEntity {
     this.effects = [];
     this.listeners = new AbortController();
     this.observers = [];
+
+    for(const mark of [...scope.marks ?? [], ...scope.rootMarks ?? []])
+      this.root.setAttribute(mark, "");
 
     const groups = [{ parameters: usage.parameters, scope }, ...inherited];
     const select = !svg && name == "select";
@@ -67,7 +72,9 @@ export default class ElementEntity extends TagEntity {
       }
     }
 
-    this.children = Renderer.exec(usage.children, inside == (scope.svg === true) ? scope : { ...scope, svg: inside });
+    this.children = Renderer.exec(usage.children, inside == (scope.svg === true) && !scope.rootMarks?.length
+      ? scope
+      : { ...scope, svg: inside, rootMarks: [] });
 
     for(const child of this.children)
       child.mount(this.root);

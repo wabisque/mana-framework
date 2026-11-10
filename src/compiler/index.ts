@@ -1,5 +1,6 @@
 import type {
   FileExtract,
+  FileScript,
   SourcePoint,
 } from "#parser";
 
@@ -15,9 +16,18 @@ export interface CompilePoint extends SourcePoint {
   file: string;
 }
 
-// A `.mana` file, compiled (F1, F2): its path, and its blocks — the template, checked by parsing it where
-// it is and shipped as its text (`template.source`); the script, if it has one; the styles. What a tool
-// makes of them (a module, its CSS) comes with steps 2 and 3.
-export interface CompiledFile extends FileExtract {
+// A `.mana` file, compiled: what each of its blocks ships as, and the file as it was read.
+export interface CompiledFile {
   file: string;
+  // The attribute marking the component's elements (F3) — `data-m-` and a hash of its path — when one of
+  // its styles is scoped; null otherwise. Its definition carries it as `mark`.
+  mark: string | null;
+  // The template's text, checked where it is in the file and shipped as it's written (F2).
+  template: string;
+  // The script, as written, if the file has one.
+  script: FileScript | null;
+  // Each style's CSS, in order: a scoped one rewritten to reach only the component's elements (F3).
+  styles: string[];
+  // The file as read: each block, and where it is.
+  extract: FileExtract;
 }

@@ -148,6 +148,8 @@ export interface RenderScope {
   environment: Environment;        // where the template's expressions look up names: setup()'s bindings
   globals: ComponentRegistry;      // the app-wide ones
   loop?: boolean;                  // whether this is inside an m-for row: a ref here holds a list (C17)
+  marks?: readonly string[];       // the attributes each element here gets: its component's mark (F3)
+  rootMarks?: readonly string[];   // and, at the template's root only, the marks of the component whose tag it's at
   refs?: TemplateRefs;             // what `ref="name"` fills: the owning component's template refs (C17)
   slots: SlotMap;                  // the content the owning component's tag gave it, by slot name (C9)
   svg?: boolean;                   // whether this part of the template is inside an <svg> (R13)

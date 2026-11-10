@@ -22,7 +22,8 @@ export default class TeleportEntity extends ArtefactEntity {
     super();
 
     this.anchor = document.createComment("teleport");
-    this.children = Renderer.exec(node.children, scope);
+    // What it moves elsewhere in the page isn't at any template's root, whatever the Teleport's place (F3).
+    this.children = Renderer.exec(node.children, { ...scope, rootMarks: [] });
     this.target = { to: undefined, disabled: false };
 
     const to = findAttributeParameter(node, "to");

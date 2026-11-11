@@ -1,8 +1,10 @@
 import type {
   CompiledFile,
   CompileOptions,
+  FilePart,
 } from "#compiler";
 import { CompileError } from "#compiler";
+import { lineAndColumn } from "#internal/source";
 import { scopeStyle } from "#internal/style";
 import { FileParser, ParseError } from "#parser";
 
@@ -55,4 +57,57 @@ export function fileMark(file: string) {
   }
 
   return `data-m-${hash.toString(16).padStart(8, "0")}`;
+}
+
+// The module a `.mana` file becomes (F5, F9): its script's definition, with its template and mark. The
+// script and each style are modules of their own, named by a query on the file (filePart()), imported
+// by its name, so Vite and Node find them beside it alike.
+export function componentModule(compiled: CompiledFile) {
+  const name = compiled.file.replaceAll("\\", "/").split("/").at(-1) ?? compiled.file;
+  const script = compiled.script ? `./${name}?mana&type=script&lang.${compiled.script.lang}` : null;
+  const imports = [
+    ...script ? [`import definition from ${JSON.stringify(script)};`] : [],
+    ...compiled.styles.map((_, index) => `import ${JSON.stringify(`./${name}?mana&type=style&index=${index}&lang.css`)};`),
+  ];
+  const lines = [
+    ...imports,
+    ...imports.length ? [""] : [],
+    "export default {",
+    ...script ? ["  ...definition,"] : [],
+    `  template: ${JSON.stringify(compiled.template)},`,
+    ...compiled.mark ? [`  mark: ${JSON.stringify(compiled.mark)},`] : [],
+    "};",
+    "",
+  ];
+
+  return lines.join("\n");
+}
+
+// Which part of a `.mana` file a module's query names, or null for the file itself.
+export function filePart(query: string): FilePart | null {
+  const parameters = new URLSearchParams(query);
+
+  if(!parameters.has("mana"))
+    return null;
+
+  if(parameters.get("type") == "script")
+    return { type: "script" };
+
+  const index = Number(parameters.get("index"));
+
+  return parameters.get("type") == "style" && Number.isInteger(index) && index >= 0
+    ? { type: "style", index }
+    : null;
+}
+
+// A part's text, as its module: blank lines first, so its lines are the file's, and a mistake in it is
+// reported on the line it's on in the file. Null if the file hasn't that part.
+export function partSource(compiled: CompiledFile, part: FilePart) {
+  const block = part.type == "script" ? compiled.script : compiled.extract.styles[part.index];
+  const text = part.type == "script" ? compiled.script?.source : compiled.styles[part.index];
+
+  if(!block || text == null)
+    return null;
+
+  return "\n".repeat(lineAndColumn(compiled.extract.source, block.start).line - 1) + text;
 }

@@ -31,3 +31,23 @@ export interface CompiledFile {
   // The file as read: each block, and where it is.
   extract: FileExtract;
 }
+
+// A part of a `.mana` file served as a module of its own (F5, F9), named by its query: its script
+// (`Card.mana?mana&type=script&lang.ts`) or one of its styles (`Card.mana?mana&type=style&index=0&lang.css`).
+export type FilePart = { type: "script" } | { type: "style"; index: number };
+
+// The Vite plugin (F5), as a plain object Vite takes as its own: Mana doesn't depend on Vite.
+export interface ManaVitePlugin {
+  name: string;
+  enforce: "pre";
+  configResolved(config: { root: string }): void;
+  transform(code: string, id: string): string | null;
+  handleHotUpdate<TModule extends { id: string | null }>(context: ManaHotUpdate<TModule>): Promise<TModule[] | undefined>;
+}
+
+// What Vite tells the plugin when a file is saved: which, its new text, and the modules made from it.
+export interface ManaHotUpdate<TModule extends { id: string | null }> {
+  file: string;
+  modules: TModule[];
+  read(): string | Promise<string>;
+}

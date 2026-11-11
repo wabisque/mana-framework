@@ -74,6 +74,45 @@ check("anything between blocks but space and comments", message("<template><p></
 check("a block without its end tag", message("<template><p></p></template>\n<style>\np {}") == "src/Card.mana:2:1: The <style> block is missing its </style>." && message("<template>\n  <p>Hi</p>\n") == "src/Card.mana:1:11: The template is missing its closing </template>.", message("<template>\n  <p>Hi</p>\n"));
 check("an unclosed comment", message("<!-- note\n<template></template>") == "src/Card.mana:1:1: Unclosed comment.");
 
+// ---------- Modules, for Vite and Node (F5, F9) ----------
+const { componentModule, filePart, partSource } = await import("@ighx/mana/compiler");
+check("a file's module: its script's definition, with its template and mark; its styles imported by name", componentModule(compiled) == [
+  'import definition from "./Card.mana?mana&type=script&lang.ts";',
+  'import "./Card.mana?mana&type=style&index=0&lang.css";',
+  'import "./Card.mana?mana&type=style&index=1&lang.css";',
+  "",
+  "export default {",
+  "  ...definition,",
+  `  template: ${JSON.stringify(compiled.template)},`,
+  `  mark: "${compiled.mark}",`,
+  "};",
+  "",
+].join("\n"), componentModule(compiled));
+check("…a template alone: no script, no styles, no mark", componentModule(compile("<template><p>Hi</p></template>", { file: "src\\Plain.mana" })) == 'export default {\n  template: "<p>Hi</p>",\n};\n');
+check("…a JavaScript script is lang.js", componentModule(compile("<template><p></p></template><script>export default {};</script>", { file: "a/Js.mana" })).startsWith('import definition from "./Js.mana?mana&type=script&lang.js";'));
+check("a part's query: the script, a style, or nothing", JSON.stringify(filePart("mana&type=script&lang.ts")) == '{"type":"script"}' && JSON.stringify(filePart("import&mana&type=style&index=1&lang.css")) == '{"type":"style","index":1}' && filePart("") === null && filePart("type=script") === null && filePart("mana&type=style&index=x") === null && filePart("mana&type=other") === null);
+check("a part's text: its lines the file's, blank lines first", partSource(compiled, { type: "script" }) == "\n" + compiled.script.source && partSource(compiled, { type: "style", index: 1 }) == "\n".repeat(card.slice(0, compiled.extract.styles[1].start).split("\n").length - 1) + compiled.styles[1] && partSource(compiled, { type: "style", index: 5 }) === null && partSource(compile("<template><p></p></template>", { file: "b.mana" }), { type: "script" }) === null);
+
+// ---------- The Vite plugin (F5, F6) ----------
+const { mana } = await import("@ighx/mana/vite");
+const { fileMark: markOf } = await import("#internal/compiler");
+const plugin = mana();
+plugin.configResolved({ root: "/work/ledger" });
+const at = "/work/ledger/src/components/Card.mana";
+check("the plugin: named, run before Vite's own", plugin.name == "mana" && plugin.enforce == "pre");
+check("…a file becomes its module, its mark from its path from the root", plugin.transform(card, at) == componentModule(compile(card, { file: "src/components/Card.mana" })) && plugin.transform(card, at).includes(markOf("src/components/Card.mana")));
+check("…each part, which Vite reads as the file, becomes its text", plugin.transform(card, `${at}?import&mana&type=script&lang.ts`) == partSource(compiled, { type: "script" }) && plugin.transform(card, `${at}?mana&type=style&index=1&lang.css`).includes(`h2[${markOf("src/components/Card.mana")}]`));
+check("…anything else is left to Vite", plugin.transform("export {}", "/work/ledger/src/main.ts") === null);
+let viteError = null;
+try { plugin.transform("<template>\n  <p></b>\n</template>", "/work/ledger/src/Broken.mana"); } catch(error) { viteError = error; }
+check("…a mistake, as Vite shows it: the message, the file's id, and where", viteError?.message == "src/Broken.mana:2:6: Expected </p> but found </b>." && viteError.id == "/work/ledger/src/Broken.mana" && JSON.stringify(viteError.loc) == '{"file":"/work/ledger/src/Broken.mana","line":2,"column":6}', viteError?.message);
+const modules = [{ id: at }, { id: `${at}?mana&type=script&lang.ts` }, { id: `${at}?mana&type=style&index=0&lang.css` }, { id: `${at}?mana&type=style&index=1&lang.css` }, { id: null }];
+const update = text => plugin.handleHotUpdate({ file: at, modules, read: () => text });
+check("saving with only a style changed: its style modules update in place (F6)", (await update(card.replace("margin: 0", "margin: 4px")))?.map(module => module.id).join() == `${at}?mana&type=style&index=0&lang.css,${at}?mana&type=style&index=1&lang.css`);
+check("…anything else: the page reloads", await update(card.replace("<h2>", "<h3>").replace("</h2>", "</h3>")) === undefined && await update(card.replace("Card", "Tile")) === undefined);
+check("…a mistake: the page reloads, and shows it", await update("<template><p></b></template>") === undefined);
+check("…another kind of file is left to Vite", await plugin.handleHotUpdate({ file: "/work/ledger/src/main.ts", modules, read: () => "" }) === undefined);
+
 // ---------- Native tags, without a DOM (C1, revised) ----------
 check("HTML's tags are a list: today's and the obsolete ones browsers keep", ["section", "search", "selectedcontent", "h6", "center", "marquee", "tt", "template"].every(isHTMLTag));
 check("…not unknown ones, custom names or components", !["blink", "keygen", "logo", "text-field", "Button", "fencedframe", "svg"].some(isHTMLTag));

@@ -5,6 +5,12 @@ export type {
   CompiledFile,
   CompileOptions,
   CompilePoint,
+  FilePart,
 } from "#compiler";
 export { CompileError } from "#compiler";
-export { compile } from "#internal/compiler";
+export {
+  compile,
+  componentModule,
+  filePart,
+  partSource,
+} from "#internal/compiler";

@@ -1,0 +1,378 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Mana",
+  "scopeName": "source.mana",
+  "comment": "A .mana file (F1): one <template>, at most one <script> and any number of <style> blocks, with only whitespace and comments between them. The template is read as Mana's template parser reads it; the script is TypeScript (or JavaScript without lang), and the styles are CSS, each highlighted by VS Code's own grammar for that language.",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#template-block" },
+    { "include": "#script-block-ts" },
+    { "include": "#script-block-js" },
+    { "include": "#style-block" }
+  ],
+  "repository": {
+    "comment": {
+      "comment": "<!-- … -->, between blocks and in a template.",
+      "begin": "<!--",
+      "end": "-->",
+      "name": "comment.block.html",
+      "beginCaptures": { "0": { "name": "punctuation.definition.comment.html" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.comment.html" } }
+    },
+    "template-block": {
+      "comment": "The file's <template>. It ends at the </template> that closes it: a <template> inside it opens and closes in #nested-template, so its end tag isn't taken for this one's.",
+      "begin": "(<)(template)(?![\\w-])",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.template.html" }
+      },
+      "end": "(</)(template)\\s*(>)",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.template.html" },
+        "3": { "name": "punctuation.definition.tag.end.html" }
+      },
+      "name": "meta.block.template.mana",
+      "patterns": [
+        { "include": "#block-start-tag-rest" },
+        {
+          "comment": "What the template holds, from after its start tag's > up to its end tag.",
+          "begin": "(?<=>)",
+          "end": "(?=</template\\s*>)",
+          "contentName": "text.html.mana",
+          "patterns": [{ "include": "#template-content" }]
+        }
+      ]
+    },
+    "script-block-ts": {
+      "comment": "<script lang=\"ts\">: TypeScript, by VS Code's TypeScript grammar.",
+      "begin": "(<)(script)(?=[^>]*\\blang\\s*=\\s*([\"'])ts\\3)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.script.html" }
+      },
+      "end": "(</)(script)\\s*(>)",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.script.html" },
+        "3": { "name": "punctuation.definition.tag.end.html" }
+      },
+      "name": "meta.block.script.mana",
+      "patterns": [
+        { "include": "#block-start-tag-rest" },
+        {
+          "begin": "(?<=>)",
+          "end": "(?=</script\\s*>)",
+          "contentName": "source.ts",
+          "patterns": [{ "include": "source.ts" }]
+        }
+      ]
+    },
+    "script-block-js": {
+      "comment": "<script> with no lang: JavaScript.",
+      "begin": "(<)(script)(?![\\w-])",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.script.html" }
+      },
+      "end": "(</)(script)\\s*(>)",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.script.html" },
+        "3": { "name": "punctuation.definition.tag.end.html" }
+      },
+      "name": "meta.block.script.mana",
+      "patterns": [
+        { "include": "#block-start-tag-rest" },
+        {
+          "begin": "(?<=>)",
+          "end": "(?=</script\\s*>)",
+          "contentName": "source.js",
+          "patterns": [{ "include": "source.js" }]
+        }
+      ]
+    },
+    "style-block": {
+      "comment": "<style> or <style scoped>: CSS.",
+      "begin": "(<)(style)(?![\\w-])",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.style.html" }
+      },
+      "end": "(</)(style)\\s*(>)",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.style.html" },
+        "3": { "name": "punctuation.definition.tag.end.html" }
+      },
+      "name": "meta.block.style.mana",
+      "patterns": [
+        { "include": "#block-start-tag-rest" },
+        {
+          "begin": "(?<=>)",
+          "end": "(?=</style\\s*>)",
+          "contentName": "source.css",
+          "patterns": [{ "include": "source.css" }]
+        }
+      ]
+    },
+    "block-start-tag-rest": {
+      "comment": "A block's start tag after its name: plain attributes (lang=\"ts\", scoped), up to its >.",
+      "begin": "\\G",
+      "end": ">",
+      "endCaptures": { "0": { "name": "punctuation.definition.tag.end.html" } },
+      "patterns": [{ "include": "#plain-attribute" }]
+    },
+    "template-content": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#interpolation" },
+        { "include": "#nested-template" },
+        { "include": "#end-tag" },
+        { "include": "#start-tag" },
+        { "include": "#entity" }
+      ]
+    },
+    "interpolation": {
+      "comment": "{{ expression }}: the expression is TypeScript as far as colours go (Mana reads its own subset of it).",
+      "begin": "\\{\\{",
+      "end": "\\}\\}",
+      "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.mana" } },
+      "endCaptures": { "0": { "name": "punctuation.section.embedded.end.mana" } },
+      "name": "meta.interpolation.mana",
+      "contentName": "source.ts.embedded.mana",
+      "patterns": [
+        { "include": "#entity" },
+        { "include": "source.ts#expression" }
+      ]
+    },
+    "nested-template": {
+      "comment": "A lowercase <template> inside the template, opened and closed as a pair, as Mana's lexer counts them. <Template>, Mana's own, is an ordinary tag.",
+      "begin": "(<)(template)(?![\\w-])",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.html" }
+      },
+      "end": "(</)(template)\\s*(>)",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "entity.name.tag.html" },
+        "3": { "name": "punctuation.definition.tag.end.html" }
+      },
+      "patterns": [
+        {
+          "begin": "\\G",
+          "end": "/?>",
+          "endCaptures": { "0": { "name": "punctuation.definition.tag.end.html" } },
+          "patterns": [{ "include": "#attributes" }]
+        },
+        { "include": "#template-content" }
+      ]
+    },
+    "start-tag": {
+      "comment": "<tag …> or <tag … />. A name with a capital or a dash is a component (or one of Mana's own, like <Teleport>); the rest are HTML's elements.",
+      "begin": "(<)(?:([A-Z][A-Za-z\\d]*|[a-z][a-z\\d]*(?:-[a-z\\d]+)+)|([a-z][a-z\\d]*))(?=[\\s/>]|$)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "support.class.component.mana" },
+        "3": { "name": "entity.name.tag.html" }
+      },
+      "end": "/?>",
+      "endCaptures": { "0": { "name": "punctuation.definition.tag.end.html" } },
+      "name": "meta.tag.start.mana",
+      "patterns": [{ "include": "#attributes" }]
+    },
+    "end-tag": {
+      "begin": "(</)(?:([A-Z][A-Za-z\\d]*|[a-z][a-z\\d]*(?:-[a-z\\d]+)+)|([a-z][a-z\\d]*))",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.tag.begin.html" },
+        "2": { "name": "support.class.component.mana" },
+        "3": { "name": "entity.name.tag.html" }
+      },
+      "end": ">",
+      "endCaptures": { "0": { "name": "punctuation.definition.tag.end.html" } },
+      "name": "meta.tag.end.mana"
+    },
+    "attributes": {
+      "comment": "A tag's attributes. Directives come first, since a plain attribute's name would match them too.",
+      "patterns": [
+        { "include": "#control-directive" },
+        { "include": "#event-directive" },
+        { "include": "#directive" },
+        { "include": "#plain-attribute" }
+      ]
+    },
+    "control-directive": {
+      "comment": "m-if, m-else-if, m-else and m-for: they decide whether and how often the tag renders, so they read as keywords.",
+      "begin": "(?:(m-(?:if|else-if|else))|(m-for))(?![\\w$-])",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.conditional.mana" },
+        "2": { "name": "keyword.control.loop.mana" }
+      },
+      "end": "(?=\\s|/?>)",
+      "name": "meta.attribute.directive.mana",
+      "patterns": [{ "include": "#directive-tail" }]
+    },
+    "event-directive": {
+      "comment": "@event or m-on:event, with its modifiers. Its value may be statements, not just an expression.",
+      "begin": "(?:(@)|(m-on)(:))(?:([A-Za-z$_][\\w$]*(?:-[\\w$]+)*)|(?=\\[))",
+      "beginCaptures": {
+        "1": { "name": "entity.other.attribute-name.shorthand.event.mana" },
+        "2": { "name": "entity.other.attribute-name.directive.mana" },
+        "3": { "name": "entity.other.attribute-name.separator.mana" },
+        "4": { "name": "entity.other.attribute-name.argument.mana" }
+      },
+      "end": "(?=\\s|/?>)",
+      "name": "meta.attribute.directive.event.mana",
+      "patterns": [
+        { "include": "#dynamic-argument" },
+        { "include": "#modifier" },
+        { "include": "#equals" },
+        { "include": "#statements-value" }
+      ]
+    },
+    "directive": {
+      "comment": ":name (m-bind), #name (m-slot), or m-name with an optional :argument — m-model, m-show, m-html, m-bind:x, m-slot:x and custom ones.",
+      "begin": "(?:([:#])|(m-[A-Za-z$][\\w$]*(?:-[\\w$]+)*)(?:(:)|(?=[.=\\s/>]|$)))([A-Za-z$_][\\w$]*(?:-[\\w$]+)*)?",
+      "beginCaptures": {
+        "1": { "name": "entity.other.attribute-name.shorthand.mana" },
+        "2": { "name": "entity.other.attribute-name.directive.mana" },
+        "3": { "name": "entity.other.attribute-name.separator.mana" },
+        "4": { "name": "entity.other.attribute-name.argument.mana" }
+      },
+      "end": "(?=\\s|/?>)",
+      "name": "meta.attribute.directive.mana",
+      "patterns": [{ "include": "#directive-tail" }]
+    },
+    "directive-tail": {
+      "comment": "What follows a directive's name: a dynamic [argument], .modifiers, and = with its value.",
+      "patterns": [
+        { "include": "#dynamic-argument" },
+        { "include": "#modifier" },
+        { "include": "#equals" },
+        { "include": "#expression-value" }
+      ]
+    },
+    "dynamic-argument": {
+      "comment": ":[expression], the argument worked out when it renders.",
+      "begin": "\\[",
+      "end": "\\]",
+      "beginCaptures": { "0": { "name": "punctuation.definition.argument.begin.mana" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.argument.end.mana" } },
+      "contentName": "source.ts.embedded.mana",
+      "patterns": [{ "include": "source.ts#expression" }]
+    },
+    "modifier": {
+      "match": "(\\.)([^\\s\"'`=/>.\\[]+)",
+      "captures": {
+        "1": { "name": "punctuation.separator.modifier.mana" },
+        "2": { "name": "storage.modifier.mana" }
+      }
+    },
+    "equals": {
+      "match": "=",
+      "name": "punctuation.separator.key-value.html"
+    },
+    "expression-value": {
+      "comment": "A directive's value, in double, single or back quotes: an expression, coloured as TypeScript rather than as a string.",
+      "patterns": [
+        {
+          "begin": "\"",
+          "end": "\"",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.html" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.html" } },
+          "contentName": "source.ts.embedded.mana",
+          "patterns": [{ "include": "#entity" }, { "include": "source.ts#expression" }]
+        },
+        {
+          "begin": "'",
+          "end": "'",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.html" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.html" } },
+          "contentName": "source.ts.embedded.mana",
+          "patterns": [{ "include": "#entity" }, { "include": "source.ts#expression" }]
+        },
+        {
+          "begin": "`",
+          "end": "`",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.html" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.html" } },
+          "contentName": "source.ts.embedded.mana",
+          "patterns": [{ "include": "#entity" }, { "include": "source.ts#expression" }]
+        }
+      ]
+    },
+    "statements-value": {
+      "comment": "An event directive's value, which may be statements (count++; save()).",
+      "patterns": [
+        {
+          "begin": "\"",
+          "end": "\"",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.html" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.html" } },
+          "contentName": "source.ts.embedded.mana",
+          "patterns": [{ "include": "#entity" }, { "include": "source.ts" }]
+        },
+        {
+          "begin": "'",
+          "end": "'",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.html" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.html" } },
+          "contentName": "source.ts.embedded.mana",
+          "patterns": [{ "include": "#entity" }, { "include": "source.ts" }]
+        },
+        {
+          "begin": "`",
+          "end": "`",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.html" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.html" } },
+          "contentName": "source.ts.embedded.mana",
+          "patterns": [{ "include": "#entity" }, { "include": "source.ts" }]
+        }
+      ]
+    },
+    "plain-attribute": {
+      "comment": "An ordinary attribute, its value a string.",
+      "begin": "[^\\s\"'`=/>]+",
+      "beginCaptures": { "0": { "name": "entity.other.attribute-name.html" } },
+      "end": "(?=\\s|/?>)",
+      "name": "meta.attribute.mana",
+      "patterns": [
+        { "include": "#equals" },
+        {
+          "begin": "\"",
+          "end": "\"",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.html" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.html" } },
+          "name": "string.quoted.double.html",
+          "patterns": [{ "include": "#entity" }]
+        },
+        {
+          "begin": "'",
+          "end": "'",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.html" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.html" } },
+          "name": "string.quoted.single.html",
+          "patterns": [{ "include": "#entity" }]
+        },
+        {
+          "begin": "`",
+          "end": "`",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.html" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.html" } },
+          "name": "string.quoted.other.html",
+          "patterns": [{ "include": "#entity" }]
+        }
+      ]
+    },
+    "entity": {
+      "comment": "A character reference: &amp;, &#169;, &#x2014;.",
+      "match": "(&)(?:[A-Za-z][A-Za-z\\d]*|#\\d+|#[xX][\\da-fA-F]+)(;)",
+      "name": "constant.character.entity.html",
+      "captures": {
+        "1": { "name": "punctuation.definition.entity.html" },
+        "2": { "name": "punctuation.definition.entity.html" }
+      }
+    }
+  }
+}

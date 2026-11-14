@@ -1,0 +1,48 @@
+{
+  "name": "mana",
+  "displayName": "Mana",
+  "description": "Highlighting for Mana's single-file components (.mana files)",
+  "version": "0.1.0",
+  "publisher": "ighx",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "mana",
+        "aliases": [
+          "Mana",
+          "mana"
+        ],
+        "extensions": [
+          ".mana"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "mana",
+        "scopeName": "source.mana",
+        "path": "./syntaxes/mana.tmLanguage.json",
+        "embeddedLanguages": {
+          "text.html.mana": "html",
+          "source.ts": "typescript",
+          "source.ts.embedded.mana": "typescript",
+          "source.js": "javascript",
+          "source.css": "css"
+        }
+      }
+    ]
+  }
+}

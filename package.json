@@ -9,8 +9,6 @@
   },
   "imports": {
     "#!": "./build/index.js",
-    "#/index": null,
-    "#/*": "./build/*.js",
     "#compiler": "./build/compiler/index.js",
     "#compiler/index": null,
     "#compiler/*": "./build/compiler/*.js",
@@ -146,7 +144,7 @@
     "test": "node --test \"tests/**/*.test.mjs\""
   },
   "engines": {
-    "node": ">=25.6.0"
+    "node": ">=22"
   },
   "repository": {
     "type": "git",

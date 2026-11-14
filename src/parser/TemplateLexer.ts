@@ -177,7 +177,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         : standard;
       // The argument stays as written: `:aria-busy` binds aria-busy, and `:viewBox` can't be told apart
       // from a camelCased `:view-box` once normalised. Props can normalise when they're matched (C2).
-      const argument = standard?.groups?.argument ?? null;
+      const argument = standard?.groups?.aliasArgument ?? standard?.groups?.argument ?? null;
       const modifiers: TemplateDirectiveModifiers = Object.fromEntries(
         (tail?.groups?.modifiers ?? "")
           .split(".")
@@ -240,7 +240,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
         return null;
 
       const match = cursor.check(
-        /^\s+(?<key>[^"'`=/>\s]+)(?:\s*=\s*(?:(?<unquoted>[^"'`=/>\s]+)|"(?<value>[^"]*)"|'(?<value>[^']*)'|`(?<value>[^`]*)`))?/
+        /^\s+(?<key>[^"'`=/>\s]+)(?:\s*=\s*(?:(?<unquoted>[^"'`=/>\s]+)|"(?<double>[^"]*)"|'(?<single>[^']*)'|`(?<back>[^`]*)`))?/
       );
 
       if(!match)
@@ -256,7 +256,7 @@ export default class TemplateLexer extends Lexer<TemplateToken, TemplateCursorMo
       if(unquoted != null)
         throw new ParseError("Values must be quoted", end - unquoted.length);
 
-      const written = match.groups?.value;
+      const written = match.groups?.double ?? match.groups?.single ?? match.groups?.back;
       // Decoded as the browser decodes an attribute's value (R11).
       const value = written == null ? null : decodeHTMLAttribute(written);
 

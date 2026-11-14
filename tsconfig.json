@@ -7,7 +7,7 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "lib": [
-      "ES2025",
+      "ES2023",
       "DOM"
     ],
     "outDir": "./build",
@@ -22,7 +22,7 @@
     "rootDir": "./src",
     "skipLibCheck": true,
     "strict": true,
-    "target": "esnext",
+    "target": "es2023",
     "verbatimModuleSyntax": true
   },
   "include": [

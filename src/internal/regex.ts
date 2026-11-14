@@ -12,3 +12,10 @@ export function regexGroup(match: RegExpMatchArray, indexOrName: number | string
 
   return value;
 }
+
+// Escapes the characters a regular expression gives a meaning to, so text matches as it's written. It does
+// what RegExp.escape() does where these patterns use it (outside character classes, without the u or v
+// flags), for the browsers from before 2025 that lack it (N2).
+export function escapeRegExp(text: string) {
+  return text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
+}

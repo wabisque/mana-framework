@@ -11,6 +11,7 @@ import {
   preventDefault,
   stopPropagation,
 } from "#internal/event";
+import { escapeRegExp } from "#internal/regex";
 import type {
   ScriptBody,
   ScriptExtract,
@@ -151,13 +152,13 @@ export const DIRECTIVE_ALIASES = {
 
 export const DIRECTIVE_ALIAS_PATTERN = `(?:${Object
   .keys(DIRECTIVE_ALIASES)
-  .map(alias => RegExp.escape(alias))
+  .map(alias => escapeRegExp(alias))
   .join("|")})`;
 // A name or argument: kebab-case or camelCase. It must end where the segment does, or `:viewBox` would
 // stop at "view" (the kebab-case alternative) and leave "Box" behind.
 export const DIRECTIVE_SEGMENT_PATTERN = String.raw`(?:[a-z$][a-z\d$]*(?:-[a-z\d$]+)*|[A-Za-z$_][\w$]+)(?![\w$-])`;
 export const DIRECTIVE_END_PATTERN = String.raw`(?<modifiers>(?:\.[^\s"'\`=/>.]+)*)(?:\s*=\s*(?<quote>["'\`]?))?`;
-export const DIRECTIVE_STANDARD_PATTERN = String.raw`^\s+(?:(?<alias>${DIRECTIVE_ALIAS_PATTERN})(?<argument>${DIRECTIVE_SEGMENT_PATTERN})|m-(?<name>${DIRECTIVE_SEGMENT_PATTERN})(?::(?<argument>${DIRECTIVE_SEGMENT_PATTERN}))?)${DIRECTIVE_END_PATTERN}`;
+export const DIRECTIVE_STANDARD_PATTERN = String.raw`^\s+(?:(?<alias>${DIRECTIVE_ALIAS_PATTERN})(?<aliasArgument>${DIRECTIVE_SEGMENT_PATTERN})|m-(?<name>${DIRECTIVE_SEGMENT_PATTERN})(?::(?<argument>${DIRECTIVE_SEGMENT_PATTERN}))?)${DIRECTIVE_END_PATTERN}`;
 export const DIRECTIVE_DYNAMIC_PATTERN = String.raw`^\s+(?:(?<alias>${DIRECTIVE_ALIAS_PATTERN})|m-(?<name>${DIRECTIVE_SEGMENT_PATTERN}):)\[`;
 
 // What a criterion lets a slot hold: required → always there, forbidden → always null, optional → either.

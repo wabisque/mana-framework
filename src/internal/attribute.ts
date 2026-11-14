@@ -96,8 +96,8 @@ export function mergeClass(element: Element) {
   return (values: readonly unknown[]) => {
     const next = new Set(values.flatMap(value => normaliseClass(value)));
 
-    element.classList.remove(...applied.difference(next));
-    element.classList.add(...next.difference(applied));
+    element.classList.remove(...[...applied].filter(name => !next.has(name)));
+    element.classList.add(...[...next].filter(name => !applied.has(name)));
     applied = next;
 
     if(!element.classList.length)

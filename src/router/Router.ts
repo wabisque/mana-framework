@@ -94,10 +94,13 @@ export default class Router implements ApplicationPlugin {
     }
 
     {
-      const { promise, resolve } = Promise.withResolvers<void>();
+      // A promise's executor runs at once, so settle is its resolve by the time ready is set.
+      let settle: (value: void) => void = () => {};
 
-      this.settle = resolve;
-      this.ready = promise;
+      this.ready = new Promise<void>(resolve => {
+        settle = resolve;
+      });
+      this.settle = settle;
     }
 
     {

@@ -5,7 +5,7 @@ const w = useDom('<main id="app"></main>');
 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 const { createApp, ref, reactive } = await import("#!");
-const { TemplateParser } = await import("#/parser/index"); const fs = await import("node:fs");
+const { TemplateParser } = await import("#parser"); const fs = await import("node:fs");
 
 const err = (src) => { try { TemplateParser.exec(src); return "ok"; } catch(e) { return e.message; } };
 const is = (l, src, expected) => { const got = err(src); check(l, got == expected, got); };

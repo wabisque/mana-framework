@@ -1,4 +1,5 @@
 import { inject, injectionKey } from "#internal/injection";
+import { escapeRegExp } from "#internal/regex";
 import { own } from "#internal/tracking";
 import type {
   CompiledRoute,
@@ -112,7 +113,7 @@ function compileRoute(path: string, chain: readonly RouteRecord[]): CompiledRout
   const source = segments.map(segment => {
     switch(segment.type) {
       case "text":
-        return `/${RegExp.escape(segment.text)}`;
+        return `/${escapeRegExp(segment.text)}`;
       case "rest":
         return "/.*";
       case "param": {
@@ -307,7 +308,7 @@ export function routeIs(route: { readonly name: string | null; readonly path: st
 
 // A route pattern with `*` wildcards as a regular expression matching it whole.
 function globPattern(pattern: string) {
-  return new RegExp(`^${pattern.split("*").map(part => RegExp.escape(part)).join(".*")}$`, "s");
+  return new RegExp(`^${pattern.split("*").map(part => escapeRegExp(part)).join(".*")}$`, "s");
 }
 
 // Route patterns as <RouterView keep-alive> takes them: "dashboard, accounts.*", or an array of them.

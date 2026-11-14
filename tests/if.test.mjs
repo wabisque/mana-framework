@@ -5,7 +5,7 @@ const w = useDom('<main id="app"></main><main id="two"></main><main id="three"><
 
 const warnings = [], errors = []; console.warn = m => warnings.push(m); console.error = (m, e) => errors.push(`${m} ${e?.message ?? ""}`);
 const { createApp, ref, reactive, batch } = await import("#!");
-const { TemplateParser } = await import("#/parser/index");
+const { TemplateParser } = await import("#parser");
 
 const throws = (src) => { try { TemplateParser.exec(src); return "no error"; } catch(e) { return e.message; } };
 // ---- parsing
@@ -75,13 +75,13 @@ check("App: unmount stops the chain's effect and its branch", sub > 0 && binding
   a.unmount(); check("unmount clears everything", document.querySelector("#two").childNodes.length == 0 || document.querySelector("#two").textContent === "");
 }
 // ---- scopes don't pile up
-{ const on = ref(true); const { Scope } = await import("#/reactivity/index"); const owner = new Scope();
+{ const on = ref(true); const { Scope } = await import("#reactivity"); const owner = new Scope();
   const C = { setup() { return { on }; }, template: `<p m-if="on">x</p>` }; const a = createApp(C); a.mount("#three");
   for(let i = 0; i < 50; i++) on.value = !on.value;
   // count owned items of the root component scope through a fresh toggle's effect count
   check("50 toggles still only one live branch", document.querySelectorAll("#three p").length == 1 && on.observers.size == 1);
   a.unmount(); }
-{ const { Scope, Effect } = await import("#/reactivity/index"); const r = ref(0);
+{ const { Scope, Effect } = await import("#reactivity"); const r = ref(0);
   const parent = new Scope(); parent.run(() => new Scope()).dispose(); parent.run(() => new Effect(() => {})).dispose();
   check("a scope or effect disposed on its own leaves its parent scope", parent.owned.size == 0, `owned ${parent.owned.size}`);
   const outer = new Scope(); let made = []; outer.run(() => new Effect(() => { r.value; made.push(new Scope()); }));

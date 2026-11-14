@@ -1,11 +1,11 @@
 # Mana & Ledger — Roadmap
 
-_Last updated: 2026-11-10_
+_Last updated: 2026-11-14_
 
 ## Contents
 - [Approach](#approach)
 - [Where things stand](#where-things-stand) — [next](#next), [milestones](#milestones)
-- [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [testing (Q)](#testing-q), [single-file components (F)](#single-file-components-f), [out of scope](#out-of-framework-scope)
+- [Framework problems](#framework-problems) — [core runtime (R)](#core-runtime-r), [components and app structure (C)](#components-and-app-structure-c), [testing (Q)](#testing-q), [single-file components (F)](#single-file-components-f), [publishing (N)](#publishing-n), [out of scope](#out-of-framework-scope)
 - [App modules](#app-modules) — [Auth (A)](#auth--login--register-a), [Dashboard (D)](#dashboard-d), [Accounts (G)](#accounts--the-chart-of-accounts-g), [Transactions (T)](#transactions--journal-entries-t), [Settings (S)](#settings-s), [Contacts (K)](#contacts-k), [Reports (P)](#reports-p), [Invoices and bills (I)](#invoices-and-bills-i), [not yet planned](#not-yet-planned)
 
 ---
@@ -16,7 +16,7 @@ Ledger — a sellable, multi-tenant accounting app — is the baseline project d
 
 **Build sequencing:**
 1. Core framework usable with no build step (CDN-like, similar to Vue's global build)
-2. SFC compilation layer on top of that working core
+2. SFC compilation layer on top of that working core — done 2026-11-14 ([F](#single-file-components-f))
 3. Additional dev-experience features (JSX support, etc.)
 
 **How it's worked:** each problem is surfaced — from Ledger's own requirements and from how other frameworks have handled the same ground — then questioned, the options weighed, decided, *then* built. A page gets its wireframe before it's built.
@@ -34,11 +34,13 @@ IDs stay fixed, so a problem can be referred to in discussion and commits: **R**
 ## Where things stand
 
 ### Next
-Single-file components, step 8 of 8: the architecture document brought up to date with `.mana` files — the compiler, scoped styles, the Vite plugin, `mana-tsc`, the editor's grammar — and the milestone. Then, in Wesley's order: getting Mana ready to publish (performance, docs, an npm release), and after that a real backend for Ledger. Open in testing: the suites can move to TypeScript one by one (Q5).
+Publishing, step 1 of 8: the support baseline (N2) — the six uses of newer features replaced, TypeScript's `lib` at ES2023, a test keeping the regexes to what Node 22 and 2023's browsers read, `engines` at Node 22, and Ledger's build and suites run on Node 22. Then, in Wesley's order after publishing: a real backend for Ledger. Open in testing: the suites can move to TypeScript one by one (Q5).
 
 ### Milestones
 Newest first.
 
+- 2026-11-14 · Progress — Publishing planned (N1–N9). Measured first: a publish would ship 2.4 MB (the code is 160 KB); Mana needed 2025's browsers and Node 24; it couldn't be used without a bundler; development aids always shipped; it matched Vue on creating and updating rows but fell far behind on removing them; a counter app is 32 KB gzipped. Decided: browsers from about 2023 and Node 22 on; ES-module and global single-file builds; development and production builds by export condition; the removal outliers fixed first; a README and a Markdown guide; 0.1.0, private, on npm under `@ighx`; CI that tests every push and publishes a version tag.
+- **2026-11-14 · Milestone** — **Single-file components are done** (F1–F9), stage 2 of the build sequence — a component in one `.mana` file: its template, checked at build time where it is in the file and shipped as text; its TypeScript script, exporting the definition as before; its global and scoped styles, the renderer marking its elements and its children's roots. `@ighx/mana/compiler`, the Vite plugin (styles update in place, mistakes in the overlay at file:line:col), `mana-tsc` on TypeScript 7's API, `@ighx/mana/client`'s types, and a VS Code grammar. All of Ledger moved over — 21 components, 40 views and `App`, each with the styles that are its own — every page checked against the build before it in a browser. The architecture document describes it all.
 - 2026-11-14 · Progress — graphify, at Wesley's asking: both repos have a knowledge graph of their code in `graphify-out/` (git-ignored), `.mana` files read as TypeScript through `.graphifyrc`, which Claude queries before reading code and updates after each change.
 - 2026-11-14 · Progress — Ledger's top bar and sidebar stay in view as the page scrolls (D1, with Wesley). They never had, wireframes included; the migration didn't change that. The top bar sticks to the top, the sidebar under it (scrolling on its own in a short window), and on a phone the drawer opens under the bar wherever the page is scrolled to. The bar's height, which wraps on a phone, is measured as it changes, so nothing hangs on a fixed number, and the focus never lands under it.
 - 2026-11-14 · Progress — Single-file components, step 7: all of Ledger is `.mana` files — the other 19 views (settings, reports, invoices and bills, credit notes) and `App`, which `main.ts` and the suites import as `@/App.mana`. 94 more rules left the stylesheet for the 13 views and the component (AccountEntries) that own them; `main.css` keeps what's shared, 417 lines from step 5's 711. Every page compared with the build before it, at both widths and printing, every element the same; four differences on the way were fixed (a picker's input reached with `:deep()`, the ageing table's width left beside the statement rules it depends on, and a comment the move had cut in two).
@@ -191,7 +193,7 @@ The suites that check Mana and Ledger, until now kept outside the repos and run 
 ### Single-file components (F)
 Stage 2 of the build sequence: a component in one `.mana` file — its template, script and styles — compiled at build time, on top of the core that works without a build step.
 
-**Status:** Being built (2026-11-14): F1–F9 decided; steps 1 to 7 of 8 done. The steps — 1. the compiler: a file's blocks, the template checked where it is, mistakes as file:line:col (F1, F2); 2. scoped styles (F3); 3. the Vite plugin and the tests' Node loader, with Ledger running a first `.mana` file in development, its build and its suites (F5, F6, F9); 4. `mana-tsc` (F4); 5–7. Ledger moved over — its components, then its views in two groups (F7); 8. the architecture document and the milestone. Editor highlighting (F8) came early, on 2026-11-14, before step 6.
+**Status:** Done (2026-11-14): F1–F9 decided and built, in eight steps. The steps — 1. the compiler: a file's blocks, the template checked where it is, mistakes as file:line:col (F1, F2); 2. scoped styles (F3); 3. the Vite plugin and the tests' Node loader, with Ledger running a first `.mana` file in development, its build and its suites (F5, F6, F9); 4. `mana-tsc` (F4); 5–7. Ledger moved over — its components, then its views in two groups (F7); 8. the architecture document and the milestone. Editor highlighting (F8) came early, on 2026-11-14, before step 6.
 
 | ID | Problem | Status | Decision |
 |---|---|---|---|
@@ -204,6 +206,23 @@ Stage 2 of the build sequence: a component in one `.mana` file — its template,
 | F7 | How much of Ledger moves over? | Decided 2026-11-10 | All of it, a group at a time, every suite passing at each step. Mana keeps string templates fully supported, with their own tests. |
 | F8 | What editor support comes with it? | Decided 2026-11-10, amended 2026-11-14 | Highlighting, by Mana's own grammar, a VS Code extension in `editors/vscode/`. A language server waits for template type checking. |
 | F9 | How do the suites load `.mana` files? | Decided 2026-11-10 | A Node module hook in `tests/support/`, compiling each file with `@ighx/mana/compiler` as it's imported, as `paths.mjs` resolves `@/` now. Follows from F5. |
+
+### Publishing (N)
+Getting Mana ready to publish, after single-file components, in Wesley's order — then a real backend for Ledger.
+
+**Status:** Decided (2026-11-14): N1–N9, with Wesley; not built yet. The steps — 1. the support baseline (N2); 2. performance's outliers (N5); 3. development and production builds (N4); 4. the no-build files (N3); 5. the package's contents and details (N1, N7); 6. the README and guide (N6); 7. CI and the release (N8); 8. Ledger on the published package, and the milestone (N9).
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| N1 | What does the package ship? | Decided 2026-11-14 | Only what's used: `build/`, `dist/`, the README and changelog, through `files` in package.json, from a clean build (`tsc` never deletes output whose source is gone). Today a publish would be 2.4 MB, with `Claude outputs/`, `docs/`, `wireframe/` and a stale `build/Application.js`; the code alone is about 160 KB packed. |
+| N2 | Which browsers and Node versions? | Decided 2026-11-14 | Widely available: browsers from about 2023 on (Chrome and Edge 119, Firefox 121, Safari 17) and Node 22 LTS and newer (20 is past its end of life). Six uses of newer features — `RegExp.escape`, a regex repeating a group's name, `Set.prototype.difference`, `Promise.withResolvers` — are replaced; Node 22 couldn't load the compiler. TypeScript's `lib` and a test hold the line. |
+| N3 | How is Mana used without a bundler? | Decided 2026-11-14 | Two single-file builds, as Vue ships them: `dist/mana.esm.js`, for `<script type="module">` and `import`, and `dist/mana.global.js`, which puts `Mana` on `window` for a plain `<script>`, each in development and production (`.prod.js`). Bundled with Rolldown, a dev dependency, a tool like TypeScript. Since the package is private (N7), they're self-hosted, not served by a public CDN. |
+| N4 | How does production drop development aids? | Decided 2026-11-14 | Two builds, chosen by `development` and `production` export conditions, as bundlers do on their own (Vite's dev server takes development, `vite build` production): warnings and the `__MANA__` console tools only in development. |
+| N5 | How much performance work comes first? | Decided 2026-11-14 | The outliers: removing rows grows far faster than the rows do (clearing 10,000 takes 13 times Vue's 30 ms), and a swap takes 2.5 times Vue's. The benchmark — create, update, swap, clear, 1,000 and 10,000 rows, against Vue 3.5 in Chromium — lives beside the repos (no Playwright in them, Q6) and runs before each release. Broader tuning comes after publishing, against this baseline. |
+| N6 | What documentation comes with it? | Decided 2026-11-14 | A README (what Mana is, installing, a first app with and without a build step) and a guide in `docs/guide/`, Markdown, readable on GitHub: components, templates and directives, reactivity, the router, stores, events, `.mana` files and the tooling. A website can be built from it later. `docs/`' roadmap, decision log and architecture stay, for building Mana. |
+| N7 | Version, licence, registry? | Decided 2026-11-14 | 0.1.0 — usable, its API free to change in 0.x minors; 1.0.0 once Ledger runs on a real backend and the API has settled. Private: UNLICENSED, Innova GHX's own, published as a private package on npmjs.com under an `ighx` organization on a paid npm plan, so the name stays `@ighx/mana`; installing needs a token with access. |
+| N8 | How are releases made? | Decided 2026-11-14 | GitHub Actions builds and runs every suite on each push and pull request; pushing a version tag (`v0.1.0`) publishes, with an npm token in the repository's secrets. No provenance: npm signs only public packages' builds. A hand-written `CHANGELOG.md`. |
+| N9 | How does Ledger get Mana? | Open | From the registry, at `^0.1.0`, once it's published — or still from the folder while both change together. Decided at step 8. |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:

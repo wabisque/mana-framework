@@ -28,4 +28,9 @@
   "include": [
     "./src/**/*"
   ],
+  // The tooling that runs in Node, with Node's types: tsconfig.node.json builds it.
+  "exclude": [
+    "./src/bin/**/*",
+    "./src/internal/typecheck.ts"
+  ],
 }

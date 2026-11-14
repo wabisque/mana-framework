@@ -1,0 +1,15 @@
+{
+  // What runs only in Node (F4): `mana-tsc` and its checking, which read files and use TypeScript's API. Built
+  // with Node's types, kept apart so the rest of Mana, which runs in the browser, can't reach for them.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "./src/bin/**/*",
+    "./src/internal/typecheck.ts"
+  ],
+  "exclude": [],
+}

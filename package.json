@@ -4,6 +4,9 @@
   "description": "A framework for creating web client applications",
   "type": "module",
   "main": "build/index.js",
+  "bin": {
+    "mana-tsc": "./build/bin/mana-tsc.js"
+  },
   "imports": {
     "#!": "./build/index.js",
     "#/index": null,
@@ -137,9 +140,9 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && tsc -p tsconfig.node.json",
     "dev": "tsc --watch",
-    "pretest": "tsc",
+    "pretest": "npm run build",
     "test": "node --test \"tests/**/*.test.mjs\""
   },
   "engines": {
@@ -170,5 +173,13 @@
     "@types/node": "^25.7.0",
     "jsdom": "^29.1.1",
     "typescript": "^7.0.2"
+  },
+  "peerDependencies": {
+    "typescript": "~7.0.2"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
   }
 }

@@ -1,0 +1,10 @@
+<!-- Nothing imports it; it's checked all the same. -->
+<template>
+  <p>Bad</p>
+</template>
+
+<script lang="ts">
+const count: number = "three";
+
+export default { count };
+</script>

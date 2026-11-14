@@ -51,3 +51,19 @@ export interface ManaHotUpdate<TModule extends { id: string | null }> {
   modules: TModule[];
   read(): string | Promise<string>;
 }
+
+// What `mana-tsc` checks (F4): the project whose tsconfig.json this is.
+export interface TypeCheckOptions {
+  project: string;
+}
+
+// A problem `mana-tsc` found, where it is: a `.mana` script's in its `.mana` file, at the line and column
+// it's on there. `code` is TypeScript's (`TS2322`), or `MANA` for a mistake in a file's template or blocks.
+export interface TypeCheckProblem {
+  file: string | null;
+  line: number | null;
+  column: number | null;
+  code: string;
+  category: "error" | "warning" | "suggestion" | "message";
+  text: string;
+}

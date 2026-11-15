@@ -1,0 +1,39 @@
+# Changelog
+
+Every release of `@ighx/mana`, newest first, with what changed for the apps that use it. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/): while Mana is at 0.x, a new minor version (0.2.0) may
+break things, and a patch (0.1.1) doesn't.
+
+Changes go under **Unreleased** as they're made. A release moves them under its own version and date,
+which the release workflow checks (see "Releasing" in the README).
+
+## [Unreleased]
+
+## [0.1.0] - not yet released
+
+The first release.
+
+### Added
+
+- Components defined with `defineComponent()`: props with types, defaults and type-guard checks, events,
+  `m-model` on components, slots and scoped slots, attributes passed on to the root, lifecycle hooks,
+  template refs, `provide()` and `inject()`, `<Component :is>`, `<KeepAlive>`, `<Teleport>`, and `:key`
+  to start a component afresh.
+- Templates with `{{ }}` and the `m-if`, `m-else-if`, `m-else`, `m-for`, `m-bind` (`:`), `m-on` (`@`),
+  `m-model` and `m-slot` (`#`) directives, with Vue's event and key modifiers. Expressions are
+  JavaScript, evaluated without `eval`, so they work under a strict Content-Security-Policy.
+- Fine-grained reactivity: `ref()`, `reactive()`, `readonly()`, `computed()`, `effect()`, `watch()`,
+  `batch()`, `untrack()`, scopes, and `resource()` for loading data.
+- Single-file components: `.mana` files with scoped styles, compiled by the Vite plugin
+  (`@ighx/mana/vite`) or by `compile()` (`@ighx/mana/compiler`), and type-checked by `mana-tsc`.
+- A router with Laravel-style routes: `{id}` parameters, `where` constraints, names, guards and named
+  middleware, nested layouts, lazy pages, pages kept alive, and leave guards.
+- Stores (`defineStore()`) with subscriptions, action hooks and persistence, and a typed event bus.
+- Development and production builds, chosen by the `production` export condition, and the console tools
+  (`__MANA__`) while developing.
+- Single files for pages without a bundler: `dist/mana.esm.js` and `dist/mana.global.js`, each with a
+  production version.
+
+[Unreleased]: https://github.com/innova-ghx/mana-framework/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/innova-ghx/mana-framework/tree/v0.1.0

@@ -201,7 +201,7 @@ query.value = "re";
 query.value = "rent";
 
 await new Promise((resolve) => setTimeout(resolve, 50));
-console.log(results.value); // logs [ 'rent 1', 'rent 2' ]
+console.log(results.value.join(", ")); // logs rent 1, rent 2
 ```
 
 The answer for `"re"` arrived after `query` had changed again, so it was ignored.

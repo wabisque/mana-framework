@@ -2,6 +2,10 @@
   "name": "@ighx/mana",
   "version": "0.1.0",
   "description": "A framework for creating web client applications",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innova-ghx/mana-framework.git"
+  },
   "type": "module",
   "main": "build/index.js",
   "files": [

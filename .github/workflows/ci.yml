@@ -1,0 +1,74 @@
+# Mana's continuous integration (N8). Every push and pull request is built and tested on each Node
+# version Mana supports. A version tag (`v0.1.0`) is published to npm too, once its tests have passed.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+# A newer push to the same branch or pull request makes an older run pointless, so that one is cancelled.
+# A tag's run never is: it may be publishing.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test on Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # One version failing shouldn't hide how the others do.
+      fail-fast: false
+      matrix:
+        # The LTS releases Mana supports: `engines` says 22 or later.
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # `pretest` builds the package first, then every suite runs.
+      - run: npm test
+
+  publish:
+    name: Publish to npm
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Check the tag is package.json's version
+        run: |
+          version=$(node -p 'require("./package.json").version')
+
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json's version is $version."
+            exit 1
+          fi
+      - name: Check the changelog has a dated entry for it
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+
+          if ! grep -Eq "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no entry headed \"## [$version] - YYYY-MM-DD\"."
+            exit 1
+          fi
+      - run: npm ci
+      # `prepublishOnly` builds and runs every suite again before anything is sent.
+      - run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

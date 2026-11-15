@@ -110,7 +110,24 @@ only builds: TypeScript into `build/`, and the single files into `dist/`.
   what was decided and why, and how the code fits together. `docs/guide/` is for using it.
 - `editors/vscode/` is the VS Code extension that highlights `.mana` files.
 
-Releases are described in [CHANGELOG.md](CHANGELOG.md).
+## Releasing
+
+GitHub Actions (`.github/workflows/ci.yml`) builds and tests every push and pull request on Node 22, 24
+and 26. Pushing a version tag also publishes that version to npm, once its tests have passed:
+
+1. In [CHANGELOG.md](CHANGELOG.md), move what's under **Unreleased** under the new version, dated:
+   `## [0.2.0] - 2026-12-01`. Commit it.
+2. Run `npm version 0.2.0` (or `npm version minor`). It sets the version in `package.json`, commits it,
+   and tags the commit `v0.2.0`.
+3. Push the branch with its tag: `git push --follow-tags`.
+
+The release stops before publishing if the tag isn't `package.json`'s version, or the changelog has no
+dated entry for it, and `npm publish` runs every suite again first.
+
+Publishing uses the repository's `NPM_TOKEN` secret: an npm granular access token with read and write
+access to the `@ighx` packages, and "Bypass two-factor authentication" ticked. npm lets a token that can
+publish last 90 days at most, so when it has expired, make a new one and replace the secret before
+tagging.
 
 ## Licence
 

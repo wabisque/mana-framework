@@ -1,7 +1,7 @@
 /*
  * The guide's samples, run against the package (N6), so nothing it shows is wrong. Every fenced block in
- * README.md and docs/guide/*.md written as js, ts, html or mana is a sample; any other language (sh, json,
- * css, ini…) is only shown.
+ * the READMEs (the repository's and this package's) and docs/guide/*.md written as js, ts, html or mana is
+ * a sample; any other language (sh, json, css, ini…) is only shown.
  *
  * - A second word in the fence names a file (```mana src/Counter.mana). Named files build up through a
  *   page, a later block of the same name replacing the earlier one, and each sample gets all of them.
@@ -37,6 +37,7 @@ const RUNNABLE = new Set(["html", "js", "mana", "ts"]);
 
 const pages = [
   "README.md",
+  "packages/mana/README.md",
   ...readdirSync(join(repository, "docs/guide")).filter((name) => name.endsWith(".md")).sort().map((name) => `docs/guide/${name}`),
 ];
 

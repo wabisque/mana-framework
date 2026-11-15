@@ -106,6 +106,8 @@ check("…and declares none it doesn't import", unused.length == 0, unused.join(
 check("its own files by its aliases (`#core`), which its imports map has", unaliased.length == 0, unaliased.join("\n"));
 check("no relative imports, which could reach into another package", relatives.length == 0, relatives.join("\n"));
 
-const versions = new Set(Object.values(manifests).map(manifest => manifest.version));
+const repository = fileURLToPath(new URL("../../../", import.meta.url));
+const others = ["package.json", "testing/package.json"].map(path => JSON.parse(readFileSync(join(repository, path), "utf8")));
+const versions = new Set([...Object.values(manifests), ...others].map(manifest => manifest.version));
 const pinned = Object.values(manifests).flatMap(manifest => Object.entries(manifest.dependencies ?? {}).filter(([dependency, version]) => dependency.startsWith("@mana-js/") && !versions.has(version)).map(([dependency, version]) => `${manifest.name}: ${dependency}@${version}`));
-check("one version for them all, which each depends on (M3)", versions.size == 1 && pinned.length == 0, [...versions, ...pinned].join(", "));
+check("one version for them all, the root and the test helpers too, which each depends on (M7)", versions.size == 1 && pinned.length == 0, [...versions, ...pinned].join(", "));

@@ -1,5 +1,6 @@
 # Mana's continuous integration (N8). Every push and pull request is built and tested on each Node
-# version Mana supports. A version tag (`v0.1.0`) is published to npm too, once its tests have passed.
+# version Mana supports, every package together. A version tag (`v0.1.0`), made by `npm run release`, is
+# published to npm too, every package at that version, once its tests have passed.
 name: CI
 
 on:
@@ -72,7 +73,8 @@ jobs:
       - run: npm ci
       # Every suite again, on the build that's sent, before anything is.
       - run: npm test
-      # Every package in packages/, in the order they build; the test helpers are private and stay.
-      - run: npm publish --workspaces
+      # Every package, in the order they depend on each other, skipping any npm already has at this
+      # version, so a run that stopped halfway can be run again.
+      - run: node scripts/publish.mjs
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

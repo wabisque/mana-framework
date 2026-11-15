@@ -1,98 +1,30 @@
 # Mana
 
-Mana is a framework for building web apps, written in TypeScript. It will feel familiar if you know Vue 3:
-HTML templates with `{{ }}` and `m-` directives, components with `setup()`, refs and computed values. Its
-reactivity is fine-grained, with no virtual DOM: a change updates only the elements that depend on it.
+Mana is a framework for building web apps, written in TypeScript, in the spirit of Vue 3: HTML templates
+with `{{ }}` and `m-` directives, components with `setup()`, and fine-grained reactivity with no virtual
+DOM. This repository holds its packages, its guide and its tools.
 
-```html src/Counter.mana
-<script lang="ts">
-import { computed, defineComponent, ref } from "@mana-js/mana";
+**Using Mana?** Start with [`@mana-js/mana`](packages/mana/README.md), the package an app installs, and
+[the guide](docs/guide/01-getting-started.md).
 
-export default defineComponent({
-  props: {
-    step: { type: Number, default: 1 },
-  },
-  setup(props) {
-    const count = ref(0);
-    const even = computed(() => count.value % 2 == 0);
+## The packages
 
-    return {
-      count,
-      even,
-      add: () => count.value += props.step,
-    };
-  },
-});
-</script>
+Each is in `packages/`, published under `@mana-js`, and all of them are released together, at one
+version.
 
-<template>
-  <button @click="add">Add {{ step }}</button>
-  <p :class="{ even }">{{ count }} is {{ even ? "even" : "odd" }}</p>
-</template>
+| Package | What it holds | Depends on |
+| --- | --- | --- |
+| [`mana`](packages/mana) | All of Mana for an app: the packages below, the compiler at `./compiler`, the Vite plugin at `./vite`, `.mana` types at `./client`, `mana-tsc`, and the single files in `dist/` | all of them |
+| [`runtime`](packages/runtime) | Applications, components, injection, lifecycle hooks and the renderer | shared, reactivity, parser |
+| [`router`](packages/router) | The router | shared, reactivity, runtime |
+| [`store`](packages/store) | Stores and their persistence | shared, reactivity, runtime |
+| [`events`](packages/events) | The app's event bus | shared, reactivity, runtime |
+| [`compiler`](packages/compiler) | `compile()` for `.mana` files, the Vite plugin and `mana-tsc` | shared, parser |
+| [`parser`](packages/parser) | The parsers for templates, template expressions and `.mana` files | shared |
+| [`reactivity`](packages/reactivity) | Refs, reactive objects, computed values, effects, watchers and resources | shared |
+| [`shared`](packages/shared) | The helpers they share, and the development/production switch (`./mode`) | — |
 
-<style scoped>
-.even {
-  font-weight: bold;
-}
-</style>
-```
-
-<!-- test
-await click("button");
-assert.equal(text("p"), "1 is odd");
-await click("button");
-assert.equal(text("p"), "2 is even");
-assert.equal(document.querySelector("p").className, "even");
--->
-
-It includes:
-
-- **Templates** with conditions, lists, two-way binding for forms and dialogs, slots, and JavaScript
-  expressions that are evaluated without `eval`, so they work under a strict Content-Security-Policy.
-- **Single-file components** (`.mana` files) with scoped styles, compiled by a Vite plugin and
-  type-checked by `mana-tsc`.
-- **A router** with Laravel-style routes: `{id}` parameters, `where` constraints, names and middleware,
-  nested layouts, lazy pages and pages kept alive.
-- **Stores** for shared state, with persistence, and a typed **event bus**.
-- **Console tools** for inspecting components and stores while developing.
-- **A build for pages without a bundler**, as a single script.
-
-## Installing
-
-`@mana-js/mana` is a private package, published to npm under the `mana-js` organisation. With a token from an
-account in it, in your environment as `NPM_TOKEN`, add an `.npmrc` to your project:
-
-```ini
-@mana-js:registry=https://registry.npmjs.org/
-//registry.npmjs.org/:_authToken=${NPM_TOKEN}
-```
-
-```sh
-npm install @mana-js/mana
-```
-
-Then follow [Getting started](docs/guide/01-getting-started.md) to set up a Vite project, or to use Mana in
-a page without a build step.
-
-## The guide
-
-1. [Getting started](docs/guide/01-getting-started.md)
-2. [Templates](docs/guide/02-templates.md)
-3. [Reactivity](docs/guide/03-reactivity.md)
-4. [Components](docs/guide/04-components.md)
-5. [Single-file components](docs/guide/05-single-file-components.md)
-6. [The router](docs/guide/06-router.md)
-7. [Stores](docs/guide/07-stores.md)
-8. [App events](docs/guide/08-events.md)
-9. [Builds and tools](docs/guide/09-builds-and-tools.md)
-
-Every code sample in this README and the guide is run against the package by Mana's own tests
-(`tests/guide.test.mjs`), so they show what Mana does.
-
-## Support
-
-Mana runs in browsers from about 2023 on (Chrome and Edge 119, Firefox 121, Safari 17). Its tools need
-Node 22 or later, and `mana-tsc` needs TypeScript 7.
+`testing/` (`@mana-js/testing`) holds the helpers the suites share, and is never published.
 
 ## Working on Mana
 
@@ -101,11 +33,16 @@ npm install
 npm test
 ```
 
-`npm test` builds the package, then runs every suite in `tests/` with Node's test runner. `npm run build`
-only builds: TypeScript into `build/`, and the single files into `dist/`.
+`npm test` builds every package, then runs every package's suites with Node's test runner. To run one
+package's: `npm test -w @mana-js/runtime` (after a build). `npm run build` only builds: each package's
+TypeScript into its `build/` with `tsc -b`, in the order they depend on each other, then `dist/` for
+`@mana-js/mana`. `npm run dev` rebuilds as files change.
 
-- `src/` is the source, a folder per area (`core`, `reactivity`, `parser`, `renderer`, `router`, `store`,
-  `event`, `compiler`), with helpers in `src/internal/`.
+- A package's `src/` has a folder per area (`core`, `renderer`, `router`…), its helpers in `internal/`,
+  and what it exports in `utilities/`. Its files import each other by the package's own aliases
+  (`#core`, `#internal/…`), and other packages by name — another's internals at `./internal/…`, which
+  aren't public. `packages/mana/tests/boundaries.test.mjs` checks every import against each package's
+  dependencies.
 - `docs/roadmap.md`, `docs/decisions.md` and `docs/architecture.md` are for building Mana: what's planned,
   what was decided and why, and how the code fits together. `docs/guide/` is for using it.
 - `editors/vscode/` is the VS Code extension that highlights `.mana` files.
@@ -113,16 +50,20 @@ only builds: TypeScript into `build/`, and the single files into `dist/`.
 ## Releasing
 
 GitHub Actions (`.github/workflows/ci.yml`) builds and tests every push and pull request on Node 22, 24
-and 26. Pushing a version tag also publishes that version to npm, once its tests have passed:
+and 26. Pushing a version tag also publishes every package at that version, once its tests have passed:
 
 1. In [CHANGELOG.md](CHANGELOG.md), move what's under **Unreleased** under the new version, dated:
    `## [0.2.0] - 2026-12-01`. Commit it.
-2. Run `npm version 0.2.0` (or `npm version minor`). It sets the version in `package.json`, commits it,
-   and tags the commit `v0.2.0`.
+2. Run `npm run release -- 0.2.0`. It sets every package's version, and their dependencies on each other,
+   to 0.2.0, links the changelog's entry, commits, and tags the commit `v0.2.0`. It stops, changing
+   nothing, if the working tree isn't clean or the changelog has no dated entry for the version.
+   `npm run release -- 0.2.0 --dry-run` says what it would do.
 3. Push the branch with its tag: `git push --follow-tags`.
 
-The release stops before publishing if the tag isn't `package.json`'s version, or the changelog has no
-dated entry for it, and `npm publish` runs every suite again first.
+The release stops before publishing if a package's version isn't the tag's, or the changelog has no dated
+entry for it, and every suite runs again first. Packages are published in the order they depend on each
+other, and one already on npm at that version is skipped, so a release that stopped halfway can be run
+again.
 
 Publishing uses the repository's `NPM_TOKEN` secret: an npm granular access token with read and write
 access to the `@mana-js` packages, and "Bypass two-factor authentication" ticked. npm lets a token that can
@@ -131,4 +72,5 @@ tagging.
 
 ## Licence
 
-Mana is proprietary to Innova GHX and isn't licensed for use outside it (`UNLICENSED`).
+Mana is private for now (`UNLICENSED`): it isn't licensed for use outside its own projects. Its licence is
+settled before it's released publicly.

@@ -21,7 +21,8 @@
     "build": "npm run build --workspace @mana-js/mana",
     "dev": "tsc -b --watch",
     "pretest": "npm run build",
-    "test": "node --test \"packages/*/tests/**/*.test.mjs\""
+    "test": "node --test \"packages/*/tests/**/*.test.mjs\"",
+    "release": "node scripts/release.mjs"
   },
   "engines": {
     "node": ">=22"

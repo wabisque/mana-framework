@@ -6,7 +6,7 @@ reactivity is fine-grained, with no virtual DOM: a change updates only the eleme
 
 ```html src/Counter.mana
 <script lang="ts">
-import { computed, defineComponent, ref } from "@ighx/mana";
+import { computed, defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   props: {
@@ -59,16 +59,16 @@ It includes:
 
 ## Installing
 
-`@ighx/mana` is a private package, published to npm under the `ighx` organisation. With a token from an
+`@mana-js/mana` is a private package, published to npm under the `mana-js` organisation. With a token from an
 account in it, in your environment as `NPM_TOKEN`, add an `.npmrc` to your project:
 
 ```ini
-@ighx:registry=https://registry.npmjs.org/
+@mana-js:registry=https://registry.npmjs.org/
 //registry.npmjs.org/:_authToken=${NPM_TOKEN}
 ```
 
 ```sh
-npm install @ighx/mana
+npm install @mana-js/mana
 ```
 
 Then follow [Getting started](docs/guide/01-getting-started.md) to set up a Vite project, or to use Mana in
@@ -125,7 +125,7 @@ The release stops before publishing if the tag isn't `package.json`'s version, o
 dated entry for it, and `npm publish` runs every suite again first.
 
 Publishing uses the repository's `NPM_TOKEN` secret: an npm granular access token with read and write
-access to the `@ighx` packages, and "Bypass two-factor authentication" ticked. npm lets a token that can
+access to the `@mana-js` packages, and "Bypass two-factor authentication" ticked. npm lets a token that can
 publish last 90 days at most, so when it has expired, make a new one and replace the secret before
 tagging.
 

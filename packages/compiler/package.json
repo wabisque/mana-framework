@@ -1,0 +1,77 @@
+{
+  "name": "@mana-js/compiler",
+  "version": "0.1.0",
+  "description": "Mana's compiler for .mana files, its Vite plugin and mana-tsc",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "directory": "packages/compiler"
+  },
+  "type": "module",
+  "main": "build/index.js",
+  "files": [
+    "build",
+    "src"
+  ],
+  "bin": {
+    "mana-tsc": "./build/bin/mana-tsc.js"
+  },
+  "imports": {
+    "#compiler": "./build/compiler/index.js",
+    "#compiler/index": null,
+    "#compiler/*": "./build/compiler/*.js",
+    "#internal/*": "./build/internal/*.js",
+    "#utilities/*": "./build/utilities/*.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "default": "./build/index.js"
+    },
+    "./bin": "./build/bin/mana-tsc.js",
+    "./internal/*": {
+      "types": "./build/internal/*.d.ts",
+      "default": "./build/internal/*.js"
+    },
+    "./vite": {
+      "types": "./build/utilities/vite.d.ts",
+      "default": "./build/utilities/vite.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mana",
+    "compiler"
+  ],
+  "author": "Innova GHX",
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "restricted"
+  },
+  "bugs": {
+    "url": "https://github.com/innova-ghx/mana-framework/issues"
+  },
+  "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/compiler#readme",
+  "dependencies": {
+    "@mana-js/parser": "0.1.0",
+    "@mana-js/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "@mana-js/testing": "0.1.0"
+  },
+  "peerDependencies": {
+    "typescript": "~7.0.2"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  }
+}

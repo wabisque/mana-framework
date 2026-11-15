@@ -19,7 +19,7 @@ Which one you get is decided by the `production` export condition, which bundler
 
 ## Files for pages without a build
 
-`node_modules/@ighx/mana/dist/` has Mana as single files, for pages that load it with a `<script>` tag
+`node_modules/@mana-js/mana/dist/` has Mana as single files, for pages that load it with a `<script>` tag
 (see [Getting started](01-getting-started.md#without-a-build-step)):
 
 | File | What it is | Size (gzipped) |
@@ -29,7 +29,7 @@ Which one you get is decided by the `production` export condition, which bundler
 | `mana.esm.js` | An ES module, development build | 55 KB |
 | `mana.esm.prod.js` | The same, production build, minified | 40 KB |
 
-They hold everything `@ighx/mana` exports, the router, stores and events included, but not the compiler
+They hold everything `@mana-js/mana` exports, the router, stores and events included, but not the compiler
 or the Vite plugin, which are for build tools. An app built with Vite only includes what it uses: one
 without the router or stores comes to about 33 KB gzipped, and reactivity on its own to about 4 KB.
 
@@ -44,13 +44,29 @@ without the router or stores comes to about 33 KB gzipped, and reactivity on its
 
 | Import | What it's for |
 | --- | --- |
-| `@ighx/mana` | Everything an app uses: `createApp`, reactivity, components, the router, stores, events |
-| `@ighx/mana/vite` | The Vite plugin, `mana()` |
-| `@ighx/mana/compiler` | `compile()`, for tools that read `.mana` files |
-| `@ighx/mana/client` | Types for `.mana` imports, for `tsconfig.json`'s `types` |
-| `@ighx/mana/dist/…` | The single files above |
+| `@mana-js/mana` | Everything an app uses: `createApp`, reactivity, components, the router, stores, events |
+| `@mana-js/mana/vite` | The Vite plugin, `mana()` |
+| `@mana-js/mana/compiler` | `compile()`, for tools that read `.mana` files |
+| `@mana-js/mana/client` | Types for `.mana` imports, for `tsconfig.json`'s `types` |
+| `@mana-js/mana/dist/…` | The single files above |
 
 `mana-tsc` is the package's command for [type checking](05-single-file-components.md#type-checking).
+
+`@mana-js/mana` is Mana's packages together, and an app needs only it. Each is published on its own as
+well, for a tool that needs one part:
+
+| Package | What it has |
+| --- | --- |
+| `@mana-js/reactivity` | Refs, reactive objects, computed values, effects, watchers and resources |
+| `@mana-js/parser` | The parsers for templates, template expressions and `.mana` files |
+| `@mana-js/runtime` | Applications, components, injection, lifecycle hooks and the renderer |
+| `@mana-js/router` | The router |
+| `@mana-js/store` | Stores and their persistence |
+| `@mana-js/events` | The event bus |
+| `@mana-js/compiler` | `compile()`, the Vite plugin (`@mana-js/compiler/vite`) and `mana-tsc` |
+| `@mana-js/shared` | The helpers they share |
+
+What a package exports at `./internal/…` is for the other packages, and can change in any release.
 
 ## The console tools
 
@@ -65,7 +81,7 @@ What they return stays current, and it works both ways: setting a value on it ch
 
 ```html Counter.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -97,7 +113,7 @@ read `.mana` files by itself, so register a module hook that compiles them as th
 Vite plugin does:
 
 ```js tests/support/mana.mjs
-import { compile, componentModule, filePart, partSource } from "@ighx/mana/compiler";
+import { compile, componentModule, filePart, partSource } from "@mana-js/mana/compiler";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { relative } from "node:path";
@@ -134,7 +150,7 @@ registerHooks({
 
 <!-- test
 await load("tests/support/mana.mjs");
-const { createApp } = await import("@ighx/mana");
+const { createApp } = await import("@mana-js/mana");
 const { default: Counter } = await load("Counter.mana");
 createApp(Counter).mount("#app");
 assert.equal(text("p"), "0");

@@ -1,164 +1,27 @@
 {
-  "name": "@ighx/mana",
+  "name": "mana-framework",
   "version": "0.1.0",
-  "description": "A framework for creating web client applications",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/innova-ghx/mana-framework.git"
-  },
+  "private": true,
+  "description": "Mana's packages (M1-M4): npm workspaces, built together and released together",
   "type": "module",
-  "main": "build/index.js",
-  "files": [
-    "build",
-    "dist/*.js",
-    "src",
-    "CHANGELOG.md"
+  "workspaces": [
+    "packages/shared",
+    "packages/reactivity",
+    "packages/parser",
+    "packages/runtime",
+    "packages/router",
+    "packages/store",
+    "packages/events",
+    "packages/compiler",
+    "packages/mana",
+    "testing"
   ],
-  "bin": {
-    "mana-tsc": "./build/bin/mana-tsc.js"
-  },
-  "imports": {
-    "#!": "./build/index.js",
-    "#compiler": "./build/compiler/index.js",
-    "#compiler/index": null,
-    "#compiler/*": "./build/compiler/*.js",
-    "#core": "./build/core/index.js",
-    "#core/index": null,
-    "#core/*": "./build/core/*.js",
-    "#event": "./build/event/index.js",
-    "#event/index": null,
-    "#event/*": "./build/event/*.js",
-    "#internal/*": "./build/internal/*.js",
-    "#mode": {
-      "production": "./build/mode/production.js",
-      "default": "./build/mode/development.js"
-    },
-    "#parser": "./build/parser/index.js",
-    "#parser/index": null,
-    "#parser/*": "./build/parser/*.js",
-    "#reactivity": "./build/reactivity/index.js",
-    "#reactivity/index": null,
-    "#reactivity/*": "./build/reactivity/*.js",
-    "#renderer": "./build/renderer/index.js",
-    "#renderer/index": null,
-    "#renderer/*": "./build/renderer/*.js",
-    "#router": "./build/router/index.js",
-    "#router/index": null,
-    "#router/*": "./build/router/*.js",
-    "#store": "./build/store/index.js",
-    "#store/index": null,
-    "#store/*": "./build/store/*.js",
-    "#utilities": "./build/utilities/index.js",
-    "#utilities/index": null,
-    "#utilities/*": "./build/utilities/*.js"
-  },
-  "exports": {
-    ".": {
-      "types": "./build/index.d.ts",
-      "default": "./build/index.js"
-    },
-    "./index": null,
-    "./*": {
-      "types": "./build/*.d.ts",
-      "default": "./build/*.js"
-    },
-    "./client": {
-      "types": "./build/utilities/client.d.ts"
-    },
-    "./compiler": {
-      "types": "./build/utilities/compiler.d.ts",
-      "default": "./build/utilities/compiler.js"
-    },
-    "./compiler/index": null,
-    "./compiler/*": {
-      "types": "./build/compiler/*.d.ts",
-      "default": "./build/compiler/*.js"
-    },
-    "./core": {
-      "types": "./build/core/index.d.ts",
-      "default": "./build/core/index.js"
-    },
-    "./core/index": null,
-    "./core/*": {
-      "types": "./build/core/*.d.ts",
-      "default": "./build/core/*.js"
-    },
-    "./dist/*": "./dist/*",
-    "./event": {
-      "types": "./build/event/index.d.ts",
-      "default": "./build/event/index.js"
-    },
-    "./event/index": null,
-    "./event/*": {
-      "types": "./build/event/*.d.ts",
-      "default": "./build/event/*.js"
-    },
-    "./parser": {
-      "types": "./build/parser/index.d.ts",
-      "default": "./build/parser/index.js"
-    },
-    "./parser/index": null,
-    "./parser/*": {
-      "types": "./build/parser/*.d.ts",
-      "default": "./build/parser/*.js"
-    },
-    "./reactivity": {
-      "types": "./build/reactivity/index.d.ts",
-      "default": "./build/reactivity/index.js"
-    },
-    "./reactivity/index": null,
-    "./reactivity/*": {
-      "types": "./build/reactivity/*.d.ts",
-      "default": "./build/reactivity/*.js"
-    },
-    "./renderer": {
-      "types": "./build/renderer/index.d.ts",
-      "default": "./build/renderer/index.js"
-    },
-    "./renderer/index": null,
-    "./renderer/*": {
-      "types": "./build/renderer/*.d.ts",
-      "default": "./build/renderer/*.js"
-    },
-    "./router": {
-      "types": "./build/router/index.d.ts",
-      "default": "./build/router/index.js"
-    },
-    "./router/index": null,
-    "./router/*": {
-      "types": "./build/router/*.d.ts",
-      "default": "./build/router/*.js"
-    },
-    "./store": {
-      "types": "./build/store/index.d.ts",
-      "default": "./build/store/index.js"
-    },
-    "./store/index": null,
-    "./store/*": {
-      "types": "./build/store/*.d.ts",
-      "default": "./build/store/*.js"
-    },
-    "./utilities": {
-      "types": "./build/utilities/index.d.ts",
-      "default": "./build/utilities/index.js"
-    },
-    "./utilities/index": null,
-    "./utilities/*": {
-      "types": "./build/utilities/*.d.ts",
-      "default": "./build/utilities/*.js"
-    },
-    "./vite": {
-      "types": "./build/utilities/vite.d.ts",
-      "default": "./build/utilities/vite.js"
-    }
-  },
   "scripts": {
-    "prebuild": "node --eval \"for(const folder of ['build', 'dist']) require('node:fs').rmSync(folder, { recursive: true, force: true })\"",
-    "build": "tsc && tsc -p tsconfig.node.json && rolldown -c rolldown.config.ts",
-    "dev": "tsc --watch",
+    "prebuild": "node --eval \"const { readdirSync, rmSync } = require('node:fs'); for(const name of readdirSync('packages')) for(const path of ['build', 'dist', 'tsconfig.tsbuildinfo', 'tsconfig.node.tsbuildinfo']) rmSync('packages/' + name + '/' + path, { recursive: true, force: true })\"",
+    "build": "npm run build --workspace @mana-js/mana",
+    "dev": "tsc -b --watch",
     "pretest": "npm run build",
-    "prepublishOnly": "npm test",
-    "test": "node --test \"tests/**/*.test.mjs\""
+    "test": "node --test \"packages/*/tests/**/*.test.mjs\""
   },
   "engines": {
     "node": ">=22"
@@ -167,22 +30,8 @@
     "type": "git",
     "url": "git+https://github.com/innova-ghx/mana-framework.git"
   },
-  "keywords": [
-    "mana",
-    "framework",
-    "web",
-    "browser",
-    "client",
-    "application",
-    "app",
-    "frontend"
-  ],
   "author": "Innova GHX",
   "license": "UNLICENSED",
-  "publishConfig": {
-    "registry": "https://registry.npmjs.org/",
-    "access": "restricted"
-  },
   "bugs": {
     "url": "https://github.com/innova-ghx/mana-framework/issues"
   },
@@ -193,13 +42,5 @@
     "jsdom": "^29.1.1",
     "rolldown": "^1.2.12",
     "typescript": "^7.0.2"
-  },
-  "peerDependencies": {
-    "typescript": "~7.0.2"
-  },
-  "peerDependenciesMeta": {
-    "typescript": {
-      "optional": true
-    }
   }
 }

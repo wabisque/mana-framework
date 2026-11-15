@@ -1,6 +1,7 @@
 # Changelog
 
-Every release of `@ighx/mana`, newest first, with what changed for the apps that use it. The format
+Every release of Mana — `@mana-js/mana` and the packages it's made of, released together at one
+version — newest first, with what changed for the apps that use it. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/): while Mana is at 0.x, a new minor version (0.2.0) may
 break things, and a patch (0.1.1) doesn't.
@@ -16,6 +17,9 @@ The first release.
 
 ### Added
 
+- Mana as packages under `@mana-js`: `@mana-js/mana`, all an app needs, and the ones it's made of —
+  `reactivity`, `parser`, `runtime`, `router`, `store`, `events`, `compiler` and `shared` — each usable
+  on its own.
 - Components defined with `defineComponent()`: props with types, defaults and type-guard checks, events,
   `m-model` on components, slots and scoped slots, attributes passed on to the root, lifecycle hooks,
   template refs, `provide()` and `inject()`, `<Component :is>`, `<KeepAlive>`, `<Teleport>`, and `:key`
@@ -26,7 +30,7 @@ The first release.
 - Fine-grained reactivity: `ref()`, `reactive()`, `readonly()`, `computed()`, `effect()`, `watch()`,
   `batch()`, `untrack()`, scopes, and `resource()` for loading data.
 - Single-file components: `.mana` files with scoped styles, compiled by the Vite plugin
-  (`@ighx/mana/vite`) or by `compile()` (`@ighx/mana/compiler`), and type-checked by `mana-tsc`.
+  (`@mana-js/mana/vite`) or by `compile()` (`@mana-js/mana/compiler`), and type-checked by `mana-tsc`.
 - A router with Laravel-style routes: `{id}` parameters, `where` constraints, names, guards and named
   middleware, nested layouts, lazy pages, pages kept alive, and leave guards.
 - Stores (`defineStore()`) with subscriptions, action hooks and persistence, and a typed event bus.

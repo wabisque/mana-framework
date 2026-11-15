@@ -8,7 +8,7 @@ sets a project up.)
 
 ```html src/Greeting.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   props: {
@@ -38,7 +38,7 @@ export default defineComponent({
 
 ```html src/App.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import Greeting from "./Greeting.mana";
 
@@ -121,7 +121,7 @@ A `.mana` import is typed as the component the file exports, so its props are ch
 `mana-tsc` uses TypeScript 7's API, so install `typescript@~7.0.2` in the project; without it, it says so
 and exits with 2.
 
-Add `"@ighx/mana/client"` to `types` in `tsconfig.json`, so other tools (and your editor) know what a
+Add `"@mana-js/mana/client"` to `types` in `tsconfig.json`, so other tools (and your editor) know what a
 `.mana` import is.
 
 It checks scripts, not templates. A template expression that names something `setup()` doesn't return is
@@ -130,10 +130,10 @@ found when the page runs: Mana warns about an unknown name in the console.
 ## The compiler
 
 The plugin is a thin layer over Mana's compiler, which other tools can use too. It's at
-`@ighx/mana/compiler`, and runs in Node:
+`@mana-js/mana/compiler`, and runs in Node:
 
 ```js
-import { compile, CompileError } from "@ighx/mana/compiler";
+import { compile, CompileError } from "@mana-js/mana/compiler";
 
 const compiled = compile(`
 <template>

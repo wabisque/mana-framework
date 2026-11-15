@@ -11,7 +11,7 @@ template comes from the file's `<template>`; elsewhere it's the `template` optio
 
 ```html Badge.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   props: {
@@ -30,7 +30,7 @@ A template that uses it lists it in `components`:
 
 ```html Invoice.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import Badge from "./Badge.mana";
 
@@ -73,7 +73,7 @@ elements before mounting the app.
 A component declares the props it takes, as Vue does:
 
 ```ts
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   props: {
@@ -113,7 +113,7 @@ A wrong type or a missing required prop **warns** and passes the value anyway, a
 
 ```html Total.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   props: {
@@ -129,7 +129,7 @@ export default defineComponent({
 
 ```html Totals.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import Total from "./Total.mana";
 
@@ -177,7 +177,7 @@ export function isLine(value: unknown): value is Line {
 
 ```html src/LineTable.mana
 <script lang="ts">
-import { computed, defineComponent } from "@ighx/mana";
+import { computed, defineComponent } from "@mana-js/mana";
 
 import { isLine } from "./lines";
 
@@ -204,7 +204,7 @@ export default defineComponent({
 
 ```html src/Quote.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import LineTable from "./LineTable.mana";
 
@@ -243,7 +243,7 @@ in `emits`, and calls `emit()` from `setup()`'s second argument (or `$emit` in i
 
 ```html Rating.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   props: {
@@ -266,7 +266,7 @@ value as `$event`:
 
 ```html Review.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 import Rating from "./Rating.mana";
 
@@ -301,7 +301,7 @@ write it, which writes the parent's value:
 
 ```html Stepper.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   props: {
@@ -322,7 +322,7 @@ export default defineComponent({
 
 ```html Order.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 import Stepper from "./Stepper.mana";
 
@@ -358,7 +358,7 @@ passes on to the component's root element. `class` and `style` add to the root's
 
 ```html Card.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({});
 </script>
@@ -372,7 +372,7 @@ export default defineComponent({});
 
 ```html Dashboard.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import Card from "./Card.mana";
 
@@ -403,7 +403,7 @@ everything else fills the default one:
 
 ```html Panel.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({});
 </script>
@@ -419,7 +419,7 @@ export default defineComponent({});
 
 ```html Panels.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import Panel from "./Panel.mana";
 
@@ -456,7 +456,7 @@ props, and `#name="props"` receives them:
 
 ```html List.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   props: {
@@ -476,7 +476,7 @@ export default defineComponent({
 
 ```html People.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import List from "./List.mana";
 
@@ -508,7 +508,7 @@ goes. Call them in `setup()`:
 
 ```html Clock.mana
 <script lang="ts">
-import { defineComponent, onMounted, onUnmounted, ref } from "@ighx/mana";
+import { defineComponent, onMounted, onUnmounted, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -546,7 +546,7 @@ the element's class to have it typed (and checked):
 
 ```html NameField.mana
 <script lang="ts">
-import { defineComponent, onMounted, useTemplateRef } from "@ighx/mana";
+import { defineComponent, onMounted, useTemplateRef } from "@mana-js/mana";
 
 export default defineComponent({
   setup(_props, { expose }) {
@@ -586,14 +586,14 @@ down as props. `injectionKey<T>()` makes a typed key; `provide()` stores a value
 finds the nearest one:
 
 ```ts src/theme.ts
-import { injectionKey, type Ref } from "@ighx/mana";
+import { injectionKey, type Ref } from "@mana-js/mana";
 
 export const THEME = injectionKey<Ref<string>>("theme");
 ```
 
 ```html src/ThemeName.mana
 <script lang="ts">
-import { defineComponent, inject, ref } from "@ighx/mana";
+import { defineComponent, inject, ref } from "@mana-js/mana";
 
 import { THEME } from "./theme";
 
@@ -614,7 +614,7 @@ export default defineComponent({
 
 ```html src/Settings.mana
 <script lang="ts">
-import { defineComponent, provide, ref } from "@ighx/mana";
+import { defineComponent, provide, ref } from "@mana-js/mana";
 
 import ThemeName from "./ThemeName.mana";
 import { THEME } from "./theme";
@@ -653,7 +653,7 @@ can be a component, a registered component's name, an HTML tag's name, or `null`
 
 ```html Tabs.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 import Badge from "./Badge.mana";
 import Clock from "./Clock.mana";
@@ -688,7 +688,7 @@ Wrap it in `<KeepAlive>` to put it away instead, with its state, and bring it ba
 
 ```html KeptTabs.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 import Order from "./Order.mana";
 import Panels from "./Panels.mana";
@@ -739,7 +739,7 @@ container.
 
 ```html Toast.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {

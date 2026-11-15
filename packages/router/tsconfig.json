@@ -1,0 +1,24 @@
+// @mana-js/router: built by `tsc -b` (from the repository's root, or here), after the packages it imports.
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "./build",
+    "rootDir": "./src",
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "./src/**/*"
+  ],
+  "references": [
+    {
+      "path": "../reactivity"
+    },
+    {
+      "path": "../runtime"
+    },
+    {
+      "path": "../shared"
+    }
+  ]
+}

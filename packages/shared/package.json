@@ -1,0 +1,58 @@
+{
+  "name": "@mana-js/shared",
+  "version": "0.1.0",
+  "description": "Helpers every Mana package shares, and its development/production switch",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "directory": "packages/shared"
+  },
+  "type": "module",
+  "main": "build/index.js",
+  "files": [
+    "build",
+    "src"
+  ],
+  "imports": {
+    "#internal/*": "./build/internal/*.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "default": "./build/index.js"
+    },
+    "./internal/*": {
+      "types": "./build/internal/*.d.ts",
+      "default": "./build/internal/*.js"
+    },
+    "./mode": {
+      "types": "./build/mode/development.d.ts",
+      "production": "./build/mode/production.js",
+      "default": "./build/mode/development.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mana",
+    "shared"
+  ],
+  "author": "Innova GHX",
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "restricted"
+  },
+  "bugs": {
+    "url": "https://github.com/innova-ghx/mana-framework/issues"
+  },
+  "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/shared#readme",
+  "devDependencies": {
+    "@mana-js/testing": "0.1.0"
+  }
+}

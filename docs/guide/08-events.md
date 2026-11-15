@@ -8,7 +8,7 @@ An event is a typed key: its name, and the types of what's sent with it. Define 
 module, so everyone uses the same keys:
 
 ```ts src/events.ts
-import { eventKey } from "@ighx/mana";
+import { eventKey } from "@mana-js/mana";
 
 export const SIGNED_OUT = eventKey<[name: string]>("signedOut");
 export const INVOICE_ISSUED = eventKey<[id: number, total: number]>("invoiceIssued");
@@ -18,7 +18,7 @@ export const INVOICE_ISSUED = eventKey<[id: number, total: number]>("invoiceIssu
 creates the app:
 
 ```ts src/main.ts
-import { createApp, createEvents } from "@ighx/mana";
+import { createApp, createEvents } from "@mana-js/mana";
 
 import App from "./App.mana";
 import { INVOICE_ISSUED, SIGNED_OUT } from "./events";
@@ -39,7 +39,7 @@ In a component (or a store, or a router guard), `useEvents()` gives the bus. `em
 
 ```html src/App.mana
 <script lang="ts">
-import { defineComponent, ref, useEvents } from "@ighx/mana";
+import { defineComponent, ref, useEvents } from "@mana-js/mana";
 
 import { INVOICE_ISSUED, SIGNED_OUT } from "./events";
 

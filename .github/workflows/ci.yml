@@ -35,7 +35,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      # `pretest` builds the package first, then every suite runs.
+      # `pretest` builds every package first, then every package's suites run.
       - run: npm test
 
   publish:
@@ -51,14 +51,16 @@ jobs:
           node-version: 26
           cache: npm
           registry-url: https://registry.npmjs.org
-      - name: Check the tag is package.json's version
+      - name: Check the tag is every package's version
         run: |
-          version=$(node -p 'require("./package.json").version')
+          for manifest in packages/*/package.json; do
+            version=$(node -p "require('./$manifest').version")
 
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but package.json's version is $version."
-            exit 1
-          fi
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but $manifest's version is $version."
+              exit 1
+            fi
+          done
       - name: Check the changelog has a dated entry for it
         run: |
           version="${GITHUB_REF_NAME#v}"
@@ -68,7 +70,9 @@ jobs:
             exit 1
           fi
       - run: npm ci
-      # `prepublishOnly` builds and runs every suite again before anything is sent.
-      - run: npm publish
+      # Every suite again, on the build that's sent, before anything is.
+      - run: npm test
+      # Every package in packages/, in the order they build; the test helpers are private and stay.
+      - run: npm publish --workspaces
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

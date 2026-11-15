@@ -1,0 +1,11 @@
+{
+  "name": "@mana-js/testing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The helpers Mana's own suites share: check() and a jsdom DOM. Never published.",
+  "type": "module",
+  "exports": {
+    "./check": "./check.mjs",
+    "./dom": "./dom.mjs"
+  }
+}

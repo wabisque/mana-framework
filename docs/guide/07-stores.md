@@ -11,7 +11,7 @@ every component that uses it gets the same one.
 store, by convention `useSomething()`:
 
 ```ts src/stores/basket.ts
-import { computed, defineStore, reactive } from "@ighx/mana";
+import { computed, defineStore, reactive } from "@mana-js/mana";
 
 export interface Item {
   name: string;
@@ -44,7 +44,7 @@ The app installs a store registry with `createStores()`. Stores belong to the ap
 apps on a page don't share them:
 
 ```ts src/main.ts
-import { createApp, createStores } from "@ighx/mana";
+import { createApp, createStores } from "@mana-js/mana";
 
 import App from "./App.mana";
 
@@ -60,7 +60,7 @@ Call `useBasket()` in a component's `setup()`. Refs and computed values read as 
 
 ```html src/Shop.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import { useBasket } from "./stores/basket";
 
@@ -83,7 +83,7 @@ export default defineComponent({
 
 ```html src/Summary.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import { useBasket } from "./stores/basket";
 
@@ -101,7 +101,7 @@ export default defineComponent({
 
 ```html src/App.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 import Shop from "./Shop.mana";
 import Summary from "./Summary.mana";
@@ -141,7 +141,7 @@ A name starting with `_` is the store's own. It's still state (subscriptions and
 but `useX()` doesn't show it, so only the store's actions can use it:
 
 ```ts src/stores/session.ts
-import { computed, defineStore, ref } from "@ighx/mana";
+import { computed, defineStore, ref } from "@mana-js/mana";
 
 export const useSession = defineStore("session", () => {
   const _user = ref<string | null>(null);
@@ -167,7 +167,7 @@ Every store has a few members of its own, starting with `$`:
   `after()` and `onError()` to hear how it ended (an async action's once it settles).
 
 ```ts src/session-log.ts
-import { createApp, createStores } from "@ighx/mana";
+import { createApp, createStores } from "@mana-js/mana";
 
 import { useSession } from "./stores/session";
 
@@ -198,7 +198,7 @@ a component.)
 built:
 
 ```ts src/stores/preferences.ts
-import { defineStore, ref } from "@ighx/mana";
+import { defineStore, ref } from "@mana-js/mana";
 
 export const usePreferences = defineStore("preferences", () => {
   const theme = ref("light");
@@ -218,7 +218,7 @@ export const usePreferences = defineStore("preferences", () => {
 
 <!-- test
 localStorage.setItem("mana:preferences", JSON.stringify({ theme: "dark" }));
-const { createApp, createStores } = await import("@ighx/mana");
+const { createApp, createStores } = await import("@mana-js/mana");
 const { usePreferences } = await load("src/stores/preferences.ts");
 const app = createApp({ template: "" }).use(createStores());
 app.runWithContext(() => {

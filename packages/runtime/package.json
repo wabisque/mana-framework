@@ -1,0 +1,65 @@
+{
+  "name": "@mana-js/runtime",
+  "version": "0.1.0",
+  "description": "Mana's runtime: applications, components and the renderer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "directory": "packages/runtime"
+  },
+  "type": "module",
+  "main": "build/index.js",
+  "files": [
+    "build",
+    "src"
+  ],
+  "imports": {
+    "#core": "./build/core/index.js",
+    "#core/index": null,
+    "#core/*": "./build/core/*.js",
+    "#internal/*": "./build/internal/*.js",
+    "#renderer": "./build/renderer/index.js",
+    "#renderer/index": null,
+    "#renderer/*": "./build/renderer/*.js",
+    "#utilities/*": "./build/utilities/*.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "default": "./build/index.js"
+    },
+    "./internal/*": {
+      "types": "./build/internal/*.d.ts",
+      "default": "./build/internal/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mana",
+    "runtime"
+  ],
+  "author": "Innova GHX",
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "restricted"
+  },
+  "bugs": {
+    "url": "https://github.com/innova-ghx/mana-framework/issues"
+  },
+  "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/runtime#readme",
+  "dependencies": {
+    "@mana-js/parser": "0.1.0",
+    "@mana-js/reactivity": "0.1.0",
+    "@mana-js/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "@mana-js/testing": "0.1.0"
+  }
+}

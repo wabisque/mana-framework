@@ -15,7 +15,7 @@ Each page is a component. Here are three:
 
 ```html src/views/Invoices.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -36,7 +36,7 @@ export default defineComponent({
 
 ```html src/views/Invoice.mana
 <script lang="ts">
-import { computed, defineComponent, useRoute } from "@ighx/mana";
+import { computed, defineComponent, useRoute } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -55,7 +55,7 @@ export default defineComponent({
 `createRouter()` takes the routes. Each has a `path` and a `component`, and can have a `name`:
 
 ```ts src/router.ts
-import { createRouter } from "@ighx/mana";
+import { createRouter } from "@mana-js/mana";
 
 import Home from "./views/Home.mana";
 import Invoice from "./views/Invoice.mana";
@@ -89,7 +89,7 @@ The app shows the current page with `<RouterView>`, and links to pages with `<Ro
 `app.use(router)` installs it, and registers `RouterView` and `RouterLink` for every template:
 
 ```ts src/main.ts
-import { createApp } from "@ighx/mana";
+import { createApp } from "@mana-js/mana";
 
 import App from "./App.mana";
 import router from "./router";
@@ -194,13 +194,13 @@ It can return a promise of any of these. **Middleware** is a guard with a name, 
 that list it, as in Laravel. Here `auth` keeps signed-out visitors away from invoices:
 
 ```ts src/session.ts
-import { ref } from "@ighx/mana";
+import { ref } from "@mana-js/mana";
 
 export const signedIn = ref(false);
 ```
 
 ```ts src/router.ts
-import { createRouter } from "@ighx/mana";
+import { createRouter } from "@mana-js/mana";
 
 import { signedIn } from "./session";
 import Home from "./views/Home.mana";
@@ -253,7 +253,7 @@ A page can ask before it's left, for unsaved changes, with `onBeforeRouteLeave()
 
 ```html src/views/Invoice.mana
 <script lang="ts">
-import { computed, defineComponent, onBeforeRouteLeave, ref, useRoute } from "@ighx/mana";
+import { computed, defineComponent, onBeforeRouteLeave, ref, useRoute } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -324,7 +324,7 @@ state, while the pages inside it change:
 ```
 
 ```ts src/router.ts
-import { createRouter } from "@ighx/mana";
+import { createRouter } from "@mana-js/mana";
 
 import Home from "./views/Home.mana";
 import Profile from "./views/Profile.mana";
@@ -375,7 +375,7 @@ the home page keeps a draft:
 
 ```html src/views/Home.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {

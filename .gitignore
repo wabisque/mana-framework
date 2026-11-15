@@ -1,7 +1,8 @@
 node_modules
 .DS_Store
-/build
-/dist
+build/
+dist/
+*.tsbuildinfo
 .old
 /Claude outputs
 *.vsix

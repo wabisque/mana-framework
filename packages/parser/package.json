@@ -1,0 +1,60 @@
+{
+  "name": "@mana-js/parser",
+  "version": "0.1.0",
+  "description": "Mana's parsers for templates, template expressions and .mana files",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "directory": "packages/parser"
+  },
+  "type": "module",
+  "main": "build/index.js",
+  "files": [
+    "build",
+    "src"
+  ],
+  "imports": {
+    "#internal/*": "./build/internal/*.js",
+    "#parser": "./build/parser/index.js",
+    "#parser/index": null,
+    "#parser/*": "./build/parser/*.js",
+    "#utilities/*": "./build/utilities/*.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "default": "./build/index.js"
+    },
+    "./internal/*": {
+      "types": "./build/internal/*.d.ts",
+      "default": "./build/internal/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mana",
+    "parser"
+  ],
+  "author": "Innova GHX",
+  "license": "UNLICENSED",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "restricted"
+  },
+  "bugs": {
+    "url": "https://github.com/innova-ghx/mana-framework/issues"
+  },
+  "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/parser#readme",
+  "dependencies": {
+    "@mana-js/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "@mana-js/testing": "0.1.0"
+  }
+}

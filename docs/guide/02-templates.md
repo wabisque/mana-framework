@@ -13,7 +13,7 @@ template works as a `template` string, or in the page without a build step.
 
 ```html Greeting.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -52,7 +52,7 @@ can hold statements too: `let` and `const`, `if`, `switch`, loops and labels, `t
 
 ```html Expressions.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -105,7 +105,7 @@ rest, in text and in attribute values, before an expression is read.
 
 ```html Attributes.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -153,7 +153,7 @@ The rules are Vue 3's:
 
 ```html Classes.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -197,7 +197,7 @@ listeners:
 
 ```html Spread.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -239,7 +239,7 @@ called with the event, or be code to run, with the event as `$event`:
 
 ```html Counter.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -300,7 +300,7 @@ Modifiers follow the event name, after a dot, and apply in the order written:
 
 ```html Search.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -340,7 +340,7 @@ directly; only whitespace and comments can come between them.
 
 ```html Status.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -373,7 +373,7 @@ renders only its content:
 
 ```html Details.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -404,7 +404,7 @@ that when the list changes, rows that remain keep their elements and state, and 
 
 ```html Contacts.mana
 <script lang="ts">
-import { defineComponent, reactive } from "@ighx/mana";
+import { defineComponent, reactive } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -454,7 +454,7 @@ Aliases can be destructured, so `({ id, name }, index) in contacts` works.
 
 ```html Ranges.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -491,7 +491,7 @@ changes the value.
 
 ```html Signup.mana
 <script lang="ts">
-import { defineComponent, reactive } from "@ighx/mana";
+import { defineComponent, reactive } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -560,7 +560,7 @@ how it can be dismissed: `any` (Escape or a click on the backdrop), `closereques
 
 ```html Confirm.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -599,7 +599,7 @@ their own case (`linearGradient`, `clipPath`), and `<foreignObject>` switches ba
 
 ```html Bar.mana
 <script lang="ts">
-import { defineComponent } from "@ighx/mana";
+import { defineComponent } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {

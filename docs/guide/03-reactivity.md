@@ -11,7 +11,7 @@ Everything on this page works outside components too, so the samples are plain m
 `ref()` holds one value. Read and write it through `.value`:
 
 ```ts
-import { effect, ref } from "@ighx/mana";
+import { effect, ref } from "@mana-js/mana";
 
 const count = ref(0);
 
@@ -36,7 +36,7 @@ are tracked too.
 `Map` and `Set`, and objects inside it become reactive as they're read:
 
 ```ts
-import { effect, reactive } from "@ighx/mana";
+import { effect, reactive } from "@mana-js/mana";
 
 const invoice = reactive({
   number: "INV-001",
@@ -68,7 +68,7 @@ and does nothing. It's how a store or a component hands out state it wants to ch
 read changes:
 
 ```ts
-import { computed, ref } from "@ighx/mana";
+import { computed, ref } from "@mana-js/mana";
 
 const net = ref(100);
 const rate = ref(0.2);
@@ -112,7 +112,7 @@ that component, and stops when the component goes. Watchers and computed values 
 `batch()` holds effects back until its function ends, so several writes update things once:
 
 ```ts
-import { batch, effect, ref, untrack } from "@ighx/mana";
+import { batch, effect, ref, untrack } from "@mana-js/mana";
 
 const first = ref("Ama");
 const last = ref("Mensah");
@@ -141,7 +141,7 @@ them, so changing `greeting` didn't run the effect.
 tracked; the callback runs untracked.
 
 ```ts
-import { reactive, ref, watch } from "@ighx/mana";
+import { reactive, ref, watch } from "@mana-js/mana";
 
 const period = ref("2026-10");
 const filters = reactive({ account: 1, search: "" });
@@ -175,7 +175,7 @@ The callback's third argument, `onCleanup()`, registers something to do before t
 or when the watcher stops. It's how you ignore an answer that arrives for an old value:
 
 ```ts
-import { ref, watch } from "@ighx/mana";
+import { ref, watch } from "@mana-js/mana";
 
 const query = ref("");
 const results = ref<string[]>([]);
@@ -216,7 +216,7 @@ reactive:
 
 ```html Report.mana
 <script lang="ts">
-import { defineComponent, ref, resource } from "@ighx/mana";
+import { defineComponent, ref, resource } from "@mana-js/mana";
 
 // Stands in for a request to your API.
 async function fetchReport(month: string) {
@@ -282,7 +282,7 @@ everything stops when they go.
 Outside a component, make a `Scope` yourself, run code in it, and dispose of it when you're done:
 
 ```ts
-import { effect, ref, Scope } from "@ighx/mana";
+import { effect, ref, Scope } from "@mana-js/mana";
 
 const count = ref(0);
 const scope = new Scope();

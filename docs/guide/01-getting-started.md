@@ -16,19 +16,19 @@ Both need the package, so start there.
 
 ## Installing
 
-`@ighx/mana` is a private package on npm, so installing it needs a token from an account in the `ighx`
+`@mana-js/mana` is a private package on npm, so installing it needs a token from an account in the `mana-js`
 organisation. Put the token in your environment as `NPM_TOKEN`, and add an `.npmrc` beside your project's
 `package.json`:
 
 ```ini
-@ighx:registry=https://registry.npmjs.org/
+@mana-js:registry=https://registry.npmjs.org/
 //registry.npmjs.org/:_authToken=${NPM_TOKEN}
 ```
 
 Then install it:
 
 ```sh
-npm install @ighx/mana
+npm install @mana-js/mana
 ```
 
 Mana runs in every current browser from about 2023 on (Chrome and Edge 119, Firefox 121, Safari 17 and
@@ -38,7 +38,7 @@ need Node 22 or later.
 ## Without a build step
 
 The package's `dist/` folder has Mana as one file. `mana.global.js` gives the page a global named `Mana`.
-Copy it from `node_modules/@ighx/mana/dist/` to sit beside your page:
+Copy it from `node_modules/@mana-js/mana/dist/` to sit beside your page:
 
 ```html
 <!doctype html>
@@ -140,14 +140,14 @@ For a real app, use Vite and write each component in a `.mana` file. Install Vit
 Mana:
 
 ```sh
-npm install @ighx/mana
+npm install @mana-js/mana
 npm install --save-dev vite typescript@~7.0.2
 ```
 
 Add Mana's plugin to `vite.config.ts`:
 
 ```ts vite.config.ts
-import { mana } from "@ighx/mana/vite";
+import { mana } from "@mana-js/mana/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -179,7 +179,7 @@ A component has a `<script>`, a `<template>` and, if it needs one, a `<style>`:
 
 ```html src/App.mana
 <script lang="ts">
-import { defineComponent, ref } from "@ighx/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -204,7 +204,7 @@ button {
 The entry module creates the app and mounts it:
 
 ```ts src/main.ts
-import { createApp } from "@ighx/mana";
+import { createApp } from "@mana-js/mana";
 
 import App from "./App.mana";
 
@@ -228,7 +228,7 @@ TypeScript needs to know what a `.mana` import is. Add Mana's client types to `t
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM"],
-    "types": ["@ighx/mana/client"],
+    "types": ["@mana-js/mana/client"],
     "strict": true,
     "noEmit": true
   },

@@ -1,4 +1,4 @@
-import type { Component, ComponentBindings, ComponentProps } from "#!";
+import type { Component, ComponentBindings, ComponentProps } from "#core";
 import {
   componentAttrs,
   componentEvents,

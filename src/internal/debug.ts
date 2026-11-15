@@ -1,15 +1,20 @@
-import type { Application, ComponentBindings, ComponentProps } from "#core";
+import type {
+  Application,
+  ComponentBindings,
+  ComponentProps,
+  InspectableStores,
+  StoreSnapshot,
+} from "#core";
 import { isRef } from "#internal/reactivity";
 import { Effect, Signal } from "#reactivity";
 import type { ComponentSnapshot, Entity } from "#renderer";
 import { ComponentEntity } from "#renderer";
-import type { StoreRegistry, StoreSnapshot } from "#store";
 
 // The apps on the page, by mount target.
 const APPS = new Map<HTMLElement, ComponentEntity>();
 
 // Each app's stores (C6), by the registry it installed.
-const REGISTRIES = new Map<StoreRegistry, Application>();
+const REGISTRIES = new Map<InspectableStores, Application>();
 
 // The console tools, put on the page as `__MANA__` when an app mounts:
 // - `__MANA__.tree()` logs every app's components as a tree, each with its props and state;
@@ -33,7 +38,7 @@ export function registerApp(target: HTMLElement, entity: ComponentEntity) {
   expose();
 }
 
-export function registerStores(registry: StoreRegistry, app: Application) {
+export function registerStores(registry: InspectableStores, app: Application) {
   REGISTRIES.set(registry, app);
   expose();
 }

@@ -1,4 +1,4 @@
-import { isMember, setOf } from "#internal/core";
+import { isMember, setOf } from "#internal/shared";
 import { ParseError } from "#parser";
 
 // The at-rules whose block holds rules, whose selectors are scoped too; any other's block is left as it's

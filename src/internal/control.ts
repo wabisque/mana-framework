@@ -1,4 +1,4 @@
-import { setOf } from "#internal/core";
+import { setOf } from "#internal/shared";
 
 // How m-model talks to a form control (R8): the event that says the user changed it, how the model's
 // value is shown, and how the new value is read back. `read` gets the model's current value, because a

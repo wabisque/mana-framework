@@ -1,16 +1,3 @@
-import { mergeClass, mergeStyle } from "#internal/attribute";
-import type { FormControl } from "#internal/control";
-import { formControl, toNumber, trim } from "#internal/control";
-import {
-  eventButton,
-  eventExactly,
-  eventHolding,
-  isOwnEvent,
-  eventKey,
-  eventNamedKey,
-  preventDefault,
-  stopPropagation,
-} from "#internal/event";
 import { escapeRegExp } from "#internal/regex";
 import type {
   ScriptBody,
@@ -30,24 +17,26 @@ import type {
 } from "#parser";
 import { ParseError } from "#parser";
 
-// The single source of truth: add a directive here and its token type follows.
+// A modifier name in kebab-case: what m-on takes beyond its own modifiers, as the key it names (C8).
+export const KEBAB_NAME_REGEX = /^[a-z\d]+(?:-[a-z\d]+)*$/;
+
+// The single source of truth for how the built-in directives are written: add a directive here and its
+// token type follows. It's the parser's: what each does when it runs, the renderer's, is in
+// DIRECTIVE_BEHAVIOURS (`internal/directive-behaviour.ts`), keyed by the names this table gives (M1).
 export const DIRECTIVE_DEFINITIONS = {
   bind: {
     argument: "optional",
     value: "required",
-    modifiers: {},
+    modifiers: [],
     attribute: {
-      merges: {
-        class: mergeClass,
-        style: mergeStyle,
-      },
+      merges: ["class", "style"],
       reserved: ["key", "ref"],
     },
   },
   else: {
     argument: "forbidden",
     value: "forbidden",
-    modifiers: {},
+    modifiers: [],
     group: "selection",
   },
   // `m-for="item in list"` repeats its tag once per item (R7). `:key` tells rows apart, so a row keeps its
@@ -55,31 +44,26 @@ export const DIRECTIVE_DEFINITIONS = {
   for: {
     argument: "forbidden",
     value: "required",
-    modifiers: {},
+    modifiers: [],
     syntax: "iteration",
   },
   elseIf: {
     argument: "forbidden",
     value: "required",
-    modifiers: {},
+    modifiers: [],
     group: "selection",
   },
   if: {
     argument: "forbidden",
     value: "required",
-    modifiers: {},
+    modifiers: [],
     group: "selection",
   },
   model: {
     argument: "optional",
     value: "required",
     accepts: ["identifier", "member"],
-    modifiers: {
-      lazy: { event: "change" },
-      number: { transform: toNumber },
-      trim: { transform: trim },
-    },
-    control: formControl,
+    modifiers: ["lazy", "number", "trim"],
     hosts: {
       component: { argument: "optional" },
       element: {
@@ -96,38 +80,35 @@ export const DIRECTIVE_DEFINITIONS = {
   on: {
     argument: "optional",
     value: "optional",
-    modifiers: {
-      capture: { option: "capture" },
-      once: { option: "once" },
-      passive: { option: "passive" },
-      prevent: { guard: preventDefault },
-      self: { guard: isOwnEvent },
-      stop: { guard: stopPropagation },
+    modifiers: [
+      "capture",
+      "once",
+      "passive",
+      "prevent",
+      "self",
+      "stop",
       // Keys (C8).
-      delete: { guard: eventKey("Delete", "Backspace") },
-      down: { guard: eventKey("ArrowDown") },
-      enter: { guard: eventKey("Enter") },
-      esc: { guard: eventKey("Escape") },
-      space: { guard: eventKey(" ") },
-      tab: { guard: eventKey("Tab") },
-      up: { guard: eventKey("ArrowUp") },
+      "delete",
+      "down",
+      "enter",
+      "esc",
+      "space",
+      "tab",
+      "up",
       // System keys, and mouse buttons (the arrow keys too, for `.left` and `.right`).
-      alt: { guard: eventHolding("alt") },
-      ctrl: { guard: eventHolding("ctrl") },
-      meta: { guard: eventHolding("meta") },
-      shift: { guard: eventHolding("shift") },
-      exact: { guard: eventExactly },
-      left: { guard: eventButton(0, "ArrowLeft") },
-      middle: { guard: eventButton(1, null) },
-      right: { guard: eventButton(2, "ArrowRight") },
-    },
-    anyModifier: eventNamedKey,
+      "alt",
+      "ctrl",
+      "meta",
+      "shift",
+      "exact",
+      "left",
+      "middle",
+      "right",
+    ],
+    // Any key, by its name in kebab-case (`.page-down`).
+    anyModifier: KEBAB_NAME_REGEX,
     syntax: "body",
     distinct: "modifiers",
-    handler: {
-      calls: ["arrowFunction", "function", "identifier", "member"],
-      event: "$event",
-    },
   },
   // `m-slot:name="props"` (or `#name="props"`) on a `<Template>` directly inside a component's tag gives
   // content to that slot; `props` names what the slot passes. On the component's tag itself, it names
@@ -136,7 +117,7 @@ export const DIRECTIVE_DEFINITIONS = {
     argument: "optional",
     value: "optional",
     accepts: ["identifier"],
-    modifiers: {},
+    modifiers: [],
     hosts: {
       artefact: { tags: ["template"] },
       component: { argument: "forbidden" },
@@ -178,6 +159,12 @@ export type DirectiveAlias = keyof typeof DIRECTIVE_ALIASES;
 
 export type DirectiveName = keyof typeof DIRECTIVE_DEFINITIONS;
 
+// The modifiers a directive lists: DirectiveModifierName<"model"> is "lazy" | "number" | "trim".
+export type DirectiveModifierName<TName extends DirectiveName> = (typeof DIRECTIVE_DEFINITIONS)[TName]["modifiers"][number];
+
+// The attributes m-bind merges with their written value: "class" | "style".
+export type MergedAttribute = (typeof DIRECTIVE_DEFINITIONS)["bind"]["attribute"]["merges"][number];
+
 // One token type per built-in directive, worked out from its definition.
 // TemplateBuiltinDirective<"if"> has `argument: null` and `value: ScriptExtract`, because DEFINITIONS says so.
 export type BuiltinDirective<TName extends DirectiveName = DirectiveName> = {
@@ -200,10 +187,10 @@ export interface DirectiveDefinition {
   // How the value is parsed. Left out, it's one expression; "body" also allows function-body
   // statements when the value isn't a single expression.
   syntax?: ScriptSyntax;
-  // The modifiers allowed, and what each does.
-  modifiers: Readonly<Record<string, DirectiveModifier>>;
-  // What a modifier the table doesn't list means, if anything (m-on: any key, in kebab-case, C8).
-  anyModifier?: (name: string) => DirectiveModifier | null;
+  // The modifiers allowed. What each does is the renderer's (DIRECTIVE_BEHAVIOURS).
+  modifiers: readonly string[];
+  // Which other modifiers are allowed too, if any (m-on: any key, in kebab-case, C8).
+  anyModifier?: RegExp;
   // Where the directive may be used, per tag kind; a kind left out isn't allowed.
   // Left out entirely, the directive works on any tag.
   hosts?: DirectiveHosts;
@@ -215,45 +202,16 @@ export interface DirectiveDefinition {
   // What else tells two uses on one tag apart, besides the argument. "modifiers": `@keyup.enter` and
   // `@keyup.esc` may share a tag, since their modifiers differ; `@click` twice still can't.
   distinct?: "modifiers";
-  // How the value becomes an event handler (m-on).
-  handler?: DirectiveHandler;
-  // How the directive finds a form control's behaviour for an element (m-model).
-  control?: (element: Element) => FormControl | null;
-}
-
-// What a modifier does. m-on's are listener options (`.once`) or guards that run before the handler
-// (`.prevent`). A modifier with neither only has to be allowed.
-export interface DirectiveModifier {
-  // Passed to addEventListener as the option of that name.
-  option?: "capture" | "once" | "passive";
-  // Runs before the handler, in the order the modifiers are written; false stops the handler. It's given
-  // the modifiers written, for `.exact`.
-  guard?: (event: Event, modifiers: readonly string[]) => boolean;
-  // The event a text control listens to instead of `input` (m-model's `.lazy`).
-  event?: string;
-  // Turns the text a control gives into the model's value, in the order written (m-model's `.trim`).
-  transform?: (value: string) => unknown;
-}
-
-// A value whose node type is in `calls` names the handler (`@submit="submit"`, `@click="() => open()"`):
-// it's called with the event. Anything else runs as a statement (`@click="open = !open"`), with the
-// event in scope under the name `event` gives (`$event`).
-export interface DirectiveHandler {
-  calls: readonly ScriptNode["type"][];
-  event: string;
 }
 
 export interface DirectiveAttribute {
-  merges?: Readonly<Record<string, AttributeMerger>>;
+  // The attributes whose written value and bound one combine (`class`, `style`), so writing both isn't a
+  // repeat. How they combine is the renderer's (DIRECTIVE_BEHAVIOURS).
+  merges?: readonly string[];
   // Names the framework keeps for itself: never put on an element, passed on or made a prop. `key`
   // identifies an m-for row (R7).
   reserved?: readonly string[];
 }
-
-// Puts an attribute every source adds to (`class`, `style`) on one element. It's made once per element;
-// the function it returns is given every source's value, in order, whenever one of them changes, and
-// changes only what differs from its last call, so what anything else put on the element stays.
-export type AttributeMerger = (element: Element & ElementCSSInlineStyle) => (values: readonly unknown[]) => void;
 
 export type DirectiveGroup = {
   [TKey in DirectiveName]: (typeof DIRECTIVE_DEFINITIONS)[TKey] extends { group: infer IGroup extends string } ? IGroup : never
@@ -317,15 +275,6 @@ export function assertDirectiveHost(directive: BuiltinDirective, startTag: Templ
     throw new ParseError(`${directiveLabel(directive.name)} ${host.argument == "forbidden" ? "can't take" : "needs"} an argument on <${startTag.tagName}>`, parameterStart(directive));
 }
 
-// How a directive combines an attribute's written and bound values, if it does. Own keys only, so an
-// attribute called "constructor" doesn't find Object.prototype's.
-export function attributeMerger(definition: DirectiveDefinition, argument: string) {
-  const merges = definition.attribute?.merges;
-
-  return merges && Object.hasOwn(merges, argument)
-    ? (merges[argument] ?? null) : null;
-}
-
 // Whether an attribute name is one the framework keeps for itself (`key`, `ref`): never put on an element,
 // passed on to a component's root or made a prop.
 // Where a parameter's name starts, for its mistakes to point at: its span takes in the space before it.
@@ -386,7 +335,7 @@ function repeatKey(parameter: TemplateParameter) {
   const definition: DirectiveDefinition | null = parameter.isCustom ? null : DIRECTIVE_DEFINITIONS[parameter.name];
   const { argument } = parameter;
 
-  if(definition?.attribute && argument != null && !attributeMerger(definition, argument))
+  if(definition?.attribute && argument != null && !definition.attribute.merges?.includes(argument))
     return `attribute:${argument}`;
 
   // Sorted, so `.prevent.stop` and `.stop.prevent` are the same use.
@@ -416,10 +365,9 @@ export function conformsToDirective<TName extends DirectiveName>(name: TName, dr
     && directiveSlotFits(definition.value, draft.value)
     && directiveValueFits(definition, draft.value)
     && !(definition.argument == "optional" && definition.value == "optional" && empty)
-    && (!definition.modifiers
-      || Object
-        .keys(draft.modifiers)
-        .every(modifier => Object.hasOwn(definition.modifiers, modifier) || definition.anyModifier?.(modifier) != null));
+    && Object
+      .keys(draft.modifiers)
+      .every(modifier => definition.modifiers.includes(modifier) || !!definition.anyModifier?.test(modifier));
 }
 
 export function directiveDynamicRegex() {

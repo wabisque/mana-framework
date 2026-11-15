@@ -1,4 +1,4 @@
-import type { Application } from "#core";
+import type { Application, StoreSnapshot } from "#core";
 import { collectHooks } from "#internal/lifecycle";
 import { findUnserializable, resolveStorage, restoreBinding } from "#internal/persistence";
 import { isRef, watch } from "#internal/reactivity";
@@ -11,7 +11,6 @@ import type {
   StoreOptions,
   StorePersistence,
   StoreSetup,
-  StoreSnapshot,
 } from "#store";
 
 // One app's instance of a store (C6). Its setup runs in a scope of its own inside the app's, so it can

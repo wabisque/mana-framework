@@ -1,6 +1,6 @@
 # Mana & Ledger — Roadmap
 
-_Last updated: 2026-11-15_
+_Last updated: 2026-11-16_
 
 ## Contents
 - [Approach](#approach)
@@ -34,11 +34,12 @@ IDs stay fixed, so a problem can be referred to in discussion and commits: **R**
 ## Where things stand
 
 ### Next
-In Wesley's order, after publishing: a real backend for Ledger — Hex, Wesley's own framework modelled after Laravel, in TypeScript on Node, with Ledger's API (`hex-project`) as its test bed. Its foundations (H0) and core (H1–H8) are decided, and its roadmap, decision log and architecture are in `hex-framework/docs/`. Before Mana's first release (Wesley's to do): the `ighx` organisation on a paid npm plan, an `NPM_TOKEN` secret in the repository, then the README's "Releasing" (for 0.1.0, which `package.json` already says, the tag is made by hand). Ledger's development server wants `npm audit fix` (Vite 8.3.0–8.3.2's advisories). Open in testing: the suites can move to TypeScript one by one (Q5); Ledger has no CI yet.
+Packages, step 2 of 5 (M): npm workspaces — each of Mana's modules a package of its own, with its own `package.json`, `#mode`, tests and build — once the new npm scope is named (M3). Then `mana` on top with `dist/`, CI for each package, the VS Code extension's own repository, and Ledger on the new names. In Wesley's order, after publishing: a real backend for Ledger — Hex, Wesley's own framework modelled after Laravel, in TypeScript on Node, with Ledger's API (`hex-project`) as its test bed. Its foundations (H0) and core (H1–H8) are decided, and its roadmap, decision log and architecture are in `hex-framework/docs/`. Before Mana's first release (Wesley's to do): the `ighx` organisation on a paid npm plan, an `NPM_TOKEN` secret in the repository, then the README's "Releasing" (for 0.1.0, which `package.json` already says, the tag is made by hand). Ledger's development server wants `npm audit fix` (Vite 8.3.0–8.3.2's advisories). Open in testing: the suites can move to TypeScript one by one (Q5); Ledger has no CI yet.
 
 ### Milestones
 Newest first.
 
+- 2026-11-16 · Progress — Packages, step 1 (M): what tied Mana's modules together that shouldn't is untied, inside the one package — the base helpers out of `internal/core.ts` into `internal/shared.ts`; the directive table split into how each directive is written (the parser's) and what it does (the renderer's, `DIRECTIVE_BEHAVIOURS`), TypeScript keeping the two in step; the console tools reaching the store through an interface; and types taken from the module that owns them, not the package's root. A new suite places every file in its package to be and checks every import: nothing crosses. 108 exports as before; every suite passes, and Ledger's.
 - 2026-11-15 · Progress — Ledger's backend begins (with Wesley): Hex, a framework of Wesley's own modelled after Laravel, as Mana is after Vue — TypeScript on Node, MySQL 8 then PostgreSQL, everything its own but the database drivers — in `hex-framework`, started afresh, with Ledger's API in `hex-project`. Its core is decided (H1–H8); it's planned and logged in `hex-framework/docs/`.
 - 2026-11-15 · Progress — The rest of JavaScript in templates (R17, with Wesley): object literals take computed keys (`:class="{ [name]: on }"`), numeric keys, methods and getters and setters, with `this` inside a template's own functions; regular expressions (`/^[A-Z]/.test(code)`), told from division as JavaScript does; `switch`; function declarations that can be called before they're written; and labels for `break` and `continue`. `await` stays in `setup()`. 75 new checks; every page of Ledger in Chromium unchanged.
 - **2026-11-15 · Milestone** — **Mana is ready to publish** (N1–N9), as `@ighx/mana` 0.1.0, private on npm: it runs in browsers from about 2023 and on Node 22, 24 and 26; it's level with Vue 3.5 on a benchmark table, where clearing rows was 13 times slower; it has development and production builds, and single files for pages without a bundler; the package ships what it should, at 516 KB; a README and a nine-page guide whose every sample is run against the package; and GitHub Actions that test every push and publish a version tag. Writing the guide brought in the rest of JavaScript's operators and quieter custom elements. Ledger, on the package exactly as npm would install it, passes its 1,097 checks, type-checks, builds, and shows every page as before.
@@ -235,6 +236,18 @@ Getting Mana ready to publish, after single-file components, in Wesley's order �
 | N7 | Version, licence, registry? | Decided 2026-11-14 | 0.1.0 — usable, its API free to change in 0.x minors; 1.0.0 once Ledger runs on a real backend and the API has settled. Private: UNLICENSED, Innova GHX's own, published as a private package on npmjs.com under an `ighx` organization on a paid npm plan, so the name stays `@ighx/mana`; installing needs a token with access. |
 | N8 | How are releases made? | Decided 2026-11-14, built 2026-11-15 | GitHub Actions builds and runs every suite on each push and pull request, on Node 22, 24 and 26; pushing a version tag (`v0.1.0`) publishes, with an npm token in the repository's secrets — a granular one with Bypass 2FA, renewed when it expires (90 days at most, npm's rule since late 2025). No provenance: npm signs only public packages' builds. A hand-written `CHANGELOG.md`, checked for the version's dated entry before publishing. |
 | N9 | How does Ledger get Mana? | Decided 2026-11-15 | From the folder beside it, `file:../mana-framework` (was an absolute path on Wesley's Mac), while Ledger still drives Mana; from npm at `^0.1.x` once Mana settles. |
+
+### Packages (M)
+Mana leaves Innova GHX (`@ighx`) to stand on its own, and its modules become packages of their own, in Wesley's order before Hex's core is built.
+
+**Status:** M1, M2 and M4 decided, with Wesley; M3's scope to be named. Step 1 of 5 done (2026-11-16). The steps — 1. untangle, inside the one package, what ties modules together that shouldn't: the base helpers out of `internal/core.ts`, the directive table split into its syntax (the parser's) and its behaviour (the renderer's), the console tools reached by the store through a hook, and types imported from the package's root by the module that owns them; 2. npm workspaces, each module a package with its own `package.json`, `#mode`, tests and build; 3. `mana` on top, `dist/` built from it, CI testing and publishing each package; 4. the VS Code extension in a repository of its own; 5. Ledger on the new names.
+
+| ID | Problem | Status | Decision |
+|---|---|---|---|
+| M1 | One repository for Mana's packages, or one each? | Decided 2026-11-15 | One repository, npm workspaces, each module a package published on its own, as Vue does; the VS Code extension in its own repository. [log](decisions.md#m1m4--packages) |
+| M2 | Which packages? | Decided 2026-11-15 | Vue-like: shared, reactivity, parser, runtime (core and renderer, which need each other), router, store, events, compiler (with the Vite plugin and `mana-tsc`), and `mana` on top re-exporting the runtime set. [log](decisions.md#m1m4--packages) |
+| M3 | What are they called? | Decided 2026-11-15, scope to name | Every package under one new npm scope Wesley owns. [log](decisions.md#m1m4--packages) |
+| M4 | Private or open? | Deferred 2026-11-15 | Private under the new names for now; the licence is settled before the first release (N7's UNLICENSED, as Innova GHX's own, no longer holds). [log](decisions.md#m1m4--packages) |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:

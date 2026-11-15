@@ -51,13 +51,6 @@ export type StoreValue<TValue> = TValue extends Signal<infer IInner>
   ? IInner
   : (TValue extends Computed<infer IInner> ? IInner : TValue);
 
-// What the console tools show of a store (`__MANA__.stores()`): its state, private bindings included, and
-// its getters, as views that follow the store. Setting a ref's key in `state` sets the ref.
-export interface StoreSnapshot {
-  id: string;
-  state: Record<string, unknown>;
-  getters: Readonly<Record<string, unknown>>;
-}
 
 // What every store has besides its own bindings. $subscribe() and $onAction() return a function that
 // stops listening; called in a component's setup() or in a store, they also stop when that goes away.

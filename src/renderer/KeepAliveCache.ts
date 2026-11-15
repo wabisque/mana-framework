@@ -1,4 +1,4 @@
-import type { Component } from "#!";
+import type { Component } from "#core";
 import { injectionKey } from "#internal/injection";
 import { destroyKeptView } from "#internal/keep-alive";
 import type { KeepAliveRules, KeepAliveKeptTree, KeepAliveKeptView } from "#renderer";

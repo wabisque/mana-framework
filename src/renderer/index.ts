@@ -1,4 +1,4 @@
-import type { Component, ComponentBindings, ComponentProps } from "#!";
+import type { Component, ComponentBindings, ComponentProps } from "#core";
 import type { ComponentRegistry } from "#internal/component";
 import type { Computed, Scope } from "#reactivity";
 import type {

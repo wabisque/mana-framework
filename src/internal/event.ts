@@ -1,3 +1,5 @@
+import { KEBAB_NAME_REGEX } from "#internal/directive";
+
 // m-on's guards (`.self`, `.prevent`, `.stop`): each runs before the handler; false stops it.
 export function isOwnEvent(event: Event) {
   return event.target == event.currentTarget;
@@ -60,7 +62,7 @@ export function eventButton(index: number, arrow: string | null) {
 
 // Any other modifier names a key in kebab-case: `.page-down` runs for PageDown, `.f2` for F2.
 export function eventNamedKey(name: string) {
-  if(!/^[a-z\d]+(?:-[a-z\d]+)*$/.test(name))
+  if(!KEBAB_NAME_REGEX.test(name))
     return null;
 
   return {

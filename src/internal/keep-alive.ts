@@ -1,4 +1,4 @@
-import type { Component } from "#!";
+import type { Component } from "#core";
 import { DEVELOPMENT } from "#mode";
 import type { KeepAliveKeptView } from "#renderer";
 

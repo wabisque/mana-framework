@@ -1,4 +1,4 @@
-import type { ComponentBindings } from "#!";
+import type { ComponentBindings } from "#core";
 import { DEVELOPMENT } from "#mode";
 import { Signal } from "#reactivity";
 

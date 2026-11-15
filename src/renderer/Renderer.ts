@@ -1,5 +1,4 @@
 import { resolveComponent } from "#internal/component";
-import { isMember, unreachable } from "#internal/core";
 import { boundKey, hasForDirective } from "#internal/directive";
 import {
   ARTEFACT_TAGS,
@@ -8,6 +7,7 @@ import {
   isSvgTag,
 } from "#internal/element";
 import { isHTMLWhitespace } from "#internal/html";
+import { isMember, unreachable } from "#internal/shared";
 import { DEVELOPMENT } from "#mode";
 import type { TemplateNode, TemplateNodeMap, TemplateTag } from "#parser";
 import { TemplateParser } from "#parser";

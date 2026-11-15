@@ -3,7 +3,7 @@ import type {
   ApplicationPlugin,
   Component,
   InjectionKey,
-} from "#!";
+} from "#core";
 import { registerApp, unregisterApp } from "#internal/debug";
 import { normaliseTag } from "#internal/element";
 import { provide } from "#internal/injection";

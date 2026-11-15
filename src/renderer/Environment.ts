@@ -1,4 +1,4 @@
-import type { ComponentBindings } from "#!";
+import type { ComponentBindings } from "#core";
 import { GLOBALS } from "#internal/evaluation";
 import { isRef } from "#internal/reactivity";
 import { DEVELOPMENT } from "#mode";

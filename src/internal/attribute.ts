@@ -1,4 +1,4 @@
-import { isMember, setOf, unreachable } from "#internal/core";
+import { isMember, setOf, unreachable } from "#internal/shared";
 import type { TemplateArtefact, TemplateAttribute, TemplateBindDirective, TemplateParameter } from "#parser";
 import type { RenderScope } from "#renderer";
 import { Evaluator } from "#renderer";

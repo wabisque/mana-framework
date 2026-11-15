@@ -1,4 +1,4 @@
-import type { InjectionKey } from "#!";
+import type { InjectionKey } from "#core";
 import { currentScope } from "#internal/tracking";
 import { DEVELOPMENT } from "#mode";
 

@@ -1,6 +1,5 @@
-import { unreachable } from "#internal/core";
-import type { DirectiveDefinition } from "#internal/directive";
-import { DIRECTIVE_DEFINITIONS } from "#internal/directive";
+import type { DirectiveHandler } from "#internal/directive-behaviour";
+import { DIRECTIVE_BEHAVIOURS } from "#internal/directive-behaviour";
 import {
   evaluateBinary,
   enumerableKeys,
@@ -12,6 +11,7 @@ import {
   toNumeric,
 } from "#internal/evaluation";
 import { isScriptOperator } from "#internal/script";
+import { unreachable } from "#internal/shared";
 import type {
   ScriptArrowFunction,
   ScriptAssignmentTarget,
@@ -323,12 +323,9 @@ export default class Evaluator {
   // after it's done. A failure is reported rather than thrown, including a promise the handler returns that
   // rejects later (`async submit()`).
   static handle(node: ScriptBody | ScriptNode, args: readonly unknown[], environment: Environment, context: string) {
-    const { handler }: DirectiveDefinition = DIRECTIVE_DEFINITIONS.on;
+    const handler: DirectiveHandler = DIRECTIVE_BEHAVIOURS.on.handler;
 
     safely(context, () => {
-      if(!handler)
-        return undefined;
-
       // `submit` or `() => open()` names the handler: it's called with everything the event gave.
       if(node.type != "body" && handler.calls.includes(node.type))
         return Evaluator.invoke(node, environment, () => args);

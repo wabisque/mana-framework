@@ -1,5 +1,5 @@
-import { unreachable } from "#internal/core";
 import type { ScriptBinaryOperator, ScriptPrefixOperator } from "#internal/script";
+import { unreachable } from "#internal/shared";
 import { batch, untrack } from "#internal/tracking";
 import type { SourceSpan } from "#parser";
 

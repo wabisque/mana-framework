@@ -1,4 +1,4 @@
-import { isMember, setOf } from "#internal/core";
+import { isMember, setOf } from "#internal/shared";
 
 // The tags HTML defines that browsers know (C1, revised 2026-11-10): today's, and the obsolete ones they
 // still give an element of their own (`center`, `marquee`, `tt`), as Chromium 153 does — not its own

@@ -1,4 +1,4 @@
-import type { Component, ComponentBindings, ComponentProps, SetupContext } from "#!";
+import type { Component, ComponentBindings, ComponentProps, SetupContext } from "#core";
 import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
 import { isHTMLTag, isSvgTag, normaliseTag } from "#internal/element";
 import { isHTMLWhitespace } from "#internal/html";

@@ -1,5 +1,5 @@
-import type { Component } from "#!";
 
+import type { Component } from "#core";
 export { default as Router } from "#router/Router";
 export { default as RouterLink } from "#router/RouterLink";
 export { default as RouterView } from "#router/RouterView";

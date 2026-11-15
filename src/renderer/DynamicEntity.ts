@@ -1,4 +1,4 @@
-import type { Component } from "#!";
+import type { Component } from "#core";
 import { findAttributeParameter, isAttributeParameter } from "#internal/attribute";
 import { resolveDynamicTarget } from "#internal/component";
 import { provide } from "#internal/injection";

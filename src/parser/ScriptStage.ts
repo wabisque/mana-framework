@@ -1,4 +1,3 @@
-import { isMember } from "#internal/core";
 import type { ScriptPrefixOperator, ScriptUpdateOperator } from "#internal/script";
 import {
   CONDITIONAL_PRECEDENCE,
@@ -14,6 +13,7 @@ import {
   unexpectedToken,
   unwrapGroups,
 } from "#internal/script";
+import { isMember } from "#internal/shared";
 import type {
   ScriptArrayFrame,
   ScriptBlock,

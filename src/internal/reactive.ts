@@ -1,4 +1,4 @@
-import { isMember, setOf } from "#internal/core";
+import { isMember, setOf } from "#internal/shared";
 import { batch, untrack } from "#internal/tracking";
 import { DEVELOPMENT } from "#mode";
 import type { DeepReadonly } from "#reactivity";

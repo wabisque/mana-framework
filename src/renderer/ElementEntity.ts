@@ -1,15 +1,16 @@
 import { applyAttribute } from "#internal/attribute";
 import { CONTROL_VALUE_NAMES, setControlValue } from "#internal/control";
-import { isMember } from "#internal/core";
-import type { AttributeMerger, DirectiveDefinition } from "#internal/directive";
+import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
+import type { AttributeMerger } from "#internal/directive-behaviour";
 import {
   attributeMerger,
-  DIRECTIVE_DEFINITIONS,
-  isReservedAttribute,
-  normaliseDirectiveSegment,
-} from "#internal/directive";
+  DIRECTIVE_BEHAVIOURS,
+  eventModifier,
+  modelModifier,
+} from "#internal/directive-behaviour";
 import { isSvgTag, SVG_NAMESPACE } from "#internal/element";
 import { safely } from "#internal/evaluation";
+import { isMember } from "#internal/shared";
 import { templateRefName } from "#internal/template-ref";
 import { batch, untrack } from "#internal/tracking";
 import { DEVELOPMENT } from "#mode";
@@ -167,10 +168,8 @@ export default class ElementEntity extends TagEntity {
       }
     }
 
-    const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS.bind;
-
     for(const [name, list] of sources) {
-      const merge = attributeMerger(definition, name);
+      const merge = attributeMerger(name);
       const last = list.at(-1);
 
       if(merge)
@@ -189,7 +188,6 @@ export default class ElementEntity extends TagEntity {
   // merger, which lives as long as the element. A key like `onClick` holding a function is a listener
   // (that's how `$attrs` passes a component's listeners on). Names that drop out are removed.
   private spread(groups: readonly InheritedParameters[]) {
-    const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS.bind;
     const listen = this.dynamicListeners();
     const patches = new Map<string, (values: readonly unknown[]) => void>();
     let applied = new Set<string>();
@@ -200,7 +198,7 @@ export default class ElementEntity extends TagEntity {
       const handlers = new Map<string, unknown>();
       const fallbacks: { name: unknown; value: unknown; omit: ReadonlySet<string> | undefined }[] = [];
       const set = (name: string, value: unknown) => {
-        const merge = attributeMerger(definition, name);
+        const merge = attributeMerger(name);
 
         if(isReservedAttribute(name))
           return;
@@ -258,7 +256,7 @@ export default class ElementEntity extends TagEntity {
       for(const { name, value, omit } of fallbacks) {
         const key = name == null ? null : String(name);
 
-        if(key != null && !omit?.has(normaliseDirectiveSegment(key)) && (attributeMerger(definition, key) || !values.has(key)))
+        if(key != null && !omit?.has(normaliseDirectiveSegment(key)) && (attributeMerger(key) || !values.has(key)))
           set(key, value);
       }
 
@@ -388,13 +386,12 @@ export default class ElementEntity extends TagEntity {
       return;
     }
 
-    const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS.on;
     const options: AddEventListenerOptions = { signal: this.signal() };
     const guards: ((event: Event, modifiers: readonly string[]) => boolean)[] = [];
     const names = Object.keys(modifiers);
 
     for(const name of names) {
-      const modifier = definition.modifiers[name] ?? definition.anyModifier?.(name);
+      const modifier = eventModifier(name);
 
       if(modifier?.option)
         options[modifier.option] = true;
@@ -446,14 +443,13 @@ export default class ElementEntity extends TagEntity {
     const { modifiers, value } = directive;
     const { environment } = scope;
     const context = directive.source.trim();
-    const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS.model;
-    const control = () => definition.control?.(this.root) ?? null;
+    const control = () => DIRECTIVE_BEHAVIOURS.model.control(this.root);
     const transforms: ((text: string) => unknown)[] = [];
     let event = "input";
     let composing = false;
 
     for(const name of Object.keys(modifiers)) {
-      const modifier = definition.modifiers[name];
+      const modifier = modelModifier(name);
 
       if(modifier?.event)
         event = modifier.event;

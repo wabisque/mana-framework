@@ -1,4 +1,4 @@
-import type { Component } from "#!";
+import type { Component } from "#core";
 import { defineComponent } from "#internal/core";
 import { inject, provide } from "#internal/injection";
 import { computed, effect } from "#internal/reactivity";

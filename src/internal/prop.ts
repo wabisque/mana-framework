@@ -1,4 +1,4 @@
-import type { Component, ComponentPropDefinition, ComponentProps, PropType } from "#!";
+import type { Component, ComponentPropDefinition, ComponentProps, PropType } from "#core";
 import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
 import { batch, untrack } from "#internal/tracking";
 import { DEVELOPMENT } from "#mode";

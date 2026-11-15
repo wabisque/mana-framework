@@ -1,4 +1,4 @@
-import { isMember, setOf } from "#internal/core";
+import { isMember, setOf } from "#internal/shared";
 import type {
   ScriptIdentifier,
   ScriptLiteral,

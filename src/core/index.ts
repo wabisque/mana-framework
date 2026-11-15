@@ -10,6 +10,21 @@ export interface ApplicationPlugin {
   install(app: Application): void;
 }
 
+// An app's stores as the console tools see them (C6): those built so far, each giving its console view.
+// The store registry is one. The tools know no more of it than this, so they don't depend on the stores
+// (M1).
+export interface InspectableStores {
+  readonly built: Iterable<{ inspect(): StoreSnapshot }>;
+}
+
+// What the console tools show of a store (`__MANA__.stores()`): its state, private bindings included, and
+// its getters, as views that follow the store. Setting a ref's key in `state` sets the ref.
+export interface StoreSnapshot {
+  id: string;
+  state: Record<string, unknown>;
+  getters: Readonly<Record<string, unknown>>;
+}
+
 // Everything that only exists while the app is mounted, kept together so one check covers all of it.
 export interface ApplicationMount {
   entity: Entity;

@@ -31,17 +31,20 @@ import type {
   ScriptEllipsis,
   ScriptExtract,
   ScriptFrame,
+  ScriptFunction,
   ScriptFunctionFrame,
   ScriptIdentifier,
   ScriptIfFrame,
   ScriptIteration,
   ScriptKeyword,
+  ScriptLiteral,
   ScriptLoopFrame,
   ScriptNestedFrame,
   ScriptNewFrame,
   ScriptNode,
   ScriptNumber,
   ScriptObjectFrame,
+  ScriptObjectKey,
   ScriptObjectPattern,
   ScriptOpenBrace,
   ScriptOpenBracket,
@@ -53,6 +56,7 @@ import type {
   ScriptPatternTarget,
   ScriptPending,
   ScriptQuestion,
+  ScriptRegex,
   ScriptReturnFrame,
   ScriptRootFrame,
   ScriptSemicolon,
@@ -82,13 +86,16 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   private separated: boolean;
   private readonly syntax;
   private terminator: ScriptTerminator | null;
+  // A template literal's `${…}` leaves a `this` outside any function to the value around it (R17).
+  private readonly deferThis: boolean;
+  private thisOutside: number | null;
 
   // The innermost open frame, or the root when nothing is open.
   private get frame(): ScriptFrame {
     return this.stack.at(-1) ?? this.root;
   }
 
-  constructor(source: string, start: number, syntax: ScriptSyntax) {
+  constructor(source: string, start: number, syntax: ScriptSyntax, deferThis = false) {
     super();
 
     // m-for's value starts with its aliases (`item in …`); everything else starts with a value.
@@ -107,6 +114,8 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     this.separated = false;
     this.syntax = syntax;
     this.terminator = null;
+    this.deferThis = deferThis;
+    this.thisOutside = null;
   }
 
   // An `if` whose consequent is finished waits for the next token: `else` continues it, and anything
@@ -117,6 +126,17 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     this.guard("add to");
 
     const word = token.type == "keyword" ? token.name : null;
+
+    // `case` and `default` (R17) end the statements of the case before them, a `break` without its `;` too.
+    if((word == "case" || word == "default") && this.stack.some(open => open.kind == "switch" && open.phase == "statements")) {
+      this.settle();
+      this.closeStatements(token.start);
+
+      const frame = this.frame;
+
+      if(frame.kind == "switch" && frame.phase == "statements")
+        this.endStatement(frame, token.start);
+    }
 
     for(let frame = this.frame; ; frame = this.frame) {
       if(frame.kind == "if" && frame.phase == "else") {
@@ -191,6 +211,29 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const frame = this.frame;
 
+    if(frame.kind == "switch" && (frame.phase == "case" || frame.phase == "statements")) {
+      if(frame.phase == "statements")
+        this.endStatement(frame, token.start);
+
+      const { cases, discriminant, start } = frame;
+
+      if(!discriminant)
+        throw unexpectedToken(token);
+
+      this.stack.pop();
+
+      this.placeStatement({
+        type: "switch",
+        discriminant,
+        cases,
+        source: this.source.slice(start, token.end),
+        start,
+        end: token.end,
+      });
+
+      return;
+    }
+
     if(frame.kind == "block") {
       this.endStatement(frame, token.start);
       this.stack.pop();
@@ -220,9 +263,21 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       this.endStatement(frame, token.start);
       this.stack.pop();
 
-      this.place(frame.arrow
-        ? { type: "arrowFunction", parameters, rest, body, source, start, end: token.end }
-        : { type: "function", name, parameters, rest, body, source, start, end: token.end });
+      if(frame.arrow) {
+        this.place({ type: "arrowFunction", parameters, rest, body, source, start, end: token.end });
+
+        return;
+      }
+
+      const definition: ScriptFunction = { type: "function", name, parameters, rest, body, source, start, end: token.end };
+      const owner = this.frame;
+
+      // A named function where a statement starts is a declaration (R17): it ends at its `}`, as in
+      // JavaScript, and is declared before its statements run (see Evaluator.run()).
+      if(name && this.holdsStatements(owner) && this.idle(owner))
+        this.placeStatement(definition);
+      else
+        this.place(definition);
 
       return;
     }
@@ -268,6 +323,9 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     const frame = this.frame;
 
     if(frame.kind == "object" && frame.mode == "colon") {
+      if(frame.accessor)
+        throw new ParseError(`A "${frame.accessor.kind}" accessor needs "(" after its name`, token.start);
+
       frame.mode = "operand";
 
       return;
@@ -276,6 +334,51 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     // `{ key: target }` in a pattern (R16).
     if(frame.kind == "pattern" && frame.mode == "colon") {
       frame.mode = "parameter";
+
+      return;
+    }
+
+    // The `:` after a case's test, or after `default` (R17): its statements follow.
+    if(frame.kind == "switch" && frame.phase == "test") {
+      const entry = frame.cases.at(-1);
+
+      if(!entry || (frame.mode == "colon" ? false : frame.mode != "operator" || !frame.value))
+        throw new ParseError("Expected an expression", token.start);
+
+      if(frame.mode == "operator") {
+        this.reduce(frame);
+        entry.test = frame.value;
+      }
+
+      frame.value = null;
+      frame.phase = "statements";
+      frame.mode = "operand";
+
+      return;
+    }
+
+    // `name:` where a statement starts (R17): a label, for the statement that follows.
+    const pending = frame.pending.length;
+
+    if(this.holdsStatements(frame) && frame.mode == "operator" && frame.value?.type == "identifier" && !pending) {
+      const label = frame.value;
+
+      for(const open of this.functionStack()) {
+        if(open.kind == "label" && open.label.name == label.name)
+          throw new ParseError(`The label "${label.name}" is already in use around here`, label.start);
+      }
+
+      frame.value = null;
+      frame.mode = "operand";
+
+      this.stack.push({
+        kind: "label",
+        mode: "operand",
+        value: null,
+        pending: [],
+        label,
+        start: label.start,
+      });
 
       return;
     }
@@ -390,6 +493,14 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
+    // A switch's `{`: its cases follow (R17).
+    if(frame.kind == "switch" && frame.phase == "brace") {
+      frame.phase = "case";
+      frame.mode = "keyword";
+
+      return;
+    }
+
     if(this.holdsStatements(frame) && this.idle(frame)) {
       this.pushBlock(token.start);
 
@@ -403,6 +514,8 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       kind: "object",
       mode: "key",
       key: null,
+      accessor: null,
+      method: false,
       value: null,
       pending: [],
       properties: [],
@@ -424,6 +537,24 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     // `item in list`: the list follows.
     if(frame.kind == "root" && mode == "in" && token.name == "in") {
       frame.mode = "operand";
+
+      return;
+    }
+
+    // `case test:` or `default:` (R17): a case of the switch starts.
+    if(frame.kind == "switch" && (frame.phase == "case" || frame.phase == "statements") && (token.name == "case" || token.name == "default")) {
+      if(token.name == "default" && frame.cases.some(entry => !entry.test))
+        throw new ParseError(`A "switch" can only have one "default"`, token.start);
+
+      const entry = {
+        test: null,
+        statements: [],
+      };
+
+      frame.cases.push(entry);
+      frame.statements = entry.statements;
+      frame.phase = "test";
+      frame.mode = token.name == "case" ? "operand" : "colon";
 
       return;
     }
@@ -491,10 +622,23 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
-    if(mode == "key" || mode == "property") {
+    if(mode == "key" || mode == "property" || (frame.kind == "object" && this.startAccessor(frame))) {
       this.operand({
         ...token,
         type: "identifier",
+      });
+
+      return;
+    }
+
+    // `this` (R17), inside a function the template writes: arrow functions take it from around them.
+    if(mode == "operand" && token.name == "this") {
+      this.checkThis(token.start);
+      this.place({
+        type: "this",
+        source: token.source,
+        start: token.start,
+        end: token.end,
       });
 
       return;
@@ -555,19 +699,30 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
   }
 
   // A number is a value wherever a value can start.
+  // A number is a value wherever a value can start, and an object literal's key where a key can (R17).
   number(token: ScriptNumber) {
     this.guard("add to");
 
-    if(this.frame.mode != "operand")
-      throw unexpectedToken(token);
-
-    this.place({
+    const frame = this.frame;
+    const literal: ScriptLiteral = {
       type: "literal",
       value: token.value,
       source: token.source,
       start: token.start,
       end: token.end,
-    });
+    };
+
+    if(frame.kind == "object" && (frame.mode == "key" || this.startAccessor(frame))) {
+      frame.key = literal;
+      frame.mode = "colon";
+
+      return;
+    }
+
+    if(frame.mode != "operand")
+      throw unexpectedToken(token);
+
+    this.place(literal);
   }
 
   // `?.` after a finished value: what follows (a name, a call's `(` or a `[`) is skipped, along with the
@@ -598,6 +753,19 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(this.takesPattern(frame)) {
       this.pushPattern("array", token.start);
+
+      return;
+    }
+
+    // `{ [name]: value }` (R17): a computed key, read in a frame of its own up to its `]`.
+    if(frame.kind == "object" && (frame.mode == "key" || this.startAccessor(frame))) {
+      this.stack.push({
+        kind: "computedKey",
+        mode: "operand",
+        value: null,
+        pending: [],
+        start: token.start,
+      });
 
       return;
     }
@@ -673,6 +841,30 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         start: frame.start,
         end: token.end,
       });
+
+      return;
+    }
+
+    if(frame.kind == "computedKey") {
+      if(frame.mode != "operator" || !frame.value)
+        throw new ParseError("Expected an expression", token.start);
+
+      this.reduce(frame);
+      this.stack.pop();
+
+      const owner = this.frame;
+
+      if(owner.kind != "object")
+        throw unexpectedToken(token);
+
+      owner.key = {
+        type: "computedKey",
+        expression: frame.value,
+        source: this.source.slice(frame.start, token.end),
+        start: frame.start,
+        end: token.end,
+      };
+      owner.mode = "colon";
 
       return;
     }
@@ -838,6 +1030,31 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
+    // `key(` in an object literal starts a method, or an accessor's function (R17): the property's value.
+    if(frame.kind == "object" && frame.mode == "colon" && frame.key) {
+      frame.method = true;
+      frame.mode = "operand";
+
+      this.stack.push({
+        kind: "function",
+        arrow: false,
+        concise: false,
+        mode: "parameter",
+        value: null,
+        pending: [],
+        name: null,
+        parameters: [],
+        rest: null,
+        statements: [],
+        bodyStart: null,
+        start: token.start,
+      });
+
+      this.pushPattern("parameters", token.start);
+
+      return;
+    }
+
     // `if (`: the test follows.
     if(frame.kind == "if" && frame.mode == "parenthesis") {
       frame.mode = "operand";
@@ -850,6 +1067,14 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       if(frame.phase == "head")
         frame.phase = "init";
 
+      frame.mode = "operand";
+
+      return;
+    }
+
+    // `switch (`: the discriminant follows (R17).
+    if(frame.kind == "switch" && frame.phase == "head") {
+      frame.phase = "discriminant";
       frame.mode = "operand";
 
       return;
@@ -967,6 +1192,21 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
+    // `switch (discriminant)`: its `{` follows (R17).
+    if(frame.kind == "switch" && frame.phase == "discriminant") {
+      if(frame.mode != "operator" || !frame.value)
+        throw new ParseError("Expected an expression", token.start);
+
+      this.reduce(frame);
+
+      frame.discriminant = frame.value;
+      frame.value = null;
+      frame.phase = "brace";
+      frame.mode = "brace";
+
+      return;
+    }
+
     // `if (test)`: the consequent follows.
     if(frame.kind == "if" && frame.phase == "test") {
       if(frame.mode != "operator" || !frame.value)
@@ -1068,6 +1308,14 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     const frame = this.frame;
 
+    // `break name` or `continue name` (R17): the label of a statement around it.
+    if(frame.kind == "return" && (frame.keyword == "break" || frame.keyword == "continue") && frame.mode == "keyword" && !frame.label && node.type == "identifier") {
+      this.checkLabel(frame.keyword, node);
+      frame.label = node;
+
+      return;
+    }
+
     // `for (const item of …)` (R16): what was declared is the loop's name.
     if(node.type == "identifier" && node.name == "of") {
       if(this.loopBinding(frame, "forOf"))
@@ -1159,7 +1407,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
-    if(frame.kind == "object" && frame.mode == "key") {
+    if(frame.kind == "object" && (frame.mode == "key" || this.startAccessor(frame))) {
       frame.key = node;
       frame.mode = "colon";
 
@@ -1243,9 +1491,20 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     throw unexpectedToken(token);
   }
 
-  // A template literal (R16) is a value wherever a value can start; the lexer has parsed its expressions.
+  // A regular expression (R17) is a value wherever a value can start; the lexer has checked it.
+  regex(node: ScriptRegex) {
+    this.guard("add to");
+    this.place(node);
+  }
+
+  // A template literal (R16) is a value wherever a value can start; the lexer has parsed its expressions,
+  // and any `this` in them is checked here, where it's known whether a function is around it (R17).
   template(node: ScriptTemplate) {
     this.guard("add to");
+
+    if(node.thisOutside != null)
+      this.checkThis(node.thisOutside);
+
     this.place(node);
   }
 
@@ -1282,6 +1541,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     return {
       node,
       terminator: this.terminator,
+      thisOutside: this.thisOutside,
       source: this.source.slice(this.start, end),
       start: this.start,
       end,
@@ -1352,7 +1612,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     if(!value)
       return;
 
-    if(frame.kind == "if" || frame.kind == "loop")
+    if(frame.kind == "if" || frame.kind == "loop" || frame.kind == "label")
       this.placeStatement(value);
     else
       frame.statements.push(value);
@@ -1368,13 +1628,16 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     if(frame.kind == "object" || frame.kind == "block")
       throw new ParseError(`The "{" is never closed`, frame.start);
 
+    if(frame.kind == "switch")
+      throw new ParseError(`The "switch" is never closed`, frame.start);
+
     if(frame.kind == "function" && !frame.concise)
       throw new ParseError("The function is never closed", frame.start);
 
     if(frame.kind == "call" || frame.kind == "group")
       throw new ParseError(`The "(" is never closed`, frame.start);
 
-    if(frame.kind == "array" || frame.kind == "index")
+    if(frame.kind == "array" || frame.kind == "index" || frame.kind == "computedKey")
       throw new ParseError(`The "[" is never closed`, frame.start);
 
     if(frame.kind == "pattern")
@@ -1455,6 +1718,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         return frame.phase == "consequent" || frame.phase == "alternate";
       case "loop":
         return frame.phase == "body";
+      case "label":
+        return true;
+      case "switch":
+        return frame.phase == "statements";
       default:
         return false;
     }
@@ -1496,6 +1763,20 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         this.pushJump(token.name, token.start);
 
         return true;
+      case "switch":
+        this.stack.push({
+          kind: "switch",
+          phase: "head",
+          mode: "parenthesis",
+          value: null,
+          pending: [],
+          discriminant: null,
+          cases: [],
+          statements: [],
+          start: token.start,
+        });
+
+        return true;
       case "if":
         this.stack.push({
           kind: "if",
@@ -1517,8 +1798,8 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       case "const":
         // As in JavaScript: a declaration as an `if`'s whole branch, or a loop's whole body, would have
         // nothing to belong to.
-        if(frame.kind == "if" || frame.kind == "loop")
-          throw new ParseError(`A declaration can't be an "if" branch or a loop's body on its own; put it in a block`, token.start);
+        if(frame.kind == "if" || frame.kind == "loop" || frame.kind == "label")
+          throw new ParseError(`A declaration can't be an "if" branch, a loop's body or a label's statement on its own; put it in a block`, token.start);
 
         this.pushDeclaration(token.name, token.start);
 
@@ -1575,6 +1856,22 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
+    // A label's statement finishes it (R17).
+    if(frame.kind == "label") {
+      this.stack.pop();
+
+      this.placeStatement({
+        type: "labeled",
+        label: frame.label,
+        body: statement,
+        source: this.source.slice(frame.start, statement.end),
+        start: frame.start,
+        end: statement.end,
+      });
+
+      return;
+    }
+
     if(!this.holdsStatements(frame) || frame.kind == "if" || frame.kind == "loop")
       throw unexpectedToken(statement);
 
@@ -1617,8 +1914,8 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       this.reduce(frame);
       this.stack.pop();
 
-      const { keyword, start, value } = frame;
-      const end = value?.end ?? start + keyword.length;
+      const { keyword, label, start, value } = frame;
+      const end = value?.end ?? label?.end ?? start + keyword.length;
       const span = { source: this.source.slice(start, end), start, end };
 
       if(keyword == "return") {
@@ -1629,7 +1926,11 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
         this.placeStatement({ type: "throw", argument: value, ...span });
       } else {
-        this.placeStatement({ type: keyword, ...span });
+        // A `break` without a label needs a loop or a `switch` around it (R17); with one, its label will do.
+        if(keyword == "break" && !label && !this.inside("break"))
+          throw new ParseError(`"break" only works inside a loop or a "switch"`, start);
+
+        this.placeStatement({ type: keyword, label, ...span });
       }
 
       return true;
@@ -1681,6 +1982,15 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
           throw new ParseError(`The "try" needs a "catch" or a "finally"`, frame.start);
 
         this.closeTry(frame, null);
+        continue;
+      }
+
+      // A label's statement that's an expression without its `;` ends it (R17).
+      if(frame.kind == "label") {
+        if(!frame.value && !frame.pending.length)
+          throw new ParseError("Expected a statement", position);
+
+        this.endStatement(frame, position);
         continue;
       }
 
@@ -1779,12 +2089,13 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     frame.mode = "operand";
   }
 
-  // Adds the property in progress to its object: `key: value`, a shorthand `key` on its own, or `...value`.
+  // Adds the property in progress to its object: `key: value`, a shorthand `key` on its own, `...value`, or
+  // a method or accessor, whose value is its function (R17).
   private commit(frame: ScriptObjectFrame, token: SourceSpan) {
     if(frame.mode == "operator")
       this.reduce(frame);
 
-    const { key, value } = frame;
+    const { accessor, key, method, value } = frame;
 
     if(frame.spread != null) {
       if(frame.mode != "operator" || !value)
@@ -1792,9 +2103,10 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
       frame.properties.push(this.spreadOf(frame.spread, value));
       frame.spread = null;
-    } else if(key && frame.mode == "colon" && key.type == "identifier") {
+    } else if(key && frame.mode == "colon" && key.type == "identifier" && !accessor) {
       frame.properties.push({
         type: "property",
+        kind: "value",
         key,
         value: key,
         shorthand: true,
@@ -1802,22 +2114,77 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
         start: key.start,
         end: key.end,
       });
-    } else if(key && frame.mode == "operator" && value) {
+    } else if(key && frame.mode == "operator" && value && (method || !accessor)) {
+      if(accessor && value.type == "function")
+        this.checkAccessor(accessor.kind, value, key);
+
+      // An accessor's source starts at its `get` or `set`.
+      const start = accessor?.start ?? key.start;
+
       frame.properties.push({
         type: "property",
+        kind: accessor?.kind ?? "value",
         key,
         value,
         shorthand: false,
-        source: this.source.slice(key.start, value.end),
-        start: key.start,
+        source: this.source.slice(start, value.end),
+        start,
         end: value.end,
       });
+    } else if(accessor) {
+      throw new ParseError(`A "${accessor.kind}" accessor needs "(" after its name`, token.start);
     } else {
       throw unexpectedToken(token);
     }
 
     frame.key = null;
     frame.value = null;
+    frame.accessor = null;
+    frame.method = false;
+  }
+
+  // `this` only means something inside a function the template writes (not an arrow, which takes it from
+  // around it); a template literal's expression leaves the question to the value around it (R17).
+  private checkThis(position: number) {
+    if(this.stack.some(open => open.kind == "function" && !open.arrow))
+      return;
+
+    if(!this.deferThis)
+      throw new ParseError(`"this" only works inside a function written here, such as an object's method`, position);
+
+    this.thisOutside ??= position;
+  }
+
+  // As in JavaScript: a getter takes no parameters, a setter exactly one (R17).
+  private checkAccessor(accessor: "get" | "set", definition: ScriptFunction, key: ScriptObjectKey) {
+    const count = definition.parameters.length + (definition.rest ? 1 : 0);
+
+    if(accessor == "get" && count != 0)
+      throw new ParseError(`The getter "${key.source}" can't take parameters`, definition.start);
+
+    if(accessor == "set" && (count != 1 || definition.rest))
+      throw new ParseError(`The setter "${key.source}" takes exactly one parameter`, definition.start);
+  }
+
+  // `get` or `set` read as a key, with another key arriving after it (R17): the word starts an accessor,
+  // and the frame reads that key. `{ get: 1 }`, `{ get }` and `{ get() {} }` are a key named get, as before.
+  private startAccessor(frame: ScriptObjectFrame) {
+    const { key } = frame;
+
+    if(frame.mode != "colon" || frame.accessor || key?.type != "identifier")
+      return false;
+
+    if(key.name != "get" && key.name != "set")
+      return false;
+
+    frame.accessor = {
+      kind: key.name,
+      start: key.start,
+    };
+    frame.key = null;
+    frame.mode = "key";
+
+    return true;
   }
 
   // Folds the frame's pending operations into its value, from the top of the stack down, while
@@ -1945,13 +2312,14 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
     });
   }
 
-  // `return`, `throw`, `break` or `continue`. The last two only make sense inside a loop (of this function),
-  // and read no value: they wait for their statement's end.
+  // `return`, `throw`, `break` or `continue`. `continue` only makes sense inside a loop (of this function),
+  // and `break` inside a loop or a `switch`, unless it names a label (R17), which is checked once it's read
+  // (closeStatement()). Neither reads a value: they wait for their statement's end, and a label.
   private pushJump(keyword: ScriptReturnFrame["keyword"], start: number) {
     const jump = keyword == "break" || keyword == "continue";
 
-    if(jump && !this.inLoop())
-      throw new ParseError(`"${keyword}" only works inside a loop`, start);
+    if(keyword == "continue" && !this.inside("continue"))
+      throw new ParseError(`"continue" only works inside a loop`, start);
 
     this.stack.push({
       kind: "return",
@@ -1959,23 +2327,61 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       mode: jump ? "keyword" : "operand",
       value: null,
       pending: [],
+      label: null,
       start,
     });
   }
 
-  // Whether a loop's body is open, inside the innermost function (or the value itself).
-  private inLoop() {
-    for(let index = this.stack.length - 1; index >= 0; index--) {
-      const frame = this.stack[index];
-
-      if(frame?.kind == "loop" && frame.phase == "body")
+  // Whether what `break` or `continue` (without a label) ends is open, inside the innermost function (or
+  // the value itself): a loop's body for either, and a `switch`'s statements for `break` (R17).
+  private inside(keyword: "break" | "continue") {
+    for(const frame of this.functionStack()) {
+      if(frame.kind == "loop" && frame.phase == "body")
         return true;
 
-      if(frame?.kind == "function")
-        return false;
+      if(frame.kind == "switch" && frame.phase == "statements" && keyword == "break")
+        return true;
     }
 
     return false;
+  }
+
+  // The frames open inside the innermost function (or the value itself), innermost first.
+  private functionStack() {
+    const frames: ScriptFrame[] = [];
+
+    for(let index = this.stack.length - 1; index >= 0; index--) {
+      const frame = this.stack[index];
+
+      if(!frame || frame.kind == "function")
+        break;
+
+      frames.push(frame);
+    }
+
+    return frames;
+  }
+
+  // `break name` needs a label `name` around it, inside this function; `continue name` needs that label
+  // to be a loop's, perhaps with other labels between (`a: b: for (…)`) (R17).
+  private checkLabel(keyword: "break" | "continue", label: ScriptIdentifier) {
+    const frames = this.functionStack();
+    const index = frames.findIndex(frame => frame.kind == "label" && frame.label.name == label.name);
+
+    if(index < 0)
+      throw new ParseError(`There's no label "${label.name}" around this "${keyword}"`, label.start);
+
+    if(keyword == "break")
+      return;
+
+    // The frames are innermost first, so what the label holds is just before it.
+    let held = index - 1;
+
+    while(frames[held]?.kind == "label")
+      held--;
+
+    if(frames[held]?.kind != "loop")
+      throw new ParseError(`"continue ${label.name}" needs "${label.name}" to be a loop's label`, label.start);
   }
 
   // A loop (R16): a `do` starts with its body, a `for` with its `(`, a `while` with its condition's `(`.
@@ -2164,6 +2570,7 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     switch(frame.kind) {
       case "block":
+      case "computedKey":
       case "group":
       case "if":
       case "index":

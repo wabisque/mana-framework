@@ -70,7 +70,12 @@ export type EntityBuilderMap = { [TKey in keyof TemplateNodeMap]: EntityBuilder<
 // function's parameters), and the environment an inner one looks names up in next.
 // How a statement ended: normally (null), or by `return`, `break` or `continue` (R16 added the last two),
 // which the statements around it pass on until a loop or a function body takes it.
-export type Completion = { type: "break" } | { type: "continue" } | { type: "return"; value: unknown } | null;
+// How a statement ended, when not normally: a `return` with its value, or a `break` or `continue` with the
+// label it names, if any (R17).
+export type Completion = { type: "break"; label: string | null }
+  | { type: "continue"; label: string | null }
+  | { type: "return"; value: unknown }
+  | null;
 
 // Names an environment reads through a computed map (R16): m-for's pattern aliases, taken afresh from the
 // row's value whenever what they read changes.

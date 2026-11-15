@@ -121,6 +121,9 @@ export interface ScriptLexOptions {
 // How a script value is parsed: as one expression (the default), or as body code.
 export interface ScriptParseOptions extends ScriptLexOptions {
   syntax?: ScriptSyntax;
+  // A template literal's `${…}` (R17): a `this` outside any function is reported in the extract, for the
+  // value around it, which knows whether it's inside a function, to check.
+  deferThis?: boolean;
 }
 
 // `TNode` narrows what the value may be: m-model's extract holds a ScriptIdentifier or ScriptMember,
@@ -128,6 +131,9 @@ export interface ScriptParseOptions extends ScriptLexOptions {
 export interface ScriptExtract<TNode extends ScriptValue = ScriptNode> extends SourceSpan {
   node: TNode;
   terminator: ScriptTerminator | null;
+  // Where a `this` outside any function sits, when the parse was told to leave it to the value around it
+  // (`deferThis`); null otherwise.
+  thisOutside: number | null;
 }
 
 export interface ScriptIdentifier extends SourceSpan {
@@ -169,19 +175,69 @@ export type ScriptStatement = ScriptBlock
   | ScriptForIn
   | ScriptForOf
   | ScriptIf
+  | ScriptLabeled
   | ScriptNode
   | ScriptReturn
+  | ScriptSwitch
   | ScriptThrow
   | ScriptTry
   | ScriptWhile;
 
-// `break` and `continue` (R16), inside a loop; labels aren't supported.
+// `break` and `continue` (R16): `break` inside a loop or a `switch`, `continue` inside a loop; either can
+// name a label around it (R17), whose statement `break` ends, or whose loop `continue` goes on with.
 export interface ScriptBreak extends SourceSpan {
   type: "break";
+  label: ScriptIdentifier | null;
 }
 
 export interface ScriptContinue extends SourceSpan {
   type: "continue";
+  label: ScriptIdentifier | null;
+}
+
+// `name: statement` (R17): a label, for a `break` or `continue` inside to name.
+export interface ScriptLabeled extends SourceSpan {
+  type: "labeled";
+  label: ScriptIdentifier;
+  body: ScriptStatement;
+}
+
+// A label waiting for its statement.
+export interface ScriptLabelFrame {
+  kind: "label";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  label: ScriptIdentifier;
+  start: number;
+}
+
+// `switch (discriminant) { case test: statements … default: statements }` (R17). A case's test is null for
+// `default`. The cases run from the first whose test is `===` the discriminant (or `default`, when none
+// is) to the end, or a `break`.
+export interface ScriptSwitch extends SourceSpan {
+  type: "switch";
+  discriminant: ScriptNode;
+  cases: ScriptSwitchCase[];
+}
+
+export interface ScriptSwitchCase {
+  test: ScriptNode | null;
+  statements: ScriptStatement[];
+}
+
+// A `switch` in progress, by phase: its `(`, its discriminant, its `{`, then `case` or `default` (or the
+// `}`), a case's test up to its `:`, and a case's statements. `statements` is the current case's.
+export interface ScriptSwitchFrame {
+  kind: "switch";
+  phase: "brace" | "case" | "discriminant" | "head" | "statements" | "test";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
+  discriminant: ScriptNode | null;
+  cases: ScriptSwitchCase[];
+  statements: ScriptStatement[];
+  start: number;
 }
 
 // `while (test) body` (R16).
@@ -361,11 +417,18 @@ export interface ScriptReturnFrame {
   mode: ScriptStageMode;
   value: ScriptNode | null;
   pending: ScriptPending[];
+  label: ScriptIdentifier | null;
   start: number;
 }
 
 // The frames that hold statements.
-export type ScriptStatementFrame = ScriptBlockFrame | ScriptFunctionFrame | ScriptIfFrame | ScriptLoopFrame | ScriptRootFrame;
+export type ScriptStatementFrame = ScriptBlockFrame
+  | ScriptFunctionFrame
+  | ScriptIfFrame
+  | ScriptLabelFrame
+  | ScriptLoopFrame
+  | ScriptRootFrame
+  | ScriptSwitchFrame;
 
 // `=>`. `block` records whether a `{` follows, which makes the body a block rather than an expression
 // (an object literal needs brackets there: `() => ({ a })`).
@@ -540,17 +603,20 @@ export interface ScriptFunctionFrame {
 export type ScriptNestedFrame = ScriptArrayFrame
   | ScriptBlockFrame
   | ScriptCallFrame
+  | ScriptComputedKeyFrame
   | ScriptConditionalFrame
   | ScriptDeclarationFrame
   | ScriptFunctionFrame
   | ScriptGroupFrame
   | ScriptIfFrame
   | ScriptIndexFrame
+  | ScriptLabelFrame
   | ScriptLoopFrame
   | ScriptNewFrame
   | ScriptObjectFrame
   | ScriptPatternFrame
   | ScriptReturnFrame
+  | ScriptSwitchFrame
   | ScriptTryFrame;
 
 export type ScriptDot = ScriptPunctuator<"dot">;
@@ -590,11 +656,19 @@ export type ScriptNode = ScriptArray
   | ScriptMember
   | ScriptNew
   | ScriptObject
+  | ScriptRegex
   | ScriptSequence
   | ScriptString
   | ScriptTemplate
+  | ScriptThis
   | ScriptUnary
   | ScriptUpdate;
+
+// `this`, inside a function written in the template (R17): what the function was called on. An arrow
+// function takes it from around it, as in JavaScript.
+export interface ScriptThis extends SourceSpan {
+  type: "this";
+}
 
 // `new Callee(arguments)`, or `new Callee` with none (R16). The callee is a name or a member chain; the
 // first `(` after it holds the arguments, so `new a.B(c).d` is member(new(member(a, B), [c]), d).
@@ -621,14 +695,33 @@ export interface ScriptObject extends SourceSpan {
 }
 
 // An object literal in progress; `spread` is where its `...` started, if the property being read is one.
+// `accessor` is `get` or `set` once one has been read before a key, and `method` that the property's value
+// is a function written after its key (`open() { … }`, R17).
 export interface ScriptObjectFrame {
   kind: "object";
   mode: ScriptStageMode;
-  key: ScriptPropertyKey | null;
+  key: ScriptObjectKey | null;
+  accessor: { kind: "get" | "set"; start: number } | null;
+  method: boolean;
   value: ScriptNode | null;
   pending: ScriptPending[];
   properties: (ScriptProperty | ScriptSpread)[];
   spread: number | null;
+  start: number;
+}
+
+// `[expression]` as an object literal's key (R17): its value, turned into a property key, is the key.
+export interface ScriptComputedKey extends SourceSpan {
+  type: "computedKey";
+  expression: ScriptNode;
+}
+
+// A computed key in progress, between its `[` and `]`.
+export interface ScriptComputedKeyFrame {
+  kind: "computedKey";
+  mode: ScriptStageMode;
+  value: ScriptNode | null;
+  pending: ScriptPending[];
   start: number;
 }
 
@@ -756,14 +849,21 @@ export interface ScriptPendingUpdate {
   start: number;
 }
 
+// One of an object literal's properties: `key: value`, a shorthand `key`, a method `key() { … }` (its value
+// the function), or an accessor, `get key() { … }` or `set key(value) { … }` (R17).
 export interface ScriptProperty extends SourceSpan {
   type: "property";
-  key: ScriptPropertyKey;
+  kind: "get" | "set" | "value";
+  key: ScriptObjectKey;
   value: ScriptNode;
   shorthand: boolean;
 }
 
+// A key in an object pattern: a name or a string.
 export type ScriptPropertyKey = ScriptIdentifier | ScriptString;
+
+// A key in an object literal: a name, a string, a number (`{ 1: "a" }`), or computed (`{ [name]: on }`).
+export type ScriptObjectKey = ScriptComputedKey | ScriptLiteral | ScriptPropertyKey;
 
 // Punctuation carries no data beyond its type and position.
 export interface ScriptPunctuator<TType extends ScriptPunctuatorType> extends SourceSpan {
@@ -863,6 +963,15 @@ export interface ScriptString extends SourceSpan {
   value: string;
 }
 
+// `/pattern/flags` (R17). The lexer reads it whole, where a value can start, so it's a token and a node
+// alike; its pattern and flags were checked as it was read. Each evaluation makes a new RegExp, as a
+// literal does in JavaScript.
+export interface ScriptRegex extends SourceSpan {
+  type: "regex";
+  pattern: string;
+  flags: string;
+}
+
 // A number as written; `value` is what it stands for.
 export interface ScriptNumber extends SourceSpan {
   type: "number";
@@ -876,6 +985,8 @@ export interface ScriptTemplate extends SourceSpan {
   type: "template";
   quasis: string[];
   expressions: ScriptNode[];
+  // Where the first `this` outside a function in its expressions sits, for the stage to check (R17).
+  thisOutside: number | null;
 }
 
 export interface ScriptTerminator extends SourceSpan {
@@ -916,6 +1027,7 @@ export type ScriptToken = ScriptArrow
   | ScriptOperator
   | ScriptOptionalChain
   | ScriptQuestion
+  | ScriptRegex
   | ScriptSemicolon
   | ScriptString
   | ScriptTemplate

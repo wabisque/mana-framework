@@ -64,6 +64,9 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
     question(stage, token) {
       stage.question(token);
     },
+    regex(stage, token) {
+      stage.regex(token);
+    },
     semicolon(stage, token) {
       stage.semicolon(token);
     },
@@ -90,7 +93,7 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
   static exec(source: string, options: ScriptParseOptions): ScriptExtract<ScriptValue>;
   static exec(source: string, options: ScriptParseOptions = {}) {
     try {
-      return new ScriptParser(source, options.start ?? 0, options.terminator ?? null, options.syntax ?? "expression").execute();
+      return new ScriptParser(source, options.start ?? 0, options.terminator ?? null, options.syntax ?? "expression", options.deferThis ?? false).execute();
     } catch(error) {
       // A mistake says where it is in the source, as a line and column.
       if(error instanceof ParseError)
@@ -102,8 +105,8 @@ export default class ScriptParser extends Parser<ScriptToken, ScriptStage, Scrip
 
   protected readonly refiners;
 
-  private constructor(source: string, start: number, terminator: string | null, syntax: ScriptSyntax) {
-    super(ScriptLexer.exec(source, { start, terminator }), new ScriptStage(source, start, syntax));
+  private constructor(source: string, start: number, terminator: string | null, syntax: ScriptSyntax, deferThis: boolean) {
+    super(ScriptLexer.exec(source, { start, terminator }), new ScriptStage(source, start, syntax, deferThis));
 
     this.refiners = ScriptParser.refiners;
   }

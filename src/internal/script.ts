@@ -381,7 +381,9 @@ export function isScriptExpression(statement: ScriptStatement): statement is Scr
     case "forIn":
     case "forOf":
     case "if":
+    case "labeled":
     case "return":
+    case "switch":
     case "throw":
     case "try":
     case "while":

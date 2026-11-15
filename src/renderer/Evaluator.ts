@@ -21,6 +21,7 @@ import type {
   ScriptMember,
   ScriptNode,
   ScriptNodeMap,
+  ScriptObjectKey,
   ScriptPattern,
   ScriptPatternTarget,
   ScriptSpread,
@@ -134,20 +135,57 @@ export default class Evaluator {
 
       return Reflect.construct(callee, values);
     },
+    // Properties in order, each key before its value. A property is defined, as JavaScript does, so a later
+    // one replaces an accessor of the same key; a getter and a setter of one key make one accessor (R17).
     object(node, environment) {
-      const result: Record<string, unknown> = {};
+      const result: Record<PropertyKey, unknown> = {};
 
       for(const property of node.properties) {
         if(property.type == "spread") {
           spreadProperties(result, Evaluator.exec(property.argument, environment));
-        } else {
-          const key = property.key.type == "identifier" ? property.key.name : property.key.value;
 
-          result[key] = Evaluator.exec(property.value, environment);
+          continue;
         }
+
+        const key = Evaluator.objectKey(property.key, environment);
+        const value = Evaluator.exec(property.value, environment);
+
+        if(property.kind == "value") {
+          Object.defineProperty(result, key, {
+            value,
+            writable: true,
+            enumerable: true,
+            configurable: true,
+          });
+
+          continue;
+        }
+
+        // The parser only gives an accessor a function, called with the object as `this`.
+        if(typeof value != "function")
+          continue;
+
+        const existing = Object.getOwnPropertyDescriptor(result, key);
+        const getter = function(this: unknown): unknown {
+          return Reflect.apply(value, this, []);
+        };
+        const setter = function(this: unknown, input: unknown) {
+          Reflect.apply(value, this, [input]);
+        };
+
+        Object.defineProperty(result, key, {
+          get: property.kind == "get" ? getter : existing?.get,
+          set: property.kind == "set" ? setter : existing?.set,
+          enumerable: true,
+          configurable: true,
+        });
       }
 
       return result;
+    },
+    // A new RegExp each time, as a literal gives in JavaScript (R17).
+    regex(node) {
+      return new RegExp(node.pattern, node.flags);
     },
     // Each expression in turn; the value is the last one's.
     sequence(node, environment) {
@@ -155,6 +193,16 @@ export default class Evaluator {
     },
     string(node) {
       return node.value;
+    },
+    // What the function was called on, which its call put among its names (see closure()).
+    this(node, environment) {
+      return environment.read({
+        type: "identifier",
+        name: "this",
+        source: node.source,
+        start: node.start,
+        end: node.end,
+      });
     },
     // The text with each expression's value in its place, turned into text as JavaScript does (R16).
     template(node, environment) {
@@ -347,18 +395,22 @@ export default class Evaluator {
   // in. Each call gets its own names: its parameters (patterns with defaults, and a rest, R16), and a
   // function expression's own name so it can call itself. A default is evaluated, only when it's needed,
   // with the parameters before it in scope. An arrow function's expression body gives its value; a block
-  // gives what it returns.
+  // gives what it returns. A function that isn't an arrow also gets `this`, what it was called on (R17),
+  // under the name `this`, which no name in a template can be; an arrow function reads it from around it.
   private static closure(definition: ScriptArrowFunction | ScriptFunction, environment: Environment) {
     const { body, parameters, rest } = definition;
     const name = definition.type == "function" ? definition.name : null;
 
-    const run = (...values: unknown[]): unknown => {
+    const call = (self: unknown, values: readonly unknown[], callee: unknown): unknown => {
       const locals = new Map<string, unknown>();
       const scope = environment.extend(locals);
       const bind = (identifier: ScriptIdentifier, value: unknown) => locals.set(identifier.name, value);
 
+      if(definition.type == "function")
+        locals.set("this", self);
+
       if(name)
-        locals.set(name.name, run);
+        locals.set(name.name, callee);
 
       parameters.forEach((parameter, index) => Evaluator.destructure(parameter, values[index], scope, bind));
 
@@ -366,6 +418,13 @@ export default class Evaluator {
         Evaluator.destructure(rest, values.slice(parameters.length), scope, bind);
 
       return Evaluator.exec(body, scope);
+    };
+
+    if(definition.type == "arrowFunction")
+      return (...values: unknown[]) => call(undefined, values, null);
+
+    const run = function(this: unknown, ...values: unknown[]): unknown {
+      return call(this, values, run);
     };
 
     return run;
@@ -429,9 +488,20 @@ export default class Evaluator {
     }
   }
 
-  // Runs statements in order until one returns, and gives what it returned (null if none did).
+  // Runs statements in order until one returns, and gives what it returned (null if none did). As in
+  // JavaScript, the functions it declares (`function name() { … }` as a statement) are declared first, so
+  // they can be called before they're written (R17).
   private static run(statements: readonly ScriptStatement[], environment: Environment): Completion {
     for(const statement of statements) {
+      if(statement.type == "function" && statement.name)
+        environment.declare(statement.name, Evaluator.closure(statement, environment), false);
+    }
+
+    for(const statement of statements) {
+      // A declared function is there already.
+      if(statement.type == "function" && statement.name)
+        continue;
+
       const completion = Evaluator.execute(statement, environment);
 
       if(completion)
@@ -441,13 +511,60 @@ export default class Evaluator {
     return null;
   }
 
+  // What a loop does with how its body ended (R16, R17): goes on (normally, or a `continue` that's its own),
+  // stops (a `break` that's its own), or hands it on (a `return`, or a `break` or `continue` naming a label
+  // further out). A loop's own are those without a label, or naming one of `labels`, the labels it has.
+  private static loopTurn(completion: Completion, labels: ReadonlySet<string>): "next" | "stop" | "out" {
+    if(!completion)
+      return "next";
+
+    if(completion.type == "return")
+      return "out";
+
+    const own = completion.label == null || labels.has(completion.label);
+
+    if(!own)
+      return "out";
+
+    return completion.type == "break" ? "stop" : "next";
+  }
+
   // One statement. A block gets a scope of its own; a declaration adds names to the current one. Loops,
-  // `try`, `throw`, `break` and `continue` came with R16.
-  private static execute(statement: ScriptStatement, environment: Environment): Completion {
+  // `try`, `throw`, `break` and `continue` came with R16; `switch`, labels (`labels` are the ones a loop
+  // has, from the labeled statements it's directly inside) with R17.
+  private static execute(statement: ScriptStatement, environment: Environment, labels: ReadonlySet<string> = new Set()): Completion {
     switch(statement.type) {
       case "break":
       case "continue":
-        return { type: statement.type };
+        return {
+          type: statement.type,
+          label: statement.label?.name ?? null,
+        };
+      // A label's statement runs with it; a `break` naming it ends here.
+      case "labeled": {
+        const name = statement.label.name;
+        const completion = Evaluator.execute(statement.body, environment, new Set([...labels, name]));
+
+        return completion?.type == "break" && completion.label == name ? null : completion;
+      }
+      // From the first case whose test is `===` the value (or `default`, when none is) to the end, or a
+      // `break` without a label. The cases share one scope, as in JavaScript.
+      case "switch": {
+        const value = Evaluator.exec(statement.discriminant, environment);
+        const scope = environment.extend(new Map());
+        const { cases } = statement;
+        let index = cases.findIndex(entry => entry.test != null && Evaluator.exec(entry.test, scope) === value);
+
+        if(index < 0)
+          index = cases.findIndex(entry => entry.test == null);
+
+        if(index < 0)
+          return null;
+
+        const completion = Evaluator.run(cases.slice(index).flatMap(entry => entry.statements), scope);
+
+        return completion?.type == "break" && completion.label == null ? null : completion;
+      }
       case "throw":
         throw Evaluator.exec(statement.argument, environment);
       case "try":
@@ -455,11 +572,12 @@ export default class Evaluator {
       case "while":
         while(Evaluator.exec(statement.test, environment)) {
           const completion = Evaluator.execute(statement.body, environment);
+          const turn = Evaluator.loopTurn(completion, labels);
 
-          if(completion?.type == "break")
+          if(turn == "stop")
             break;
 
-          if(completion?.type == "return")
+          if(turn == "out")
             return completion;
         }
 
@@ -467,11 +585,12 @@ export default class Evaluator {
       case "doWhile":
         do {
           const completion = Evaluator.execute(statement.body, environment);
+          const turn = Evaluator.loopTurn(completion, labels);
 
-          if(completion?.type == "break")
+          if(turn == "stop")
             break;
 
-          if(completion?.type == "return")
+          if(turn == "out")
             return completion;
         } while(Evaluator.exec(statement.test, environment));
 
@@ -485,11 +604,12 @@ export default class Evaluator {
 
         while(!statement.test || Evaluator.exec(statement.test, scope)) {
           const completion = Evaluator.execute(statement.body, scope);
+          const turn = Evaluator.loopTurn(completion, labels);
 
-          if(completion?.type == "break")
+          if(turn == "stop")
             break;
 
-          if(completion?.type == "return")
+          if(turn == "out")
             return completion;
 
           scope = scope.fork();
@@ -512,11 +632,12 @@ export default class Evaluator {
           Evaluator.destructure(statement.target, item, scope, (name, current) => scope.declare(name, current, statement.kind == "const"));
 
           const completion = Evaluator.execute(statement.body, scope);
+          const turn = Evaluator.loopTurn(completion, labels);
 
-          if(completion?.type == "break")
+          if(turn == "stop")
             break;
 
-          if(completion?.type == "return")
+          if(turn == "out")
             return completion;
         }
 
@@ -574,6 +695,26 @@ export default class Evaluator {
     }
 
     return completion;
+  }
+
+  // An object literal's key (R17): a name, a string, a number as text, or a computed key's value as a
+  // property key, as for a computed member.
+  private static objectKey(key: ScriptObjectKey, environment: Environment): PropertyKey {
+    switch(key.type) {
+      case "identifier":
+        return key.name;
+      case "string":
+        return key.value;
+      case "literal":
+        return String(key.value);
+      case "computedKey": {
+        const value = Evaluator.exec(key.expression, environment);
+
+        return typeof value == "symbol" ? value : String(value);
+      }
+      default:
+        return unreachable(key);
+    }
   }
 
   // A member's key: its name, or for `object[expression]`, the expression's value as a property key.

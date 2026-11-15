@@ -47,7 +47,7 @@ check("a loop needs a body", perr("while (a)").includes("Expected a statement"),
 check("a declaration can't be a loop's whole body", perr("while (a) let b = 1").includes("put it in a block"), perr("while (a) let b = 1"));
 check("do needs its while", perr("do { a() }").startsWith(`The "do" isn't finished (line 1, column `), perr("do { a() }"));
 check("break outside a loop", perr("break").includes("only works inside a loop") && perr("while (a) { const f = () => { break } }").includes("only works inside a loop"));
-check("continue takes no label", perr("while (a) { continue x }").startsWith("Unexpected"), perr("while (a) { continue x }"));
+check("continue names only a label around it (R17)", perr("while (a) { continue x }").startsWith(`There's no label "x"`), perr("while (a) { continue x }"));
 check("loop nodes", (b => b.statements.map(s => s.type).join() == "for,forOf,forIn,while,doWhile")(parse("for (;;) {} for (const a of b) {} for (let k in o) {} while (a) {} do {} while (b)")));
 check("a lone loop is a body, not an expression", parse("while (a) b()").type == "body");
 

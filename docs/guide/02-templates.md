@@ -46,8 +46,9 @@ turned into text as `String()` would. A ref (here `name`) is read without `.valu
 ### Expressions
 
 Anything in `{{ }}` or a directive is JavaScript: every operator (`+=`, `??=`, `in`, `instanceof`, the
-comma…), calls, optional chaining, arrow functions, template literals, `new`, spread and destructuring. A
-handler can hold statements too: `let` and `const`, `if`, loops, `try`, `return`.
+comma…), calls, optional chaining, functions and arrow functions, template literals, regular expressions,
+`new`, spread and destructuring, and object literals with computed keys, methods and getters. A handler
+can hold statements too: `let` and `const`, `if`, `switch`, loops and labels, `try`, `return`.
 
 ```html Expressions.mana
 <script lang="ts">
@@ -71,17 +72,19 @@ export default defineComponent({
   <p>{{ Math.max(...prices) }}</p>
   <p>{{ user?.email ?? "No user" }}</p>
   <p>{{ "email" in (user ?? {}) ? "Has an email" : "No email" }}</p>
+  <p>{{ /^[A-Z]/.test(last) ? "Capitalised" : "Lower case" }}</p>
 </template>
 ```
 
 <!-- test
-assert.equal(text(), "Ama Mensah 4.50, 12.00, 3.25 12 No user No email");
+assert.equal(text(), "Ama Mensah 4.50, 12.00, 3.25 12 No user No email Capitalised");
 -->
 
-A few parts of JavaScript aren't there yet: regular-expression literals (use `new RegExp()`), `switch`,
-`class`, `this`, `var`, `async` and `await`, generators and labels, and in object literals, methods,
-getters and setters, and computed or numeric keys (`{ [name]: true }`). A function declaration can only be
-called after it. Write anything that needs them in `setup()`, which is plain TypeScript.
+A few parts of JavaScript aren't there: `async` and `await`, `class`, `var`, generators, and destructuring
+in an assignment (`[a, b] = pair`; in `let` and `const` it works). `this` only means something inside a
+function written in the template, such as an object's method. Write anything that needs more in
+`setup()`, which is plain TypeScript, and call it from the template: a handler can call an async
+function, and Mana reports it if the promise it returns rejects.
 
 An expression sees what `setup()` returns, the component's props, and a short list of globals: `Array`,
 `BigInt`, `Boolean`, `Date`, `Error`, `Infinity`, `Intl`, `JSON`, `Map`, `Math`, `NaN`, `Number`,
@@ -166,14 +169,16 @@ export default defineComponent({
   <p class="note" :class="{ active, muted: !active }">One</p>
   <p :class="['note', active ? 'active' : null, ['large']]">Two</p>
   <p style="color: red" :style="{ fontSize: `${size}px`, '--gap': '4px' }">Three</p>
+  <p :class="{ [`size-${size}`]: true }">Four</p>
 </template>
 ```
 
 <!-- test
-const [one, two, three] = document.querySelectorAll("p");
+const [one, two, three, four] = document.querySelectorAll("p");
 assert.equal(one.className, "note active");
 assert.equal(two.className, "note active large");
 assert.equal(three.getAttribute("style"), "color: red; font-size: 18px; --gap: 4px;");
+assert.equal(four.className, "size-18");
 -->
 
 - `:class` takes a string, an object (the keys whose values are truthy) or an array of either, nested
@@ -272,8 +277,8 @@ assert.equal(text("p"), "0 click");
 A handler runs as one batch: however many values it changes, the page updates once, when it finishes. If
 it throws, or returns a promise that rejects, the error is reported in the console.
 
-A handler can be a whole function body, its statements separated by `;`: `let` and `const`, `if`, loops,
-`try`/`catch`, `return`. Keep long ones in `setup()`, where they can be tested and typed.
+A handler can be a whole function body, its statements separated by `;`: `let` and `const`, `if`,
+`switch`, loops, `try`/`catch`, `return`. Keep long ones in `setup()`, where they can be tested and typed.
 
 ### Modifiers
 

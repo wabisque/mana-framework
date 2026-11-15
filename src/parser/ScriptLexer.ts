@@ -17,6 +17,7 @@ import type {
   ScriptLexOptions,
   ScriptNode,
   ScriptReader,
+  ScriptRegex,
   ScriptToken,
 } from "#parser";
 import Cursor from "#parser/Cursor";
@@ -120,6 +121,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
       const quasis: string[] = [];
       const expressions: ScriptNode[] = [];
       let text = start + 1;
+      let thisOutside: number | null = null;
 
       for(let position = text; position < end - 1; position++) {
         if(source.charAt(position) == "\\") {
@@ -128,7 +130,10 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
           const close = closingBrace(source, position + 1);
 
           quasis.push(cookScriptString(source.slice(text, position)));
-          expressions.push(ScriptParser.exec(source.slice(0, close), { start: position + 2 }).node);
+          const extract = ScriptParser.exec(source.slice(0, close), { start: position + 2, deferThis: true });
+
+          expressions.push(extract.node);
+          thisOutside ??= extract.thisOutside;
           text = close + 1;
           position = close;
         }
@@ -141,6 +146,7 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
         type: "template",
         quasis,
         expressions,
+        thisOutside,
         source: source.slice(start, end),
         start,
         end,
@@ -245,9 +251,12 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
   private constructor(source: string, start: number, terminator: string | null) {
     super(new Cursor<ScriptCursorMode>(source, start, "default"));
 
+    // A regular expression's reader looks at the token before it, so it's this lexer's own (R17).
+    const regex: ScriptReader = cursor => this.regex(cursor);
+
     this.readers = terminator == null
-      ? ScriptLexer.readers
-      : [terminatorReader(terminator), ...ScriptLexer.readers];
+      ? [regex, ...ScriptLexer.readers]
+      : [terminatorReader(terminator), regex, ...ScriptLexer.readers];
     this.start = start;
     this.terminator = terminator;
   }
@@ -270,6 +279,86 @@ export default class ScriptLexer extends Lexer<ScriptToken, ScriptCursorMode> {
   protected finish() {
     if(this.terminator != null && !this.terminated())
       throw new ParseError(`The value is missing its closing ${this.terminator}`, this.start);
+  }
+
+  // `/pattern/flags` (R17), where a value can start: as JavaScript tells a regular expression from division,
+  // by the token before the `/`. After a name, a number, a string, a closing bracket or the like, a value
+  // has just ended, so it's division. The pattern runs to the next `/` not escaped and not inside a
+  // `[…]` class, on one line; the flags are letters. `//` is no regular expression (nor a comment: there are
+  // none in a template). The pattern is checked by making it, so a mistake fails here, at the build.
+  private regex(cursor: Cursor<ScriptCursorMode>) {
+    if(!cursor.check(/^\/(?![/*])/) || !this.startsValue())
+      return null;
+
+    const { source } = cursor;
+    const start = cursor.index;
+    let inClass = false;
+    let position = start + 1;
+
+    for(; position < source.length; position++) {
+      const char = source.charAt(position);
+
+      if(char == "\n" || char == "\r")
+        break;
+
+      if(char == "\\")
+        position++;
+      else if(char == "[")
+        inClass = true;
+      else if(char == "]")
+        inClass = false;
+      else if(char == "/" && !inClass)
+        break;
+    }
+
+    if(source.charAt(position) != "/")
+      throw new ParseError("Unclosed regular expression", start);
+
+    const pattern = source.slice(start + 1, position);
+    const flags = /^[A-Za-z]*/.exec(source.slice(position + 1))?.[0] ?? "";
+    const end = position + 1 + flags.length;
+
+    try {
+      new RegExp(pattern, flags);
+    } catch(error) {
+      throw new ParseError(`Invalid regular expression /${pattern}/${flags}: ${error instanceof Error ? error.message : String(error)}`, start);
+    }
+
+    cursor.advance(end - start);
+
+    return {
+      type: "regex",
+      pattern,
+      flags,
+      source: source.slice(start, end),
+      start,
+      end,
+    } satisfies ScriptRegex;
+  }
+
+  // Whether a value can start after the last token: at the very start, or after an operator, a punctuator
+  // that opens or separates, or a keyword that isn't a value itself.
+  private startsValue() {
+    const last = this.tokens.at(-1);
+
+    switch(last?.type) {
+      case undefined:
+      case "arrow":
+      case "colon":
+      case "comma":
+      case "openBrace":
+      case "openBracket":
+      case "openParenthesis":
+      case "operator":
+      case "question":
+      case "semicolon":
+      case "spread":
+        return true;
+      case "keyword":
+        return !["false", "null", "this", "true"].includes(last.name);
+      default:
+        return false;
+    }
   }
 
   private terminated() {

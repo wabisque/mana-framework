@@ -1,3 +1,5 @@
+import type { UnmountOptions } from "#renderer";
+
 export default abstract class Entity {
   // The entities inside this one, for the console tools (`__MANA__`). Most have none.
   get entities(): readonly Entity[] {
@@ -5,6 +7,19 @@ export default abstract class Entity {
   }
 
   abstract mount(parent: ParentNode, anchor?: Node | null): void;
+
+  // The entity's first node on the page, so something can be put in before it (an m-for row moved, N5):
+  // its own node, or else its first entity's. Null for one with no nodes at all.
+  first(): Node | null {
+    for(const child of this.entities) {
+      const node = child.first();
+
+      if(node)
+        return node;
+    }
+
+    return null;
+  }
 
   // Whether a DOM node is this entity's, or inside it, for the console tools. Most own none.
   owns(_node: Node) {
@@ -32,5 +47,6 @@ export default abstract class Entity {
       child.deactivate();
   }
 
-  abstract unmount(): void;
+  // Takes the entity out: its nodes off the page (unless `detached`) and everything it runs stopped.
+  abstract unmount(options?: UnmountOptions): void;
 }

@@ -1,5 +1,6 @@
 import { isMember, setOf } from "#internal/core";
 import { batch, untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import type { DeepReadonly } from "#reactivity";
 import { Signal } from "#reactivity";
 
@@ -395,7 +396,8 @@ export function isReadonly(value: unknown): boolean {
 }
 
 function warnReadonly(key: PropertyKey) {
-  console.warn(`[mana] "${String(key)}" is read-only here, so it wasn't changed.`);
+  if(DEVELOPMENT)
+    console.warn(`[mana] "${String(key)}" is read-only here, so it wasn't changed.`);
 }
 
 // An object or an array: reads go through (and come out read-only), writes and deletes warn, and so do an

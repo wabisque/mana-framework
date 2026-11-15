@@ -1,4 +1,5 @@
 import type { ComponentBindings } from "#!";
+import { DEVELOPMENT } from "#mode";
 import { Signal } from "#reactivity";
 
 // One component's template refs (C17): what `ref="name"` in its template fills. A ref setup() returns
@@ -55,7 +56,7 @@ export default class TemplateRefs {
     const binding = Object.hasOwn(this.bindings, name) ? this.bindings[name] : undefined;
     const targets = [this.declared.get(name), binding instanceof Signal ? binding : undefined].filter(target => target !== undefined);
 
-    if(!targets.length && !this.warned.has(name)) {
+    if(DEVELOPMENT && !targets.length && !this.warned.has(name)) {
       this.warned.add(name);
       console.warn(`[mana] ref="${name}" in <${this.owner}> fills nothing: setup() returns no ref "${name}", and nothing asks for it with useTemplateRef("${name}").`);
     }

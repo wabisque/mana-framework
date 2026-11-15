@@ -1,7 +1,7 @@
 import { untrack } from "#internal/tracking";
 import type { ScriptNode, TemplateTag } from "#parser";
 import { Effect, Scope } from "#reactivity";
-import type { InheritedParameters, RenderScope } from "#renderer";
+import type { InheritedParameters, RenderScope, UnmountOptions } from "#renderer";
 import Entity from "#renderer/Entity";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
@@ -46,19 +46,26 @@ export default class KeyedEntity extends Entity {
     this.child?.mount(parent, this.anchor);
   }
 
+  // Its entities come before its anchor, which is its first node when it has none on the page.
+  override first() {
+    return super.first() ?? this.anchor;
+  }
+
   override owns(node: Node) {
     return node == this.anchor;
   }
 
-  unmount() {
+  unmount(options: UnmountOptions = {}) {
     this.effect.dispose();
-    this.clear();
-    this.anchor.remove();
+    this.clear(options);
+
+    if(!options.detached)
+      this.anchor.remove();
   }
 
   // Takes the tag out and disposes its scope, which stops everything it created.
-  private clear() {
-    this.child?.unmount();
+  private clear(options: UnmountOptions = {}) {
+    this.child?.unmount(options);
     this.owner?.dispose();
     this.child = null;
     this.owner = null;

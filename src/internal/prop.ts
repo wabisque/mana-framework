@@ -1,6 +1,7 @@
 import type { Component, ComponentPropDefinition, ComponentProps, PropType } from "#!";
 import { isReservedAttribute, normaliseDirectiveSegment } from "#internal/directive";
 import { batch, untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import type {
   ScriptNode,
   TemplateAttribute,
@@ -150,11 +151,13 @@ export function componentProps(definition: Component, groups: readonly Inherited
         spreads.push({ node: parameter.value.node, environment, context: parameter.source.trim(), order, name: parameter.dynamic?.node ?? null });
 
       if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model" && parameter.dynamic) {
-        console.warn(`[mana] ${parameter.source.trim()}: m-model with a dynamic argument isn't supported (at ${parameter.start}).`);
+        if(DEVELOPMENT)
+          console.warn(`[mana] ${parameter.source.trim()}: m-model with a dynamic argument isn't supported (at ${parameter.start}).`);
+
         continue;
       }
 
-      if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "model" && name != null && !Object.hasOwn(definition.props ?? {}, name))
+      if(DEVELOPMENT && parameter.type == "directive" && !parameter.isCustom && parameter.name == "model" && name != null && !Object.hasOwn(definition.props ?? {}, name))
         console.warn(`[mana] ${parameter.source.trim()} needs the component to declare a "${name}" prop (at ${parameter.start}).`);
 
       if(name != null && (parameter.type == "attribute" || (!parameter.isCustom && (parameter.name == "bind" || parameter.name == "model"))))
@@ -172,7 +175,7 @@ export function componentProps(definition: Component, groups: readonly Inherited
       const resolved = resolveProp(prop, value, given, () => (fallback ??= { value: propDefault(prop) }).value);
       const problem = checkProp(name, prop, resolved);
 
-      if(problem)
+      if(DEVELOPMENT && problem)
         console.warn(`[mana] ${problem}`);
 
       signal.value = resolved;

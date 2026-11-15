@@ -17,6 +17,7 @@ import { collectHooks } from "#internal/lifecycle";
 import { componentProps } from "#internal/prop";
 import { collectTemplateRefs, templateRefName } from "#internal/template-ref";
 import { currentScope, untrack, within } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import { Scope } from "#reactivity";
 import type {
   ComponentEntityOptions,
@@ -61,7 +62,7 @@ export default class ComponentEntity extends TagEntity {
 
     const template = usage?.template ?? definition.template;
 
-    if(template == null)
+    if(DEVELOPMENT && template == null)
       console.warn("[mana] A component has no template; it renders nothing.");
 
     this.usage = usage;
@@ -93,7 +94,7 @@ export default class ComponentEntity extends TagEntity {
     const emit = (event: string, ...args: unknown[]) => {
       const name = normaliseDirectiveSegment(event);
 
-      if(!events.has(name))
+      if(DEVELOPMENT && !events.has(name))
         console.warn(`[mana] <${tag}> emitted "${event}", which isn't in its emits (C3).`);
 
       for(const listener of [...this.listeners]) {
@@ -163,6 +164,11 @@ export default class ComponentEntity extends TagEntity {
   // What the console tools show (`__MANA__`). `state` and `props` are made once per instance, the first
   // time they're asked for; see views().
   inspect(): Omit<ComponentSnapshot, "children"> {
+    // Only the console tools ask, and they only exist while developing (N4); in production this is all
+    // that's left, so what follows, and what it uses, can be dropped.
+    if(!DEVELOPMENT)
+      throw new Error("[mana] The console tools only exist in development.");
+
     this.views ??= this.scope.run(() => componentViews(this.bindings, this.props));
 
     return {

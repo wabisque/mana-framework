@@ -12,6 +12,7 @@ import { isSvgTag, SVG_NAMESPACE } from "#internal/element";
 import { safely } from "#internal/evaluation";
 import { templateRefName } from "#internal/template-ref";
 import { batch, untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import type { TemplateBindDirective, TemplateModelDirective, TemplateOnDirective } from "#parser";
 import { Effect } from "#reactivity";
 import type {
@@ -19,6 +20,7 @@ import type {
   InheritedParameters,
   RenderScope,
   TagUsage,
+  UnmountOptions,
 } from "#renderer";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
@@ -27,7 +29,7 @@ import type TemplateRefs from "#renderer/TemplateRefs";
 
 export default class ElementEntity extends TagEntity {
   private readonly effects: Effect[];
-  private readonly listeners;
+  private listeners: AbortController | null;
   private readonly observers: MutationObserver[];
   private readonly ref: { name: string; refs: TemplateRefs; list: boolean } | null;
   private readonly root;
@@ -51,7 +53,7 @@ export default class ElementEntity extends TagEntity {
       ? document.createElementNS(SVG_NAMESPACE, name)
       : document.createElement(name);
     this.effects = [];
-    this.listeners = new AbortController();
+    this.listeners = null;
     this.observers = [];
 
     for(const mark of [...scope.marks ?? [], ...scope.rootMarks ?? []])
@@ -98,15 +100,36 @@ export default class ElementEntity extends TagEntity {
     parent.insertBefore(this.root, anchor);
   }
 
+  override first() {
+    return this.root;
+  }
+
   override owns(node: Node) {
     return this.root.contains(node);
+  }
+
+  // What the element's listeners are removed with, made for the first of them: most elements have none,
+  // and an AbortController for each would cost every element that's built and taken out (N5).
+  private signal() {
+    this.listeners ??= new AbortController();
+
+    return this.listeners.signal;
+  }
+
+  // Taking an element out takes everything inside it out too, so the element leaves the page first, in
+  // one go (unless an element around it has already), and what's inside is told it's off the page.
+  override unmount(options: UnmountOptions = {}) {
+    if(!options.detached)
+      this.root.remove();
+
+    super.unmount({ detached: true });
   }
 
   // Once taken out, the element is done: its bindings stop, its listeners are removed at once, and a ref
   // that held it lets it go.
   protected override release() {
-    this.root.remove();
-    this.listeners.abort();
+    // With a reason given, the browser needn't build an AbortError to give it, and nothing reads it.
+    this.listeners?.abort(null);
     this.ref?.refs.detach(this.ref.name, this.root, this.ref.list);
 
     for(const observer of this.observers)
@@ -212,7 +235,7 @@ export default class ElementEntity extends TagEntity {
           }
 
           if(typeof value != "object" || value == null) {
-            if(value != null)
+            if(DEVELOPMENT && value != null)
               console.warn(`[mana] ${context} needs an object to spread, not ${typeof value} (at ${parameter.start}).`);
 
             continue;
@@ -284,13 +307,15 @@ export default class ElementEntity extends TagEntity {
           continue;
 
         if(typeof handler != "function") {
-          console.warn(`[mana] The listener for "${event}" isn't a function.`);
+          if(DEVELOPMENT)
+            console.warn(`[mana] The listener for "${event}" isn't a function.`);
+
           continue;
         }
 
         const listener = (value: Event) => safely(`the "${event}" listener`, () => Reflect.apply(handler, undefined, [value]));
 
-        this.root.addEventListener(event, listener, { signal: this.listeners.signal });
+        this.root.addEventListener(event, listener, { signal: this.signal() });
         current.set(event, { handler, listener });
       }
     };
@@ -348,7 +373,7 @@ export default class ElementEntity extends TagEntity {
     // `m-on="{ click: open, keyup: check }"`: an object of listeners, kept in step as it changes. As in
     // Vue, modifiers don't apply to it.
     if(argument == null && !dynamic) {
-      if(Object.keys(modifiers).length)
+      if(DEVELOPMENT && Object.keys(modifiers).length)
         console.warn(`[mana] ${context}: modifiers don't apply to m-on with an object (at ${directive.start}).`);
 
       const listen = this.dynamicListeners();
@@ -364,7 +389,7 @@ export default class ElementEntity extends TagEntity {
     }
 
     const definition: DirectiveDefinition = DIRECTIVE_DEFINITIONS.on;
-    const options: AddEventListenerOptions = { signal: this.listeners.signal };
+    const options: AddEventListenerOptions = { signal: this.signal() };
     const guards: ((event: Event, modifiers: readonly string[]) => boolean)[] = [];
     const names = Object.keys(modifiers);
 
@@ -475,7 +500,7 @@ export default class ElementEntity extends TagEntity {
         console.error(`[mana] Couldn't update ${context}:`, error);
       }
     };
-    const options = { signal: this.listeners.signal };
+    const options = { signal: this.signal() };
 
     this.root.addEventListener("input", () => update("input"), options);
     this.root.addEventListener("change", () => update("change"), options);

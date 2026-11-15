@@ -1,6 +1,7 @@
 import type { Application, ApplicationPlugin } from "#core";
 import { registerStores } from "#internal/debug";
 import { STORES } from "#internal/store";
+import { DEVELOPMENT } from "#mode";
 import type {
   Store,
   StoreBindings,
@@ -22,12 +23,18 @@ export default class StoreRegistry implements ApplicationPlugin {
   }
 
   install(app: Application) {
-    if(this.app)
-      return void console.warn("[mana] These stores already belong to an app; each app needs its own createStores().");
+    if(this.app) {
+      if(DEVELOPMENT)
+        console.warn("[mana] These stores already belong to an app; each app needs its own createStores().");
+
+      return;
+    }
 
     this.app = app;
     app.provide(STORES, this);
-    registerStores(this, app);
+
+    if(DEVELOPMENT)
+      registerStores(this, app);
   }
 
   // The stores the app has built so far, in the order it built them.

@@ -8,6 +8,7 @@ import { registerApp, unregisterApp } from "#internal/debug";
 import { normaliseTag } from "#internal/element";
 import { provide } from "#internal/injection";
 import { within } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import { Scope } from "#reactivity";
 import { ComponentEntity } from "#renderer";
 
@@ -43,7 +44,7 @@ export default class Application {
   component(name: string, definition: Component) {
     const key = normaliseTag(name);
 
-    if(this.components.has(key))
+    if(DEVELOPMENT && this.components.has(key))
       console.warn(`[mana] A component named "${name}" is already registered; replacing it.`);
 
     this.components.set(key, definition);
@@ -68,7 +69,8 @@ export default class Application {
   // A plugin is installed once; using it again only warns.
   use(plugin: ApplicationPlugin) {
     if(this.plugins.has(plugin)) {
-      console.warn("[mana] This plugin is already installed.");
+      if(DEVELOPMENT)
+        console.warn("[mana] This plugin is already installed.");
 
       return this;
     }
@@ -82,15 +84,23 @@ export default class Application {
   mount(targetSelector: string): void;
   mount(targetElement: HTMLElement): void;
   mount(target: string | HTMLElement): void {
-    if(this.mounted)
-      return void console.warn("[mana] This app has already been mounted.");
+    if(this.mounted) {
+      if(DEVELOPMENT)
+        console.warn("[mana] This app has already been mounted.");
+
+      return;
+    }
 
     const targetElement = typeof target == "string"
       ? document.querySelector<HTMLElement>(target)
       : target;
 
-    if(!targetElement)
-      return void console.warn(`[mana] Mount target "${target}" was not found.`);
+    if(!targetElement) {
+      if(DEVELOPMENT)
+        console.warn(`[mana] Mount target "${target}" was not found.`);
+
+      return;
+    }
 
     const template = this.rootComponent.template ?? targetElement.innerHTML;
     const entity = this.scope.run(() => new ComponentEntity(this.rootComponent, { globals: this.components }, { usage: { template } }));
@@ -106,17 +116,26 @@ export default class Application {
 
     this.mounted = { entity, entrails, target: targetElement };
 
-    registerApp(targetElement, entity);
+    // The console tools (`__MANA__`) only exist while developing (N4).
+    if(DEVELOPMENT)
+      registerApp(targetElement, entity);
   }
 
   unmount() {
-    if(!this.mounted)
-      return void console.warn("[mana] This app isn't mounted.");
+    if(!this.mounted) {
+      if(DEVELOPMENT)
+        console.warn("[mana] This app isn't mounted.");
+
+      return;
+    }
 
     const { entity, entrails, target } = this.mounted;
 
     entity.unmount();
-    unregisterApp(target);
+
+    if(DEVELOPMENT)
+      unregisterApp(target);
+
     target.removeAttribute("data-m-app");
     target.append(...entrails);
 

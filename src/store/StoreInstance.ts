@@ -3,6 +3,7 @@ import { collectHooks } from "#internal/lifecycle";
 import { findUnserializable, resolveStorage, restoreBinding } from "#internal/persistence";
 import { isRef, watch } from "#internal/reactivity";
 import { own, untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import { Effect, Scope, Signal } from "#reactivity";
 import type {
   StoreActionContext,
@@ -68,7 +69,8 @@ export default class StoreInstance {
         return true;
       },
       deleteProperty: (_, key) => {
-        console.warn(`[mana] "${String(key)}" can't be deleted from outside the "${id}" store.`);
+        if(DEVELOPMENT)
+          console.warn(`[mana] "${String(key)}" can't be deleted from outside the "${id}" store.`);
 
         return true;
       },
@@ -85,6 +87,11 @@ export default class StoreInstance {
   // proxies whose writes go to the store. Unlike useX(), it shows private `_` bindings and lets their refs
   // be set, which is what a console is for.
   inspect(): StoreSnapshot {
+    // Only the console tools ask, and they only exist while developing (N4); in production this is all
+    // that's left, so what follows, and what it uses, can be dropped.
+    if(!DEVELOPMENT)
+      throw new Error("[mana] The console tools only exist in development.");
+
     this.views ??= this.app.runWithContext(() => this.mirror());
 
     return this.views;
@@ -124,15 +131,20 @@ export default class StoreInstance {
     const serialize = persistence.serialize ?? ((state: object) => JSON.stringify(state));
     const deserialize = persistence.deserialize ?? ((text: string): unknown => JSON.parse(text));
 
-    if(!storage)
-      return void console.warn(`[mana] The "${this.id}" store can't persist: its storage isn't available.`);
+    if(!storage) {
+      if(DEVELOPMENT)
+        console.warn(`[mana] The "${this.id}" store can't persist: its storage isn't available.`);
+
+      return;
+    }
 
     let text: string | null = null;
 
     try {
       text = storage.getItem(key);
     } catch(error) {
-      console.warn(`[mana] The "${this.id}" store couldn't read its saved state.`, error);
+      if(DEVELOPMENT)
+        console.warn(`[mana] The "${this.id}" store couldn't read its saved state.`, error);
     }
 
     if(text != null) {
@@ -143,12 +155,14 @@ export default class StoreInstance {
 
         if(typeof saved == "object" && saved != null) {
           for(const [name, value] of Object.entries(saved)) {
-            if((pick == null || pick.includes(name)) && state.includes(name) && !restoreBinding(this.bindings[name], value))
+            // restoreBinding() puts the value back, so it's called in production too; only the warning isn't.
+            if((pick == null || pick.includes(name)) && state.includes(name) && !restoreBinding(this.bindings[name], value) && DEVELOPMENT)
               console.warn(`[mana] The "${this.id}" store's saved "${name}" doesn't fit its binding; it was left as it was.`);
           }
         }
       } catch(error) {
-        console.warn(`[mana] The "${this.id}" store's saved state couldn't be read back; it starts fresh.`, error);
+        if(DEVELOPMENT)
+          console.warn(`[mana] The "${this.id}" store's saved state couldn't be read back; it starts fresh.`, error);
       }
     }
 
@@ -160,13 +174,15 @@ export default class StoreInstance {
 
       if(problem && !warned) {
         warned = true;
-        console.warn(`[mana] The "${this.id}" store persists ${problem}, which JSON can't keep; give it serialize and deserialize.`);
+        if(DEVELOPMENT)
+          console.warn(`[mana] The "${this.id}" store persists ${problem}, which JSON can't keep; give it serialize and deserialize.`);
       }
 
       try {
         storage.setItem(key, serialize(kept));
       } catch(error) {
-        console.warn(`[mana] The "${this.id}" store couldn't save its state.`, error);
+        if(DEVELOPMENT)
+          console.warn(`[mana] The "${this.id}" store couldn't save its state.`, error);
       }
     }));
   }
@@ -191,7 +207,7 @@ export default class StoreInstance {
       throw new Error(`The "${this.id}" store's setup must return an object of bindings.`);
 
     for(const key of Object.keys(bindings)) {
-      if(key.startsWith("$"))
+      if(DEVELOPMENT && key.startsWith("$"))
         console.warn(`[mana] The "${this.id}" store's "${key}" is hidden: names starting with "$" are Mana's.`);
     }
 
@@ -223,7 +239,7 @@ export default class StoreInstance {
 
           if(binding instanceof Signal)
             binding.value = next;
-          else
+          else if(DEVELOPMENT)
             console.warn(`[mana] "${String(key)}" isn't a ref of the "${this.id}" store; change what's inside it instead.`);
 
           return true;
@@ -231,7 +247,8 @@ export default class StoreInstance {
       }),
       getters: new Proxy(getters, {
         set: (_, key) => {
-          console.warn(`[mana] "${String(key)}" is a getter of the "${this.id}" store: it's worked out from its state.`);
+          if(DEVELOPMENT)
+            console.warn(`[mana] "${String(key)}" is a getter of the "${this.id}" store: it's worked out from its state.`);
 
           return true;
         },
@@ -307,7 +324,8 @@ export default class StoreInstance {
       : typeof binding == "function" ? "is an action"
       : "isn't a ref (change what's inside it instead)";
 
-    console.warn(`[mana] "${key}" can't be set on the "${this.id}" store: it ${kind}.`);
+    if(DEVELOPMENT)
+      console.warn(`[mana] "${key}" can't be set on the "${this.id}" store: it ${kind}.`);
   }
 
   private action(key: string) {

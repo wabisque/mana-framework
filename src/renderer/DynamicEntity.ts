@@ -3,6 +3,7 @@ import { findAttributeParameter, isAttributeParameter } from "#internal/attribut
 import { resolveDynamicTarget } from "#internal/component";
 import { provide } from "#internal/injection";
 import { untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import type { TemplateArtefact } from "#parser";
 import { Effect, Scope } from "#reactivity";
 import type {
@@ -12,6 +13,7 @@ import type {
   KeepAliveKeptTree,
   RenderScope,
   TagUsage,
+  UnmountOptions,
 } from "#renderer";
 import ArtefactEntity from "#renderer/ArtefactEntity";
 import ComponentEntity from "#renderer/ComponentEntity";
@@ -56,7 +58,7 @@ export default class DynamicEntity extends ArtefactEntity implements KeepAliveKe
       children: node.children,
     };
 
-    if(!is)
+    if(DEVELOPMENT && !is)
       console.warn(`[mana] <Component> at ${node.startTag.start} has no "is", so it renders nothing.`);
 
     this.effect = new Effect(() => {
@@ -81,6 +83,11 @@ export default class DynamicEntity extends ArtefactEntity implements KeepAliveKe
     super.mount(parent, this.anchor);
   }
 
+  // Its entities come before its anchor, which is its first node when it has none on the page.
+  override first() {
+    return super.first() ?? this.anchor;
+  }
+
   override owns(node: Node) {
     return node == this.anchor;
   }
@@ -95,20 +102,23 @@ export default class DynamicEntity extends ArtefactEntity implements KeepAliveKe
   }
 
   // A kept target that goes while showing hears it's put away first (onDeactivated()).
-  override unmount() {
+  override unmount(options: UnmountOptions = {}) {
     if(this.kept())
       this.deactivate();
 
-    super.unmount();
+    super.unmount(options);
   }
 
   // Once the target is out, `is` stops being followed, the target's scope goes, and so does the anchor;
   // the <KeepAlive>'s cache drops what it kept.
-  protected override release() {
+  protected override release(options: UnmountOptions) {
     this.effect.dispose();
     this.view?.dispose();
     this.view = null;
-    this.anchor.remove();
+
+    if(!options.detached)
+      this.anchor.remove();
+
     this.cache?.clear();
   }
 

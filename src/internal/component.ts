@@ -6,6 +6,7 @@ import { propName } from "#internal/prop";
 import { reactive } from "#internal/reactive";
 import { isRef } from "#internal/reactivity";
 import { untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import type { ScriptIdentifier, TemplateNode, TemplateParameter, TemplateSlotDirective } from "#parser";
 import { Effect, Signal } from "#reactivity";
 import type {
@@ -130,7 +131,7 @@ export function componentListeners(definition: Component, groups: readonly Inher
 
       const other = Object.keys(parameter.modifiers).filter(modifier => modifier != "once");
 
-      if(other.length)
+      if(DEVELOPMENT && other.length)
         console.warn(`[mana] ${parameter.source.trim()}: only .once applies to a component's events, not .${other.join(", .")} (at ${parameter.start}).`);
 
       listeners.push({ event, dynamic: parameter.dynamic?.node ?? null, directive: parameter, scope, once: Object.hasOwn(parameter.modifiers, "once") });
@@ -203,7 +204,7 @@ export function componentSlots(usage: ComponentUsage | null, scope: RenderScope 
       ? String(Evaluator.attempt(slot.dynamic.node, scope.environment, slot.source.trim()) ?? "default")
       : slot.argument ?? "default";
 
-    if(slots.has(name))
+    if(DEVELOPMENT && slots.has(name))
       console.warn(`[mana] The "${name}" slot is given content twice; the last <Template> wins (at ${slot.start}).`);
 
     slots.set(name, { nodes: node.children, scope, props: slot.value?.node ?? null });
@@ -213,7 +214,8 @@ export function componentSlots(usage: ComponentUsage | null, scope: RenderScope 
     return slots;
 
   if(slots.has("default")) {
-    console.warn(`[mana] <${usage.startTag?.tagName}> has a <Template #default>, so the content outside it is ignored.`);
+    if(DEVELOPMENT)
+      console.warn(`[mana] <${usage.startTag?.tagName}> has a <Template #default>, so the content outside it is ignored.`);
 
     return slots;
   }
@@ -248,7 +250,7 @@ export function resolveDynamicTarget(value: unknown, scope: RenderScope): Compon
 
     const definition = resolveComponent(scope, normaliseTag(value));
 
-    if(!definition)
+    if(DEVELOPMENT && !definition)
       console.warn(`[mana] <Component is="${value}">: no component is registered as "${value}"; rendering it as an element.`);
 
     return definition ?? value;
@@ -257,7 +259,8 @@ export function resolveDynamicTarget(value: unknown, scope: RenderScope): Compon
   if(isComponentDefinition(value))
     return value;
 
-  console.warn(`[mana] <Component :is> needs a component or a name, not ${typeof value}.`);
+  if(DEVELOPMENT)
+    console.warn(`[mana] <Component :is> needs a component or a name, not ${typeof value}.`);
 
   return null;
 }
@@ -281,7 +284,7 @@ export function publicInstance(bindings: Readonly<Record<string, unknown>>, tag:
 
         if(value instanceof Signal)
           value.value = next;
-        else
+        else if(DEVELOPMENT)
           console.warn(`[mana] "${key}" of <${tag}> isn't a ref, so it can't be set from outside.`);
       },
     });

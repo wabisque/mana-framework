@@ -2,6 +2,7 @@ import { findAttributeParameter, readAttributeParameter } from "#internal/attrib
 import { isHTMLWhitespace } from "#internal/html";
 import { keepAliveMax, keepAliveTest } from "#internal/keep-alive";
 import { untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import type { TemplateArtefact } from "#parser";
 import { Effect } from "#reactivity";
 import type { InheritedParameters, RenderScope } from "#renderer";
@@ -58,7 +59,9 @@ export default class KeepAliveEntity extends ArtefactEntity {
       return;
     }
 
-    console.warn(`[mana] <KeepAlive> at ${node.startTag.start} keeps the components of a single <Component :is> directly inside it; it has something else, so it keeps nothing.`);
+    if(DEVELOPMENT)
+      console.warn(`[mana] <KeepAlive> at ${node.startTag.start} keeps the components of a single <Component :is> directly inside it; it has something else, so it keeps nothing.`);
+
     this.children = Renderer.exec(node.children, scope);
   }
 

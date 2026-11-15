@@ -1,7 +1,7 @@
 import { toDisplayString } from "#internal/evaluation";
 import type { ScriptExtract } from "#parser";
 import { Effect } from "#reactivity";
-import type { RenderScope } from "#renderer";
+import type { RenderScope, UnmountOptions } from "#renderer";
 import Entity from "#renderer/Entity";
 import Evaluator from "#renderer/Evaluator";
 
@@ -26,12 +26,18 @@ export default class InterpolationEntity extends Entity {
   }
 
   // Once taken out, the entity is done: its effect stops at once (an m-if branch is rebuilt, not reused).
+  override first() {
+    return this.root;
+  }
+
   override owns(node: Node) {
     return node == this.root;
   }
 
-  unmount() {
-    this.root.remove();
+  unmount(options: UnmountOptions = {}) {
+    if(!options.detached)
+      this.root.remove();
+
     this.effect.dispose();
   }
 }

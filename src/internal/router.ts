@@ -1,6 +1,7 @@
 import { inject, injectionKey } from "#internal/injection";
 import { escapeRegExp } from "#internal/regex";
 import { own } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import type {
   CompiledRoute,
   NavigationGuard,
@@ -64,8 +65,12 @@ function addPageGuard(kind: PageGuard["kind"], guard: NavigationGuard, label: st
   const router = inject(ROUTER, null);
   const depth = inject(ROUTER_VIEW_DEPTH, 0) - 1;
 
-  if(!router || depth < 0)
-    return void console.warn(`[mana] ${label}() only works in setup(), in a page a <RouterView> shows or a component inside one.`);
+  if(!router || depth < 0) {
+    if(DEVELOPMENT)
+      console.warn(`[mana] ${label}() only works in setup(), in a page a <RouterView> shows or a component inside one.`);
+
+    return;
+  }
 
   const remove = router.pageGuard(kind, depth, guard);
 
@@ -86,7 +91,7 @@ export function compileRoutes(records: readonly RouteRecord[], parent: { path: s
 
     // A constraint on a param that neither the route nor its children have is most likely a typo.
     for(const name of Object.keys(record.where ?? {})) {
-      if(!routes.some(route => route.segments.some(segment => segment.type == "param" && segment.name == name)))
+      if(DEVELOPMENT && !routes.some(route => route.segments.some(segment => segment.type == "param" && segment.name == name)))
         console.warn(`[mana] The route "${path}" constrains {${name}} in its \`where\`, but neither it nor its children have that param.`);
     }
 

@@ -1,10 +1,12 @@
 import { forParts } from "#internal/directive";
 import { iterationEntries } from "#internal/evaluation";
+import { longestIncreasingRun } from "#internal/list";
 import { patternNames } from "#internal/script";
 import { untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import type { ScriptNode, ScriptPattern, TemplateTag } from "#parser";
 import { Computed, Effect, Scope } from "#reactivity";
-import type { ForRow, InheritedParameters, RenderScope } from "#renderer";
+import type { ForRow, InheritedParameters, RenderScope, UnmountOptions } from "#renderer";
 import Entity from "#renderer/Entity";
 import type Environment from "#renderer/Environment";
 import Evaluator from "#renderer/Evaluator";
@@ -53,32 +55,47 @@ export default class ListEntity extends Entity {
       row.entity.mount(parent, this.anchor);
   }
 
+  // Its entities come before its anchor, which is its first node when it has none on the page.
+  override first() {
+    return super.first() ?? this.anchor;
+  }
+
   override owns(node: Node) {
     return node == this.anchor;
   }
 
-  unmount() {
+  unmount(options: UnmountOptions = {}) {
     this.effect.dispose();
 
     for(const row of this.rows)
-      this.remove(row);
+      this.remove(row, options);
 
     this.rows = [];
-    this.anchor.remove();
+
+    if(!options.detached)
+      this.anchor.remove();
   }
 
-  private remove(row: ForRow) {
-    row.entity.unmount();
+  private remove(row: ForRow, options: UnmountOptions = {}) {
+    row.entity.unmount(options);
     row.scope.dispose();
   }
 
   // Brings the rows in line with the list. A row whose key is still there, with the same alias values,
   // is kept as it is (its DOM, its state, its effects); anything else is built fresh, in a scope of its
-  // own, and rows no longer there are removed. Then, if the list is on the page, every row is put in
-  // order before the anchor (moving a kept row, inserting a new one).
+  // own, and rows no longer there are removed. Then, if the list is on the page, the rows are put in
+  // order before the anchor, moving as few as it takes.
   private update(node: TemplateTag, scope: RenderScope, inherited: readonly InheritedParameters[], aliases: readonly ScriptPattern[], key: ScriptNode | string | null, entries: readonly unknown[][], context: string) {
-    const previous = new Map(this.rows.map(row => [row.key, row]));
+    // The rows there were, by key. Two rows can share a key for a moment (a swap done in two steps, which
+    // warns), so each key has a queue: every old row is either taken up again or removed, never left on the
+    // page.
+    const previous = new Map<unknown, ForRow[]>();
+
+    for(const row of this.rows)
+      previous.set(row.key, [...previous.get(row.key) ?? [], row]);
+
     const rows: ForRow[] = [];
+    // Keys seen so far, to warn about one used twice: only while developing.
     const seen = new Set<unknown>();
 
     entries.forEach((entry, index) => {
@@ -98,15 +115,17 @@ export default class ListEntity extends Entity {
         ? index
         : typeof key == "string" ? key : Evaluator.attempt(key, environment, `:key="${key.source}"`);
 
-      if(seen.has(id))
-        console.warn(`[mana] Two rows of ${node.startTag.tagName} have the key ${String(id)}; keys must be unique (at ${node.start}).`);
+      if(DEVELOPMENT) {
+        if(seen.has(id))
+          console.warn(`[mana] Two rows of ${node.startTag.tagName} have the key ${String(id)}; keys must be unique (at ${node.start}).`);
 
-      seen.add(id);
+        seen.add(id);
+      }
 
-      const existing = previous.get(id);
+      const existing = previous.get(id)?.[0];
 
       if(existing && existing.values.length == values.length && existing.values.every((value, position) => Object.is(value, values[position]))) {
-        previous.delete(id);
+        previous.get(id)?.shift();
         rows.push(existing);
 
         return;
@@ -122,16 +141,43 @@ export default class ListEntity extends Entity {
       });
     });
 
-    for(const row of previous.values())
-      this.remove(row);
+    const parent = this.anchor.parentNode;
+    const order = new Map(this.rows.map((row, index) => [row, index]));
+    const start = parent && !rows.length ? this.rows.map(row => row.entity.first()).find(node => node?.parentNode == parent) : null;
+
+    // Every row going, on the page: their nodes leave together, a range from the first row's first node to
+    // the anchor, and the rows are told they're off the page already (N5).
+    if(start) {
+      const range = document.createRange();
+
+      range.setStartBefore(start);
+      range.setEndBefore(this.anchor);
+      range.deleteContents();
+
+      for(const row of this.rows)
+        this.remove(row, { detached: true });
+    } else {
+      for(const row of [...previous.values()].flat())
+        this.remove(row);
+    }
 
     this.rows = rows;
 
-    const parent = this.anchor.parentNode;
-
+    // Kept rows still in the order they had among themselves stay where they are; new rows, and kept rows
+    // out of that order, go in before the row after them, from the last row back (N5). So a swap moves two
+    // rows, not every row.
     if(parent) {
-      for(const row of rows)
-        row.entity.mount(parent, this.anchor);
+      const kept = rows.filter(row => order.has(row));
+      const run = longestIncreasingRun(kept.map(row => order.get(row) ?? 0));
+      const staying = new Set(kept.filter((_, position) => run.has(position)));
+      let next: Node = this.anchor;
+
+      for(const row of rows.toReversed()) {
+        if(!staying.has(row))
+          row.entity.mount(parent, next);
+
+        next = row.entity.first() ?? next;
+      }
     }
 
     // New rows' components are mounted now, on a page that's showing (kept rows have nothing left to run).

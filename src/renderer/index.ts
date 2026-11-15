@@ -86,6 +86,13 @@ export interface EnvironmentOptions {
   props?: ComponentProps;
 }
 
+// How an entity is taken out (N5). `detached`: an element around it has left the page already, taking
+// this entity's nodes with it, so it needn't remove them one by one. It still stops its effects,
+// listeners and hooks.
+export interface UnmountOptions {
+  detached?: boolean;
+}
+
 // One m-for row (R7): its key, the alias values it was built with, the scope that owns what it created,
 // and its entity (its tag, built once for the row).
 export interface ForRow {

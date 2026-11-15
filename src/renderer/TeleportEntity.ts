@@ -1,8 +1,9 @@
 import { findAttributeParameter, readAttributeParameter } from "#internal/attribute";
 import { untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import type { TemplateArtefact } from "#parser";
 import { Effect } from "#reactivity";
-import type { RenderScope } from "#renderer";
+import type { RenderScope, UnmountOptions } from "#renderer";
 import ArtefactEntity from "#renderer/ArtefactEntity";
 import Renderer from "#renderer/Renderer";
 
@@ -16,6 +17,7 @@ export default class TeleportEntity extends ArtefactEntity {
 
   private readonly anchor;
   private readonly effect;
+  private away: boolean;
   private target: { to: unknown; disabled: boolean };
 
   constructor(node: TemplateArtefact, scope: RenderScope) {
@@ -25,11 +27,12 @@ export default class TeleportEntity extends ArtefactEntity {
     // What it moves elsewhere in the page isn't at any template's root, whatever the Teleport's place (F3).
     this.children = Renderer.exec(node.children, { ...scope, rootMarks: [] });
     this.target = { to: undefined, disabled: false };
+    this.away = false;
 
     const to = findAttributeParameter(node, "to");
     const disabled = findAttributeParameter(node, "disabled");
 
-    if(!to)
+    if(DEVELOPMENT && !to)
       console.warn(`[mana] <Teleport> at ${node.startTag.start} has no "to", so its children render in place.`);
 
     // The effect only reads `to` and `disabled`; moving the children is untracked.
@@ -54,19 +57,37 @@ export default class TeleportEntity extends ArtefactEntity {
     this.place();
   }
 
+  // Its children are elsewhere when they've gone to their target; otherwise they come before its anchor.
+  override first() {
+    return this.away ? this.anchor : super.first() ?? this.anchor;
+  }
+
   override owns(node: Node) {
     return node == this.anchor;
   }
 
-  protected override release() {
+  // What it holds is elsewhere on the page (its target), so it's always taken out node by node, whatever
+  // happens to the element around the teleport; only its anchor goes with that element.
+  override unmount(options: UnmountOptions = {}) {
+    for(const child of this.children)
+      child.unmount();
+
+    this.release(options);
+  }
+
+  protected override release(options: UnmountOptions) {
     this.effect.dispose();
-    this.anchor.remove();
+
+    if(!options.detached)
+      this.anchor.remove();
   }
 
   // Puts the children where they belong now: at the end of the target, or before the anchor when disabled
   // or when the target can't be found. Mounting a mounted entity moves its nodes.
   private place() {
     const destination = this.resolve();
+
+    this.away = destination != null;
 
     if(destination) {
       super.mount(destination, null);
@@ -91,7 +112,8 @@ export default class TeleportEntity extends ArtefactEntity {
     if(found instanceof Element)
       return found;
 
-    console.warn(`[mana] <Teleport to="${String(to)}">: no such element, so its children render in place.`);
+    if(DEVELOPMENT)
+      console.warn(`[mana] <Teleport to="${String(to)}">: no such element, so its children render in place.`);
 
     return null;
   }

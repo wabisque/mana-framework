@@ -1,5 +1,6 @@
 import type { InjectionKey } from "#!";
 import { currentScope } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 
 // Makes a key for provide() and inject(). The value's type travels with the key, so inject() gives back
 // what provide() was given without a cast: `const USER = injectionKey<Ref<User | null>>("user")`.
@@ -14,8 +15,12 @@ export function injectionKey<T>(description: string): InjectionKey<T> {
 export function provide<T>(key: InjectionKey<T>, value: T) {
   const scope = currentScope();
 
-  if(!scope)
-    return void console.warn(`[mana] provide("${key.description}") only works in setup() or on the app.`);
+  if(!scope) {
+    if(DEVELOPMENT)
+      console.warn(`[mana] provide("${key.description}") only works in setup() or on the app.`);
+
+    return;
+  }
 
   key.values.set(scope, value);
 }
@@ -28,7 +33,7 @@ export function inject<T, TFallback>(key: InjectionKey<T>, fallback: TFallback):
 export function inject<T>(key: InjectionKey<T>, ...fallback: [unknown] | []): unknown {
   const start = currentScope();
 
-  if(!start)
+  if(DEVELOPMENT && !start)
     console.warn(`[mana] inject("${key.description}") only works in setup().`);
 
   for(let scope = start; scope; scope = scope.parent) {
@@ -36,7 +41,7 @@ export function inject<T>(key: InjectionKey<T>, ...fallback: [unknown] | []): un
       return key.values.get(scope);
   }
 
-  if(!fallback.length)
+  if(DEVELOPMENT && !fallback.length)
     console.warn(`[mana] Nothing provides "${key.description}".`);
 
   return fallback[0];

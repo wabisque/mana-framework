@@ -1,3 +1,4 @@
+import type { UnmountOptions } from "#renderer";
 import Entity from "#renderer/Entity";
 
 export default class CommentEntity extends Entity {
@@ -13,11 +14,16 @@ export default class CommentEntity extends Entity {
     parent.insertBefore(this.root, anchor);
   }
 
+  override first() {
+    return this.root;
+  }
+
   override owns(node: Node) {
     return node == this.root;
   }
 
-  unmount() {
-    this.root.remove();
+  unmount(options: UnmountOptions = {}) {
+    if(!options.detached)
+      this.root.remove();
   }
 }

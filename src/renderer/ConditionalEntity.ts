@@ -1,7 +1,7 @@
 import { untrack } from "#internal/tracking";
 import type { TemplateConditional } from "#parser";
 import { Effect, Scope } from "#reactivity";
-import type { InheritedParameters, RenderScope } from "#renderer";
+import type { InheritedParameters, RenderScope, UnmountOptions } from "#renderer";
 import Entity from "#renderer/Entity";
 import Evaluator from "#renderer/Evaluator";
 import Renderer from "#renderer/Renderer";
@@ -45,20 +45,27 @@ export default class ConditionalEntity extends Entity {
       child.mount(parent, this.anchor);
   }
 
+  // Its entities come before its anchor, which is its first node when it has none on the page.
+  override first() {
+    return super.first() ?? this.anchor;
+  }
+
   override owns(node: Node) {
     return node == this.anchor;
   }
 
-  unmount() {
+  unmount(options: UnmountOptions = {}) {
     this.effect.dispose();
-    this.hide();
-    this.anchor.remove();
+    this.hide(options);
+
+    if(!options.detached)
+      this.anchor.remove();
   }
 
   // Takes the current branch out and disposes its scope, which stops everything it created.
-  private hide() {
+  private hide(options: UnmountOptions = {}) {
     for(const child of this.children)
-      child.unmount();
+      child.unmount(options);
 
     this.branch?.dispose();
     this.branch = null;

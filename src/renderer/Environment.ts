@@ -1,6 +1,7 @@
 import type { ComponentBindings } from "#!";
 import { GLOBALS } from "#internal/evaluation";
 import { isRef } from "#internal/reactivity";
+import { DEVELOPMENT } from "#mode";
 import type { ScriptIdentifier } from "#parser";
 import type { DerivedLocals, EnvironmentOptions } from "#renderer";
 import { Signal } from "#reactivity";
@@ -87,7 +88,8 @@ export default class Environment {
     if(Object.hasOwn(GLOBALS, name))
       return GLOBALS[name];
 
-    console.warn(`[mana] "${name}" isn't defined by setup() or props (at ${identifier.start}).`);
+    if(DEVELOPMENT)
+      console.warn(`[mana] "${name}" isn't defined by setup() or props (at ${identifier.start}).`);
 
     return undefined;
   }

@@ -1,3 +1,4 @@
+import type { UnmountOptions } from "#renderer";
 import Entity from "#renderer/Entity";
 
 // Anything written as a tag: an element, a component, or a built-in component (an artefact). Each is made
@@ -17,14 +18,14 @@ export default abstract class TagEntity extends Entity {
     return this.children;
   }
 
-  unmount() {
+  unmount(options: UnmountOptions = {}) {
     for(const child of this.children)
-      child.unmount();
+      child.unmount(options);
 
-    this.release();
+    this.release(options);
   }
 
   // What the tag holds besides its children (its element, effects, listeners, a scope), let go once
   // they're out. Most tags hold nothing more.
-  protected release() {}
+  protected release(_options: UnmountOptions) {}
 }

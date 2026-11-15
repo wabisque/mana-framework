@@ -2,6 +2,7 @@ import type { Application, ApplicationPlugin } from "#core";
 import type { EventKey, EventListenerEntry } from "#event";
 import { EVENTS } from "#internal/events";
 import { own } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 
 // An app's event bus (Vue 2's `$on`/`$emit`, which Vue 3 dropped): anything in the app can announce
 // something (`emit`) and anything can listen (`on`), without either knowing the other. Events are typed
@@ -32,8 +33,12 @@ export default class EventBus implements ApplicationPlugin {
   }
 
   install(app: Application) {
-    if(this.app)
-      return void console.warn("[mana] This event bus already belongs to an app; each app needs its own createEvents().");
+    if(this.app) {
+      if(DEVELOPMENT)
+        console.warn("[mana] This event bus already belongs to an app; each app needs its own createEvents().");
+
+      return;
+    }
 
     this.app = app;
     app.provide(EVENTS, this);

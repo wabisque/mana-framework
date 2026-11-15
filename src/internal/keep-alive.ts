@@ -1,4 +1,5 @@
 import type { Component } from "#!";
+import { DEVELOPMENT } from "#mode";
 import type { KeepAliveKeptView } from "#renderer";
 
 // A test for `include` or `exclude`: a function as it is, or names ("A, B", or an array of strings)
@@ -17,7 +18,8 @@ export function keepAliveTest(value: unknown, label: string): ((component: Compo
   if(names)
     return component => component.name != null && names.includes(component.name);
 
-  console.warn(`[mana] <KeepAlive ${label}> takes component names ("A, B", or an array of strings) or a function.`);
+  if(DEVELOPMENT)
+    console.warn(`[mana] <KeepAlive ${label}> takes component names ("A, B", or an array of strings) or a function.`);
 
   return null;
 }
@@ -33,7 +35,8 @@ export function keepAliveMax(value: unknown) {
   if(Number.isInteger(max) && max > 0)
     return max;
 
-  console.warn(`[mana] <KeepAlive max="${String(value)}"> takes a whole number above 0; it keeps every component instead.`);
+  if(DEVELOPMENT)
+    console.warn(`[mana] <KeepAlive max="${String(value)}"> takes a whole number above 0; it keeps every component instead.`);
 
   return Infinity;
 }

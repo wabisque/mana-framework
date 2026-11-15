@@ -1,5 +1,6 @@
 import type { Application, ApplicationPlugin, Component } from "#core";
 import { buildUrl, compileRoutes, matchRoute, ROUTER, routeIs, routeMiddleware } from "#internal/router";
+import { DEVELOPMENT } from "#mode";
 import { Signal } from "#reactivity";
 import type {
   CompiledRoute,
@@ -84,10 +85,10 @@ export default class Router implements ApplicationPlugin {
         if(name === undefined)
           continue;
 
-        if(names.has(name))
-          console.warn(`[mana] Two routes are named "${name}"; router.url("${name}") leads to the first.`);
-        else
+        if(!names.has(name))
           names.set(name, route);
+        else if(DEVELOPMENT)
+          console.warn(`[mana] Two routes are named "${name}"; router.url("${name}") leads to the first.`);
       }
 
       this.names = names;
@@ -109,7 +110,8 @@ export default class Router implements ApplicationPlugin {
       this.route = new Proxy({ ...START }, {
         get: (_, key) => Reflect.get(current.value, key),
         set: (_, key) => {
-          console.warn(`[mana] The route is read-only; navigate with router.push() instead of setting "${String(key)}".`);
+          if(DEVELOPMENT)
+            console.warn(`[mana] The route is read-only; navigate with router.push() instead of setting "${String(key)}".`);
 
           return true;
         },
@@ -158,7 +160,7 @@ export default class Router implements ApplicationPlugin {
   // it, after the beforeEach() guards, with the parameters they wrote after the name. A name registered
   // again is replaced. The function it returns removes it.
   middleware(name: string, handler: Middleware) {
-    if(this.middlewares.has(name))
+    if(DEVELOPMENT && this.middlewares.has(name))
       console.warn(`[mana] The middleware "${name}" was registered already; the new one replaces it.`);
 
     this.middlewares.set(name, handler);
@@ -294,7 +296,8 @@ export default class Router implements ApplicationPlugin {
         continue;
 
       if(redirects >= REDIRECT_LIMIT) {
-        console.warn(`[mana] Navigation to "${to.fullPath}" was redirected ${REDIRECT_LIMIT} times; cancelling it.`);
+        if(DEVELOPMENT)
+          console.warn(`[mana] Navigation to "${to.fullPath}" was redirected ${REDIRECT_LIMIT} times; cancelling it.`);
 
         return false;
       }
@@ -323,7 +326,7 @@ export default class Router implements ApplicationPlugin {
     if(id != this.latest)
       return false;
 
-    if(!to.matched)
+    if(DEVELOPMENT && !to.matched)
       console.warn(`[mana] No route matches "${to.path}".`);
 
     if(mode == "push")

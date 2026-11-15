@@ -1,4 +1,5 @@
 import { computed } from "#internal/reactivity";
+import { DEVELOPMENT } from "#mode";
 import type { TemplateParameter } from "#parser";
 import type { Computed } from "#reactivity";
 import type TemplateRefs from "#renderer/TemplateRefs";
@@ -27,7 +28,7 @@ export function templateRefName(parameters: readonly TemplateParameter[], tag: s
     if(parameter.type == "attribute" && parameter.key == "ref")
       return parameter.value ?? "";
 
-    if(parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == "ref")
+    if(DEVELOPMENT && parameter.type == "directive" && !parameter.isCustom && parameter.name == "bind" && parameter.argument == "ref")
       console.warn(`[mana] <${tag}> has :ref; only a plain ref="name" is supported, so it's ignored.`);
   }
 
@@ -42,7 +43,8 @@ export function useTemplateRef(name: string): Computed<unknown>;
 export function useTemplateRef<TValue extends object>(name: string, type: abstract new (...args: never[]) => TValue): Computed<TValue | null>;
 export function useTemplateRef(name: string, type?: abstract new (...args: never[]) => object) {
   if(!CURRENT) {
-    console.warn("[mana] useTemplateRef() only works in a component's setup().");
+    if(DEVELOPMENT)
+      console.warn("[mana] useTemplateRef() only works in a component's setup().");
 
     return computed(() => null);
   }

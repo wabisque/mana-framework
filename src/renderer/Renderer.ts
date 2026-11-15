@@ -3,6 +3,7 @@ import { isMember, unreachable } from "#internal/core";
 import { boundKey, hasForDirective } from "#internal/directive";
 import { ARTEFACT_TAGS, isHTMLTag, isSvgTag } from "#internal/element";
 import { isHTMLWhitespace } from "#internal/html";
+import { DEVELOPMENT } from "#mode";
 import type { TemplateNode, TemplateNodeMap, TemplateTag } from "#parser";
 import { TemplateParser } from "#parser";
 import type {
@@ -75,7 +76,7 @@ export default class Renderer {
 
       // An unregistered <Button> quietly becomes <button>; anything else is probably a mistake,
       // or a custom element, so it's built as-is with a warning (inside an <svg>, it isn't an SVG element).
-      if(!isHTMLTag(name))
+      if(DEVELOPMENT && !isHTMLTag(name))
         console.warn(scope.svg === true
           ? `[mana] <${tag}> isn't an SVG element or a registered component; rendering it as an HTML element.`
           : `[mana] <${tag}> isn't a registered component; rendering it as an element.`);
@@ -142,7 +143,8 @@ export default class Renderer {
     if(!single && inherited.some(group => group.parameters.length)) {
       const names = inherited.flatMap(group => group.parameters.map(parameter => parameter.source.trim().split("=")[0]));
 
-      console.warn(`[mana] <${tag}> has no single root, so ${names.join(", ")} on its tag can't be passed on (C10). Set inheritAttrs: false if that's intended.`);
+      if(DEVELOPMENT)
+        console.warn(`[mana] <${tag}> has no single root, so ${names.join(", ")} on its tag can't be passed on (C10). Set inheritAttrs: false if that's intended.`);
     }
 
     return nodes.map(node => Renderer.node(node, scope, single && node === root ? inherited : []));

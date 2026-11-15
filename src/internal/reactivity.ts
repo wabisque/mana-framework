@@ -1,5 +1,6 @@
 import { traverse } from "#internal/reactive";
 import { own, untrack } from "#internal/tracking";
+import { DEVELOPMENT } from "#mode";
 import {
   Computed,
   Effect,
@@ -134,7 +135,7 @@ export function watch(source: WatchSource<unknown> | readonly WatchSource<unknow
 export function onWatcherCleanup(cleanup: () => void, failSilently = false) {
   if(activeCleanup)
     activeCleanup(cleanup);
-  else if(!failSilently)
+  else if(DEVELOPMENT && !failSilently)
     console.warn("[mana] onWatcherCleanup() only works while a watch callback runs, before anything it awaits.");
 }
 

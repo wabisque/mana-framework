@@ -19,6 +19,10 @@
     "#event/index": null,
     "#event/*": "./build/event/*.js",
     "#internal/*": "./build/internal/*.js",
+    "#mode": {
+      "production": "./build/mode/production.js",
+      "default": "./build/mode/development.js"
+    },
     "#parser": "./build/parser/index.js",
     "#parser/index": null,
     "#parser/*": "./build/parser/*.js",
@@ -69,6 +73,7 @@
       "types": "./build/core/*.d.ts",
       "default": "./build/core/*.js"
     },
+    "./dist/*": "./dist/*",
     "./event": {
       "types": "./build/event/index.d.ts",
       "default": "./build/event/index.js"
@@ -138,7 +143,7 @@
     }
   },
   "scripts": {
-    "build": "tsc && tsc -p tsconfig.node.json",
+    "build": "tsc && tsc -p tsconfig.node.json && rolldown -c rolldown.config.ts",
     "dev": "tsc --watch",
     "pretest": "npm run build",
     "test": "node --test \"tests/**/*.test.mjs\""
@@ -170,6 +175,7 @@
     "@types/jsdom": "^30.0.0",
     "@types/node": "^25.7.0",
     "jsdom": "^29.1.1",
+    "rolldown": "^1.2.12",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {

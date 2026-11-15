@@ -45,7 +45,7 @@ TypeScript into its `build/` with `tsc -b`, in the order they depend on each oth
   dependencies.
 - `docs/roadmap.md`, `docs/decisions.md` and `docs/architecture.md` are for building Mana: what's planned,
   what was decided and why, and how the code fits together. `docs/guide/` is for using it.
-- `editors/vscode/` is the VS Code extension that highlights `.mana` files.
+- The VS Code extension that highlights `.mana` files is in a repository of its own, `mana-vscode`.
 
 ## Releasing
 

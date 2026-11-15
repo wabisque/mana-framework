@@ -163,13 +163,12 @@ a `.mana` file becomes, as the Vite plugin serves it.
 
 ## Editors
 
-`editors/vscode/` in Mana's repository is a VS Code extension that highlights `.mana` files. The template
-is coloured as Mana reads it, with directive values and `{{ }}` as TypeScript, and the script and styles
-use VS Code's own TypeScript and CSS grammars. To install it:
+Mana's VS Code extension highlights `.mana` files. The template is coloured as Mana reads it, with
+directive values and `{{ }}` as TypeScript, and the script and styles use VS Code's own TypeScript and CSS
+grammars. It's in a repository of its own, `mana-vscode`: download the `.vsix` from a release there, then
+install it:
 
 ```sh
-cd editors/vscode
-npx @vscode/vsce package --skip-license
 code --install-extension mana-0.1.0.vsix
 ```
 

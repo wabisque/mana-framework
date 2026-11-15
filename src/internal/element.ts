@@ -251,6 +251,12 @@ export function isArtefactTag(tag: string) {
   return isMember(ARTEFACT_TAGS, normaliseTag(tag));
 }
 
+// Whether the page has defined a custom element by this name (`customElements.define("my-widget", …)`), so
+// a tag of that name is meant as it is. Custom element names are lowercase; any other name isn't one.
+export function isDefinedCustomElement(tag: string) {
+  return typeof customElements != "undefined" && customElements.get(tag.toLowerCase()) !== undefined;
+}
+
 export function isHTMLTag(name: string) {
   return isMember(HTML_TAGS, name);
 }

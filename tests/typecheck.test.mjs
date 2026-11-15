@@ -42,4 +42,15 @@ check("…a clean project: nothing printed, exit code 0", result.status == 0 && 
 result = run("-p");
 check("…-p without a path: says so, exit code 2", result.status == 2 && result.stderr == "mana-tsc: -p needs the path of a tsconfig.json.\n", result.stderr);
 
+// A project without TypeScript 7's API: `typescript` made unresolvable for the command, as it is there.
+{
+  const hook = "data:text/javascript," + encodeURIComponent(`import { registerHooks } from "node:module";
+registerHooks({ resolve(specifier, context, next) {
+  if(specifier.startsWith("typescript")) throw Object.assign(new Error(\`Cannot find package '\${specifier}'\`), { code: "ERR_MODULE_NOT_FOUND" });
+  return next(specifier, context);
+} });`);
+  const bare = spawnSync(process.execPath, ["--import", hook, command, "-p", "clean/tsconfig.json"], { cwd: fixtures, encoding: "utf8" });
+  check("…without TypeScript 7: says what to install, exit code 2, no stack trace", bare.status == 2 && bare.stderr.startsWith("mana-tsc: it needs TypeScript 7's API") && !bare.stderr.includes("    at "), bare.stderr);
+}
+
 check("no warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));

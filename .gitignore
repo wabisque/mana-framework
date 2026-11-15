@@ -6,3 +6,4 @@ node_modules
 /Claude outputs
 *.vsix
 graphify-out/
+*.tgz

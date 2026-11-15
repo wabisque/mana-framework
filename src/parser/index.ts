@@ -491,6 +491,12 @@ export interface ScriptLogical extends SourceSpan {
 export type ScriptFrame = ScriptNestedFrame | ScriptRootFrame;
 
 // `(expression)`. Kept as its own node so its span includes the brackets.
+// `a, b, c`: each expression in turn, giving the last one's value.
+export interface ScriptSequence extends SourceSpan {
+  type: "sequence";
+  expressions: ScriptNode[];
+}
+
 export interface ScriptGroup extends SourceSpan {
   type: "group";
   expression: ScriptNode;
@@ -584,6 +590,7 @@ export type ScriptNode = ScriptArray
   | ScriptMember
   | ScriptNew
   | ScriptObject
+  | ScriptSequence
   | ScriptString
   | ScriptTemplate
   | ScriptUnary
@@ -647,6 +654,7 @@ export type ScriptPending = ScriptPendingAssignment
   | ScriptPendingBinary
   | ScriptPendingLogical
   | ScriptPendingPrefix
+  | ScriptPendingSequence
   | ScriptPendingUpdate;
 
 export interface ScriptPendingAssignment {
@@ -666,6 +674,13 @@ export interface ScriptPendingBinary {
 export interface ScriptPendingLogical {
   kind: "logical";
   operator: ScriptLogicalOperator;
+  precedence: number;
+  left: ScriptNode;
+}
+
+// A comma between expressions, waiting for the one after it.
+export interface ScriptPendingSequence {
+  kind: "sequence";
   precedence: number;
   left: ScriptNode;
 }

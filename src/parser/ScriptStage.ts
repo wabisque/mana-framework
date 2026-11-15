@@ -10,7 +10,9 @@ import {
   resolveScriptValueKeyword,
   RIGHT_TO_LEFT,
   scriptOperatorPrecedence,
+  SEQUENCE_PRECEDENCE,
   unexpectedToken,
+  unwrapGroups,
 } from "#internal/script";
 import type {
   ScriptArrayFrame,
@@ -327,6 +329,27 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       return;
     }
 
+    // Between two expressions, where JavaScript allows it: `a = 1, b = 2`, `(a, b)`, a `for`'s parts.
+    if(this.takesSequence(frame)) {
+      this.reduce(frame, SEQUENCE_PRECEDENCE);
+
+      const left = frame.value;
+
+      if(!left)
+        throw unexpectedToken(token);
+
+      frame.pending.push({
+        kind: "sequence",
+        precedence: SEQUENCE_PRECEDENCE,
+        left,
+      });
+
+      frame.value = null;
+      frame.mode = "operand";
+
+      return;
+    }
+
     if(frame.kind != "object")
       throw unexpectedToken(token);
 
@@ -454,6 +477,19 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
     if(this.holdsStatements(frame) && this.idle(frame) && this.statement(frame, token))
       return;
+
+    // `key in object` and `value instanceof Class` are binary operators after a value.
+    if(mode == "operator" && isScriptOperator("binary", token.name)) {
+      this.operator({
+        type: "operator",
+        symbol: token.name,
+        source: token.source,
+        start: token.start,
+        end: token.end,
+      });
+
+      return;
+    }
 
     if(mode == "key" || mode == "property") {
       this.operand({
@@ -1841,11 +1877,28 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
       }
       case "update":
         return this.updated(pending.operator, true, operand, pending.start, operand.end);
+      // A comma after a sequence continues it, so `a, b, c` is one sequence of three.
+      case "sequence": {
+        const { left } = pending;
+
+        return {
+          type: "sequence",
+          expressions: [...(left.type == "sequence" ? left.expressions : [left]), operand],
+          source: this.source.slice(left.start, operand.end),
+          start: left.start,
+          end: operand.end,
+        };
+      }
       case "prefix":
+        // `delete` removes a property, so it needs a member (in brackets or not): JavaScript refuses a name
+        // in strict mode, and anything else would delete nothing.
+        if(pending.operator == "delete" && unwrapGroups(operand).type != "member")
+          throw new ParseError(`"delete" needs a property, like "object.key", but got "${operand.source}"`, operand.start);
+
         return {
           type: "unary",
           operator: pending.operator,
-          argument: operand,
+          argument: pending.operator == "delete" ? unwrapGroups(operand) : operand,
           source: this.source.slice(pending.start, operand.end),
           start: pending.start,
           end: operand.end,
@@ -2102,6 +2155,29 @@ export default class ScriptStage extends Stage<ScriptExtract<ScriptValue>> {
 
   // Whether a pattern can start here (R16): a declaration's name, an item of a pattern or a parameter list,
   // or m-for's alias.
+  // Whether a comma here joins two expressions into a sequence: after a finished value, in a frame that
+  // reads an expression on its own (a statement, brackets, a `for`'s parts, an `if`'s test, a computed key).
+  // Lists — calls, arrays, objects, patterns, declarations — take their commas first.
+  private takesSequence(frame: ScriptFrame) {
+    if(frame.mode != "operator" || !frame.value)
+      return false;
+
+    switch(frame.kind) {
+      case "block":
+      case "group":
+      case "if":
+      case "index":
+      case "loop":
+      case "return":
+      case "root":
+        return true;
+      case "function":
+        return frame.bodyStart != null;
+      default:
+        return false;
+    }
+  }
+
   private takesPattern(frame: ScriptFrame) {
     return (frame.kind == "pattern" && frame.mode == "parameter")
       || (frame.kind == "declaration" && frame.mode == "name")

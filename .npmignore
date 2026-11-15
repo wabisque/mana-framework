@@ -1,9 +1,0 @@
-node_modules
-.DS_Store
-
-/src
-/tests
-/tsconfig.json
-/editors
-/graphify-out
-/.graphifyrc

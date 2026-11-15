@@ -1,7 +1,12 @@
 import { resolveComponent } from "#internal/component";
 import { isMember, unreachable } from "#internal/core";
 import { boundKey, hasForDirective } from "#internal/directive";
-import { ARTEFACT_TAGS, isHTMLTag, isSvgTag } from "#internal/element";
+import {
+  ARTEFACT_TAGS,
+  isDefinedCustomElement,
+  isHTMLTag,
+  isSvgTag,
+} from "#internal/element";
 import { isHTMLWhitespace } from "#internal/html";
 import { DEVELOPMENT } from "#mode";
 import type { TemplateNode, TemplateNodeMap, TemplateTag } from "#parser";
@@ -74,9 +79,10 @@ export default class Renderer {
       if(definition)
         return new ComponentEntity(definition, scope, { usage: node, inherited });
 
-      // An unregistered <Button> quietly becomes <button>; anything else is probably a mistake,
-      // or a custom element, so it's built as-is with a warning (inside an <svg>, it isn't an SVG element).
-      if(DEVELOPMENT && !isHTMLTag(name))
+      // An unregistered <Button> quietly becomes <button>, and a custom element the page has defined is
+      // built as it is. Anything else is probably a mistake, so it's built as-is with a warning (inside an
+      // <svg>, it isn't an SVG element). A custom element defined only later still warns.
+      if(DEVELOPMENT && !isHTMLTag(name) && !isDefinedCustomElement(tag))
         console.warn(scope.svg === true
           ? `[mana] <${tag}> isn't an SVG element or a registered component; rendering it as an HTML element.`
           : `[mana] <${tag}> isn't a registered component; rendering it as an element.`);

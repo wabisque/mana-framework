@@ -1,9 +1,15 @@
 {
   "name": "@ighx/mana",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A framework for creating web client applications",
   "type": "module",
   "main": "build/index.js",
+  "files": [
+    "build",
+    "dist/*.js",
+    "src",
+    "CHANGELOG.md"
+  ],
   "bin": {
     "mana-tsc": "./build/bin/mana-tsc.js"
   },
@@ -143,9 +149,11 @@
     }
   },
   "scripts": {
+    "prebuild": "node --eval \"for(const folder of ['build', 'dist']) require('node:fs').rmSync(folder, { recursive: true, force: true })\"",
     "build": "tsc && tsc -p tsconfig.node.json && rolldown -c rolldown.config.ts",
     "dev": "tsc --watch",
     "pretest": "npm run build",
+    "prepublishOnly": "npm test",
     "test": "node --test \"tests/**/*.test.mjs\""
   },
   "engines": {
@@ -167,6 +175,10 @@
   ],
   "author": "Innova GHX",
   "license": "UNLICENSED",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "restricted"
+  },
   "bugs": {
     "url": "https://github.com/innova-ghx/mana-framework/issues"
   },

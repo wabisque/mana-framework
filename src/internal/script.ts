@@ -86,14 +86,35 @@ export const VALUE_KEYWORDS = {
 // - logical: like binary, but the right side is only evaluated when it's needed.
 // - prefix: binds tighter than any binary operator, but looser than member access: `!a.b` is `!(a.b)`.
 //   `typeof` is a word, so it arrives as a keyword; the stage looks it up here too.
-// - assignment: binds loosest and groups right to left, `a = b = c` is `a = (b = c)`.
+// - assignment: binds loosest but for the comma and groups right to left, `a = b = c` is `a = (b = c)`.
+//   `a += b` and the others are `=` with a binary or logical operator before it (`+` or `??`).
 // - update: `++` and `--` (R16). Before their target they wait like a prefix; after it they apply at once,
 //   binding tighter than anything but members and calls, so `-a.b++` is `-((a.b)++)`.
+// `in`, `instanceof`, `typeof`, `void` and `delete` are words, so they arrive as keywords; the stage looks
+// them up here. The comma, which binds loosest of all, is a punctuator (see SEQUENCE_PRECEDENCE).
 export const OPERATORS = {
   assignment: {
     "=": 2,
+    "+=": 2,
+    "-=": 2,
+    "*=": 2,
+    "/=": 2,
+    "%=": 2,
+    "**=": 2,
+    "<<=": 2,
+    ">>=": 2,
+    ">>>=": 2,
+    "&=": 2,
+    "|=": 2,
+    "^=": 2,
+    "&&=": 2,
+    "||=": 2,
+    "??=": 2,
   },
   binary: {
+    "|": 5,
+    "^": 6,
+    "&": 7,
     "==": 8,
     "!=": 8,
     "===": 8,
@@ -102,6 +123,11 @@ export const OPERATORS = {
     ">": 9,
     "<=": 9,
     ">=": 9,
+    "in": 9,
+    "instanceof": 9,
+    "<<": 10,
+    ">>": 10,
+    ">>>": 10,
     "+": 11,
     "-": 11,
     "*": 12,
@@ -118,7 +144,10 @@ export const OPERATORS = {
     "!": 14,
     "+": 14,
     "-": 14,
+    "~": 14,
     "typeof": 14,
+    "void": 14,
+    "delete": 14,
   },
   update: {
     "++": 14,
@@ -142,9 +171,11 @@ export const PUNCTUATORS = {
   ")": "closeParenthesis",
 } as const satisfies Record<string, ScriptPunctuatorType>;
 
-// Every symbol once, longest first, so `===` is found before `==` and `=`, and `!==` before `!`.
+// Every symbol once, longest first, so `===` is found before `==` and `=`, `>>>=` before `>>>` and `>>`,
+// and `!==` before `!`. The words are the lexer's keywords, so they're left out.
 export const OPERATOR_SYMBOLS = [...new Set(Object.values(OPERATORS).flatMap(table => Object.keys(table)))]
   .filter(isScriptOperatorSymbol)
+  .filter(symbol => !/^\w/.test(symbol))
   .sort((a, b) => b.length - a.length);
 
 export function isScriptOperatorSymbol(symbol: string): symbol is ScriptOperatorSymbol {
@@ -177,6 +208,9 @@ export type ScriptPunctuatorSymbol = keyof typeof PUNCTUATORS;
 
 // The conditional operator shares assignment's level, so `a = b ? c : d` assigns the whole conditional.
 export const CONDITIONAL_PRECEDENCE = 2;
+
+// The comma between expressions binds loosest of all, so `a = 1, b = 2` is two assignments.
+export const SEQUENCE_PRECEDENCE = 1;
 
 // A number as JavaScript writes it: decimal (`12`, `1.5`, `.5`, `1e3`, `1_000`), hex, binary or octal
 // (`0xff`, `0b1010`, `0o17`), and BigInt with an `n` (`10n`). It can't run straight into a name (`1px`).
@@ -407,6 +441,11 @@ export function isOptionalChain(node: ScriptNode): boolean {
     default:
       return false;
   }
+}
+
+// What's inside any brackets around a node: `((a.b))` is `a.b`.
+export function unwrapGroups(node: ScriptNode): ScriptNode {
+  return node.type == "group" ? unwrapGroups(node.expression) : node;
 }
 
 export function unexpectedToken(span: SourceSpan) {

@@ -71,7 +71,11 @@ check("an update guard can refuse too", await router.push("/settings/edit/3") ==
 // The back button: a refusal puts the URL back.
 answer = true; await router.push("/settings/profile"); await tick();
 dirty.value = true; answer = false;
-w.history.back(); await tick(60);
+log.length = 0;
+w.history.back();
+// jsdom's popstate is on a timer: wait until the page has been asked (a second at most), then for the URL.
+for(const end = Date.now() + 1000; !log.length && Date.now() < end;) await tick();
+await tick(60);
 check("back, refused: the page and the URL stay", !!root.querySelector(".profile") && w.location.pathname == "/settings/profile", w.location.pathname);
 answer = true; dirty.value = false;
 

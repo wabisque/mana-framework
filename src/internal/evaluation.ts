@@ -35,9 +35,9 @@ export const GLOBALS: Readonly<Record<string, unknown>> = {
   undefined,
 };
 
-// A binary operator applied the way JavaScript applies it. `+`, the arithmetic and the comparisons first
-// turn objects into primitives; then `+` joins text if either side is a string and adds numbers
-// otherwise, and the comparisons compare text if both sides are strings and numbers otherwise.
+// A binary operator applied the way JavaScript applies it. `+`, the arithmetic, the bitwise operators and
+// the comparisons first turn objects into primitives; then `+` joins text if either side is a string and
+// adds numbers otherwise, and the comparisons compare text if both sides are strings and numbers otherwise.
 export function evaluateBinary(operator: ScriptBinaryOperator, left: unknown, right: unknown): unknown {
   switch(operator) {
     case "==":
@@ -48,6 +48,17 @@ export function evaluateBinary(operator: ScriptBinaryOperator, left: unknown, ri
       return left === right;
     case "!==":
       return left !== right;
+    // `key in object`: a property of it or of its prototypes. Through a reactive object, it's tracked.
+    case "in":
+      if((typeof right != "object" || right == null) && typeof right != "function")
+        throw new TypeError(`Can't use "in" to look for ${String(left)} in ${String(right)}.`);
+
+      return Reflect.has(right, toPropertyKey(left));
+    case "instanceof":
+      if(typeof right != "function")
+        throw new TypeError("The right side of \"instanceof\" isn't a class or function.");
+
+      return left instanceof right;
   }
 
   const a = toPrimitive(left);
@@ -76,6 +87,13 @@ export function evaluateBinary(operator: ScriptBinaryOperator, left: unknown, ri
       return typeof a == "string" && typeof b == "string" ? a <= b : Number(a) <= Number(b);
     case ">=":
       return typeof a == "string" && typeof b == "string" ? a >= b : Number(a) >= Number(b);
+    case "&":
+    case "|":
+    case "^":
+    case "<<":
+    case ">>":
+    case ">>>":
+      return bitwise(operator, a, b);
     default:
       return unreachable(operator);
   }
@@ -83,12 +101,15 @@ export function evaluateBinary(operator: ScriptBinaryOperator, left: unknown, ri
 
 // A prefix operator applied the way JavaScript applies it: `+` and `-` turn the value into a number (a
 // BigInt stays one for `-`, and `+` refuses it, as in JavaScript).
-export function evaluateUnary(operator: ScriptPrefixOperator, argument: unknown): unknown {
+// `delete` works on a property, not a value, so the evaluator applies it itself.
+export function evaluateUnary(operator: Exclude<ScriptPrefixOperator, "delete">, argument: unknown): unknown {
   switch(operator) {
     case "!":
       return !argument;
     case "typeof":
       return typeof argument;
+    case "void":
+      return undefined;
   }
 
   const value = toPrimitive(argument);
@@ -98,6 +119,8 @@ export function evaluateUnary(operator: ScriptPrefixOperator, argument: unknown)
       return Number(assertNotBigInt(value));
     case "-":
       return typeof value == "bigint" ? -value : -Number(value);
+    case "~":
+      return typeof value == "bigint" ? ~value : ~Number(value);
     default:
       return unreachable(operator);
   }
@@ -244,6 +267,56 @@ function arithmetic(operator: Extract<ScriptBinaryOperator, "-" | "*" | "/" | "%
     default:
       return unreachable(operator);
   }
+}
+
+// `&`, `|`, `^`, `<<`, `>>` and `>>>`: on two BigInts as BigInts (but `>>>`, which JavaScript refuses for
+// them), on anything else as 32-bit integers.
+function bitwise(operator: Extract<ScriptBinaryOperator, "&" | "|" | "^" | "<<" | ">>" | ">>>">, a: unknown, b: unknown) {
+  if(typeof a == "bigint" && typeof b == "bigint") {
+    switch(operator) {
+      case "&":
+        return a & b;
+      case "|":
+        return a | b;
+      case "^":
+        return a ^ b;
+      case "<<":
+        return a << b;
+      case ">>":
+        return a >> b;
+      case ">>>":
+        throw new TypeError("BigInts have no unsigned right shift; use >> instead.");
+      default:
+        return unreachable(operator);
+    }
+  }
+
+  const x = Number(assertNotBigInt(a));
+  const y = Number(assertNotBigInt(b));
+
+  switch(operator) {
+    case "&":
+      return x & y;
+    case "|":
+      return x | y;
+    case "^":
+      return x ^ y;
+    case "<<":
+      return x << y;
+    case ">>":
+      return x >> y;
+    case ">>>":
+      return x >>> y;
+    default:
+      return unreachable(operator);
+  }
+}
+
+// What a value is as a property key, as JavaScript makes one: a symbol as it is, anything else as text.
+function toPropertyKey(value: unknown): PropertyKey {
+  const primitive = toPrimitive(value);
+
+  return typeof primitive == "symbol" ? primitive : String(primitive);
 }
 
 // JavaScript won't mix a BigInt with a number in arithmetic, or turn one into a number with `+`.

@@ -10,7 +10,7 @@ const file = name => new URL(`../dist/${name}`, import.meta.url);
 const text = name => readFileSync(file(name), "utf8");
 const FILES = ["mana.esm.js", "mana.esm.prod.js", "mana.global.js", "mana.global.prod.js"];
 
-check("the four files and their source maps", FILES.every(name => existsSync(file(name)) && existsSync(file(`${name}.map`))));
+check("the four files, without source maps (the package doesn't ship them, N1)", FILES.every(name => existsSync(file(name)) && !existsSync(file(`${name}.map`)) && !text(name).includes("sourceMappingURL")));
 check("development: Mana's warnings and its console tools", ["mana.esm.js", "mana.global.js"].every(name => text(name).includes("console.warn") && text(name).includes("__MANA__")));
 check("production: neither, and minified", ["mana.esm.prod.js", "mana.global.prod.js"].every(name => !text(name).includes("console.warn") && !text(name).includes("__MANA__") && text(name).split("\n").length < 5));
 check("nothing for Node in them", FILES.every(name => !/["']node:|\bprocess\./.test(text(name))));

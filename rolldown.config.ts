@@ -2,7 +2,8 @@
 // `window`, each in a development build (readable, with warnings and the console tools) and a production
 // one (`.prod.js`, minified, without them, N4). Made from the compiled package (`build/index.js`), so
 // they hold exactly what `import ... from "@ighx/mana"` gives; the compiler and the Vite plugin, for
-// build tools, aren't in them.
+// build tools, aren't in them. No source maps: the package doesn't ship them (N1), and the development
+// files are readable as they are.
 import type { RolldownOptions } from "rolldown";
 
 const BUILDS = [
@@ -22,14 +23,12 @@ const config: RolldownOptions[] = BUILDS.map(({ mode, suffix, minify }) => ({
       file: `dist/mana.esm${suffix}.js`,
       format: "esm",
       minify,
-      sourcemap: true,
     },
     {
       file: `dist/mana.global${suffix}.js`,
       format: "iife",
       name: "Mana",
       minify,
-      sourcemap: true,
     },
   ],
 }));

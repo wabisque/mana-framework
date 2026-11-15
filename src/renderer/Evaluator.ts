@@ -11,6 +11,7 @@ import {
   spreadProperties,
   toNumeric,
 } from "#internal/evaluation";
+import { isScriptOperator } from "#internal/script";
 import type {
   ScriptArrowFunction,
   ScriptAssignmentTarget,
@@ -44,13 +45,30 @@ export default class Evaluator {
     arrowFunction(node, environment) {
       return Evaluator.closure(node, environment);
     },
+    // `=`, or an operator and `=`. `a += b` reads `a` and writes `a + b`, through one object and key. `a ??= b`
+    // and the other logical ones only evaluate and write `b` when `a` doesn't decide the result, as in
+    // JavaScript, so `a ||= b` writes nothing while `a` is truthy.
     assignment(node, environment) {
-      switch(node.operator) {
-        case "=":
-          return Evaluator.assign(node.target, environment, () => Evaluator.exec(node.value, environment));
-        default:
-          return unreachable(node.operator);
-      }
+      const symbol = node.operator.slice(0, -1);
+
+      if(isScriptOperator("binary", symbol))
+        return Evaluator.assign(node.target, environment, read => evaluateBinary(symbol, read(), Evaluator.exec(node.value, environment)));
+
+      if(!isScriptOperator("logical", symbol))
+        return Evaluator.assign(node.target, environment, () => Evaluator.exec(node.value, environment));
+
+      const reference = Evaluator.reference(node.target, environment);
+      const current = reference.read();
+      const decided = symbol == "&&" ? !current : symbol == "||" ? !!current : current != null;
+
+      if(decided)
+        return current;
+
+      const value = Evaluator.exec(node.value, environment);
+
+      reference.write(value);
+
+      return value;
     },
     binary(node, environment) {
       return evaluateBinary(node.operator, Evaluator.exec(node.left, environment), Evaluator.exec(node.right, environment));
@@ -131,6 +149,10 @@ export default class Evaluator {
 
       return result;
     },
+    // Each expression in turn; the value is the last one's.
+    sequence(node, environment) {
+      return node.expressions.reduce<unknown>((_last, expression) => Evaluator.exec(expression, environment), undefined);
+    },
     string(node) {
       return node.value;
     },
@@ -142,6 +164,9 @@ export default class Evaluator {
       );
     },
     unary(node, environment) {
+      if(node.operator == "delete")
+        return Evaluator.remove(node.argument, environment);
+
       return evaluateUnary(node.operator, Evaluator.exec(node.argument, environment));
     },
     // `++` and `--` (R16) read the target once (its object and key evaluated once, too) and write it plus or
@@ -184,12 +209,22 @@ export default class Evaluator {
   // target as it is, through the same object and key (R16). Writing through a ref or a reactive object
   // triggers whatever read it.
   static assign(target: ScriptAssignmentTarget, environment: Environment, produce: (read: () => unknown) => unknown) {
+    const reference = Evaluator.reference(target, environment);
+    const value = produce(reference.read);
+
+    reference.write(value);
+
+    return value;
+  }
+
+  // What an assignment's target refers to, worked out once: a name, or an object and a key (the object
+  // evaluated now, before anything on the right, as in JavaScript). Reading and writing go through it.
+  private static reference(target: ScriptAssignmentTarget, environment: Environment) {
     if(target.type == "identifier") {
-      const value = produce(() => environment.read(target));
-
-      environment.assign(target, value);
-
-      return value;
+      return {
+        read: () => environment.read(target),
+        write: (value: unknown) => environment.assign(target, value),
+      };
     }
 
     // The parser refuses `a?.b = c`, but m-model's value is only an expression.
@@ -203,12 +238,36 @@ export default class Evaluator {
     if(object == null)
       throw new TypeError(`Can't set "${String(key)}" of ${object} (at ${start}).`);
 
-    const value = produce(() => Reflect.get(Object(object), key, object));
+    return {
+      read: () => Reflect.get(Object(object), key, object),
+      write: (value: unknown) => {
+        if(!Reflect.set(Object(object), key, value))
+          throw new TypeError(`Can't set "${String(key)}" (at ${start}).`);
+      },
+    };
+  }
 
-    if(!Reflect.set(Object(object), key, value))
-      throw new TypeError(`Can't set "${String(key)}" (at ${start}).`);
+  // `delete object.key`: removes the property, giving true, as JavaScript does in strict mode, so one that
+  // can't be removed throws. Through a reactive object, whatever read it updates. A skipped optional
+  // chain (`delete a?.b` with `a` null) deletes nothing and gives true. The parser only lets a member through.
+  private static remove(argument: ScriptNode, environment: Environment) {
+    if(argument.type != "member")
+      return true;
 
-    return value;
+    const object = Evaluator.link(argument.object, environment);
+
+    if(object === Evaluator.skipped || (argument.optional && object == null))
+      return true;
+
+    const key = Evaluator.key(argument, environment);
+
+    if(object == null)
+      throw new TypeError(`Can't delete "${String(key)}" of ${object} (at ${argument.property.start}).`);
+
+    if(!Reflect.deleteProperty(Object(object), key))
+      throw new TypeError(`Can't delete "${String(key)}" (at ${argument.property.start}).`);
+
+    return true;
   }
 
   // Runs an m-on handler with what the event gave: a DOM event, or what a component emitted (C3). It runs

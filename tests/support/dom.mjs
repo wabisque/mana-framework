@@ -16,6 +16,7 @@ export function useDom(html = "", options = {}) {
     AbortController: window.AbortController,
     Blob: window.Blob,
     CSSStyleDeclaration: window.CSSStyleDeclaration,
+    customElements: window.customElements,
     Element: window.Element,
     Event: window.Event,
     FocusEvent: window.FocusEvent,

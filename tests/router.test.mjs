@@ -8,6 +8,9 @@ const { createApp, createRouter, useRoute, useRouter, defineComponent, effect } 
 
 const take = () => warnings.splice(0).join(" | ");
 const tick = () => new Promise(r => setTimeout(r, 20));
+// The back button is jsdom's popstate, on a timer, and then a navigation: wait for what it should lead to
+// (for a second at most), so a busy machine doesn't fail the check.
+const until = async (condition) => { for(const end = Date.now() + 1000; !condition() && Date.now() < end;) await tick(); };
 
 let signInMade = 0, signInEffects = 0;
 const SignIn = { setup() { signInMade++; const route = useRoute(); effect(() => { route.path; signInEffects++; }); return {}; }, template: `<div class="sign-in">Sign in <router-link to="/register" class="link">Create account</router-link><router-link to="/login">Here</router-link></div>` };
@@ -63,7 +66,7 @@ await router.replace("/register");
 check("replace swaps without a new history entry", w.history.length == len && w.location.pathname == "/register" && page()?.classList.contains("register"));
 
 router.back();
-await tick();
+await until(() => w.location.pathname == "/accounts/1" && page()?.textContent == "Account 1 ledger");
 check("back (popstate) follows the browser", w.location.pathname == "/accounts/1" && page()?.textContent == "Account 1 ledger", `${w.location.pathname} ${page()?.textContent}`);
 
 await router.push("/nowhere");
@@ -134,8 +137,10 @@ const thrower = guarded.beforeEach(to => { if(to.path == "/boom") throw new Erro
 check("a guard that throws cancels, with an error", (await guarded.push("/boom")) === false && errs.some(m => String(m).includes("guard threw")));
 thrower();
 await guarded.push("/secret");
-const popBlock = guarded.beforeEach((to, from) => from.path == "/secret" && to.path == "/slow" ? false : undefined);
+let popAsked = false;
+const popBlock = guarded.beforeEach((to, from) => from.path == "/secret" && to.path == "/slow" ? (popAsked = true, false) : undefined);
 guarded.back();
+await until(() => popAsked);
 await tick();
 check("back, cancelled by a guard, puts the URL back", w.location.pathname == "/secret" && g.textContent == "secret", `${w.location.pathname} ${g.textContent}`);
 popBlock();

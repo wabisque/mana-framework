@@ -47,7 +47,8 @@ export interface ModelPlan {
   type: ScanSpan | null;
   options: ScanSpan | null;
   types: string[] | null;
-  // Whether its options make it always set (`required` or `default`), so it's typed without undefined.
+  // Whether it's always set — its options say `required` or give a `default`, or it's a Boolean, false
+  // when it isn't passed — so it's typed without undefined.
   set: boolean;
 }
 
@@ -173,14 +174,15 @@ function modelPlans(calls: readonly MacroCall[], source: string, scope: TypeScop
 
     const type = call.typeArgument ? text(call.typeArgument) : null;
     const optionKeys = options && source.slice(options.start, options.end).trim().startsWith("{") ? objectKeys(text(options), fail) : [];
+    const types = type ? runtimeTypes(typeTokens(type.text, type.origin), scope) : null;
 
     return {
       call,
       name,
       type: call.typeArgument,
       options,
-      types: type ? runtimeTypes(typeTokens(type.text, type.origin), scope) : null,
-      set: optionKeys.includes("required") || optionKeys.includes("default"),
+      types,
+      set: optionKeys.includes("required") || optionKeys.includes("default") || (types?.includes("Boolean") ?? false),
     };
   });
 }

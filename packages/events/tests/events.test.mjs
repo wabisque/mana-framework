@@ -51,3 +51,18 @@ check("useEvents() outside setup() throws, saying what it needs", threw?.include
 warnings.splice(0, warnings.length, ...warnings.filter(warning => !String(warning).includes("only works in setup()")));
 
 check("no other warnings or errors", !warnings.length && !errors.length, [...warnings, ...errors].join(" | "));
+
+// ---------- Events by name (C20) ----------
+const named = createEvents(), heardByName = [];
+named.on("saved", (id, by) => heardByName.push(`saved ${id} by ${by}`));
+named.once("closed", () => heardByName.push("closed"));
+named.emit("saved", 1, "wes"); named.emit("closed"); named.emit("closed");
+check("a name works as a key does: on(), once(), emit() with its arguments", heardByName.join(" | ") == "saved 1 by wes | closed", heardByName.join(" | "));
+heardByName.length = 0;
+const byName = id => heardByName.push(`again ${id}`);
+named.on("saved", byName); named.off("saved", byName); named.emit("saved", 2, "ann");
+check("…off() by name", heardByName.join(" | ") == "saved 2 by ann", heardByName.join(" | "));
+heardByName.length = 0;
+createEvents().emit("saved", 3, "kofi");
+named.emit(eventKey("saved"), 4, "ama");
+check("…each bus its own listeners, and a key of the same name another event", heardByName.length == 0, heardByName.join());

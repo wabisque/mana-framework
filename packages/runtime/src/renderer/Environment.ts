@@ -1,5 +1,5 @@
 import type { ScriptIdentifier } from "@mana-js/parser";
-import { Signal } from "@mana-js/reactivity";
+import { Signal, WritableComputed } from "@mana-js/reactivity";
 import { isRef } from "@mana-js/reactivity/internal/reactivity";
 import { DEVELOPMENT } from "@mana-js/shared/mode";
 import type { ComponentBindings } from "#core";
@@ -95,8 +95,8 @@ export default class Environment {
   }
 
   // `name = value`. A local name is simply replaced, unless it's a const. A binding must be a ref, which is written through
-  // `.value` (as in Vue). Anything else setup() returned can't be replaced, since nothing would notice,
-  // and a computed value is read-only.
+  // `.value` (as in Vue), or a computed value that can be written (a model's, F14). Anything else setup()
+  // returned can't be replaced, since nothing would notice, and other computed values are read-only.
   assign(identifier: ScriptIdentifier, value: unknown) {
     const { name, start } = identifier;
 
@@ -121,10 +121,10 @@ export default class Environment {
     if(Object.hasOwn(this.bindings, name)) {
       const binding = this.bindings[name];
 
-      if(!(binding instanceof Signal))
+      if(binding instanceof Signal || binding instanceof WritableComputed)
+        binding.value = value;
+      else
         throw new TypeError(`Can't assign to "${name}": only a ref from setup() can be assigned (at ${start}).`);
-
-      binding.value = value;
 
       return;
     }

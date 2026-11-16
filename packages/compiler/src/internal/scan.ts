@@ -19,12 +19,28 @@ export interface ScanSpan {
   end: number;
 }
 
-export type MacroName = "defineEmits" | "defineExpose" | "defineOptions" | "defineProps";
+export type MacroName = "defineEmits" | "defineExpose" | "defineModel" | "defineOptions" | "defineProps" | "withDefaults";
 
-// A macro's call: the whole of it, and what's between its parentheses.
+// A macro's call: the whole of it, its type argument (`defineProps<{ … }>()`), what's between its
+// parentheses, and each argument there.
 export interface MacroCall extends ScanSpan {
   name: MacroName;
+  typeArgument: ScanSpan | null;
   argument: ScanSpan;
+  arguments: ScanSpan[];
+}
+
+// A type the script declares (F13): an alias's type, an interface's body and what it extends; and the
+// classes and enums, which are types too. What the compiler reads a type-only declaration through.
+export interface TypeDeclaration {
+  name: string;
+  kind: "alias" | "class" | "enum" | "interface";
+  // An alias's type, or an interface's `{ … }`; null for a class or an enum.
+  body: ScanSpan | null;
+  // The interfaces an interface extends, as written.
+  extends: string[];
+  // The whole declaration, for moving it.
+  span: ScanSpan;
 }
 
 export interface TopLevel {
@@ -32,8 +48,12 @@ export interface TopLevel {
   names: string[];
   // Each import declaration, whole, its `;` included.
   imports: ScanSpan[];
-  // Its macros' calls, by name: each may be called once.
+  // Its macros' calls, by name: each may be called once, but defineModel(), once per model.
   macros: Map<MacroName, MacroCall>;
+  models: MacroCall[];
+  // The types it declares, by name; the aliases' and interfaces' declarations among them move out of a
+  // `<script setup>` to the module's top level (F13).
+  types: Map<string, TypeDeclaration>;
   // Where `export default` is, if it's there.
   exportDefault: number | null;
 }
@@ -45,7 +65,7 @@ export interface ScanOptions {
   setup: boolean;
 }
 
-const MACROS = ["defineEmits", "defineExpose", "defineOptions", "defineProps"];
+const MACROS = ["defineEmits", "defineExpose", "defineModel", "defineOptions", "defineProps", "withDefaults"];
 
 // After these words an expression starts, so a `/` begins a regular expression rather than dividing.
 const BEFORE_EXPRESSION = new Set(["await", "case", "delete", "do", "else", "extends", "in", "instanceof", "new", "of", "return", "throw", "typeof", "void", "yield"]);
@@ -236,13 +256,16 @@ export function scanTopLevel(source: string, options: ScanOptions): TopLevel {
     names: [],
     imports: [],
     macros: new Map(),
+    models: [],
+    types: new Map(),
     exportDefault: null,
   };
   const fail = (description: string, at: number): never => {
     throw new ParseError(description, options.origin + at);
   };
   const reader = new TokenReader(tokens);
-  const closers: string[] = [];
+  // The brackets open here, each with the name it follows, if any: a call's (`withDefaults(`).
+  const closers: { text: string; owner: string | null }[] = [];
 
   for(let index = 0; index < tokens.length; index++) {
     const token = tokens[index];
@@ -251,12 +274,17 @@ export function scanTopLevel(source: string, options: ScanOptions): TopLevel {
       break;
 
     if(token.kind == "punctuator" && ["(", "[", "{"].includes(token.text)) {
-      closers.push(token.text == "(" ? ")" : token.text == "[" ? "]" : "}");
+      const before = tokens[index - 1];
+
+      closers.push({
+        text: token.text == "(" ? ")" : token.text == "[" ? "]" : "}",
+        owner: token.text == "(" && before?.kind == "name" ? before.text : null,
+      });
       continue;
     }
 
     if(token.kind == "punctuator" && [")", "]", "}"].includes(token.text)) {
-      if(closers.pop() != token.text)
+      if(closers.pop()?.text != token.text)
         fail(`Unexpected "${token.text}"`, token.start);
 
       continue;
@@ -272,27 +300,48 @@ export function scanTopLevel(source: string, options: ScanOptions): TopLevel {
       if(!options.setup)
         fail(`${token.text}() only works in <script setup>`, token.start);
 
-      if(closers.length)
+      // withDefaults()'s first argument is defineProps<…>()'s call (F13).
+      const defaulted = token.text == "defineProps" && closers.length == 1 && closers[0]?.owner == "withDefaults" && previous?.text == "(";
+
+      if(closers.length && !defaulted)
         fail(`${token.text}() only works at the top of <script setup>, not inside a function, block or expression`, token.start);
 
-      if(following.text == "<")
-        fail(`${token.text}<…>() isn't supported: declare them in its argument, as defineComponent() takes them`, following.start);
-
-      if(found.macros.has(token.text))
+      if(token.text != "defineModel" && found.macros.has(token.text))
         fail(`${token.text}() is called twice`, token.start);
 
-      const close = reader.closing(index + 1);
-      const closing = tokens[close];
+      let open = index + 1;
+      let typeArgument: ScanSpan | null = null;
 
-      if(closing?.text != ")")
+      if(following.text == "<") {
+        const angle = reader.closingAngle(index + 1);
+
+        if(!angle)
+          fail(`${token.text}<'s type is never closed`, following.start);
+        else {
+          typeArgument = { start: following.end, end: angle.end };
+          open = angle.index + 1;
+        }
+      }
+
+      const opening = tokens[open];
+      const closing = tokens[reader.closing(open)];
+
+      if(opening?.text != "(" || closing?.text != ")")
         fail(`${token.text}( is never closed`, following.start);
       else {
-        found.macros.set(token.text, {
+        const call = {
           name: token.text,
           start: token.start,
           end: closing.end,
-          argument: { start: following.end, end: closing.start },
-        });
+          typeArgument,
+          argument: { start: opening.end, end: closing.start },
+          arguments: reader.arguments(open),
+        };
+
+        if(token.text == "defineModel")
+          found.models.push(call);
+        else
+          found.macros.set(token.text, call);
       }
 
       continue;
@@ -304,8 +353,10 @@ export function scanTopLevel(source: string, options: ScanOptions): TopLevel {
     declaration(reader, index, found, options, fail);
   }
 
-  if(closers.length)
-    fail(`A "${closers.at(-1) == ")" ? "(" : closers.at(-1) == "]" ? "[" : "{"}" is never closed`, source.length);
+  const unclosed = closers.at(-1)?.text;
+
+  if(unclosed)
+    fail(`A "${unclosed == ")" ? "(" : unclosed == "]" ? "[" : "{"}" is never closed`, source.length);
 
   return found;
 }
@@ -351,8 +402,16 @@ function declaration(reader: TokenReader, index: number, found: TopLevel, option
 
       if(next?.text == "default")
         found.exportDefault = token.start;
-      else if(next?.kind == "name" && !["type", "interface", "declare"].includes(next.text))
+      else if(next?.kind == "name" && next.text != "declare")
         declaration(reader, index + 1, found, options, fail);
+      return;
+    case "type":
+      if(next?.kind == "name" && (reader.text(index + 2) == "=" || reader.text(index + 2) == "<"))
+        typeAlias(reader, index, found.types);
+      return;
+    case "interface":
+      if(next?.kind == "name")
+        interfaceDeclaration(reader, index, found.types);
       return;
     case "const":
       if(next?.text == "enum")
@@ -382,10 +441,91 @@ function declaration(reader: TokenReader, index: number, found: TopLevel, option
     }
     case "class":
     case "enum":
-      if(next?.kind == "name" && next.text != "extends" && next.text != "implements")
+      if(next?.kind == "name" && next.text != "extends" && next.text != "implements") {
         found.names.push(next.text);
+        found.types.set(next.text, {
+          name: next.text,
+          kind: token.text == "class" ? "class" : "enum",
+          body: null,
+          extends: [],
+          span: { start: token.start, end: token.end },
+        });
+      }
       return;
   }
+}
+
+// `type Name<…> = …;`: its type, and the whole declaration.
+function typeAlias(reader: TokenReader, index: number, types: Map<string, TypeDeclaration>) {
+  const name = reader.text(index + 1);
+  let at = index + 2;
+
+  if(reader.text(at) == "<")
+    at = (reader.closingAngle(at)?.index ?? at) + 1;
+
+  if(reader.text(at) != "=")
+    return;
+
+  const end = reader.skip(at + 1, true, [";"]);
+  const first = reader.at(at + 1);
+  const last = reader.at(end - 1);
+  const semicolon = reader.text(end) == ";" ? reader.at(end) : null;
+
+  if(!first || !last)
+    return;
+
+  types.set(name, {
+    name,
+    kind: "alias",
+    body: { start: first.start, end: last.end },
+    extends: [],
+    span: { start: reader.at(index)?.start ?? first.start, end: (semicolon ?? last).end },
+  });
+}
+
+// `interface Name<…> extends A, B { … }`: its body, what it extends, and the whole declaration.
+function interfaceDeclaration(reader: TokenReader, index: number, types: Map<string, TypeDeclaration>) {
+  const name = reader.text(index + 1);
+  let at = index + 2;
+
+  if(reader.text(at) == "<")
+    at = (reader.closingAngle(at)?.index ?? at) + 1;
+
+  const extended: string[] = [];
+
+  if(reader.text(at) == "extends") {
+    at++;
+
+    while(at < reader.length && reader.text(at) != "{") {
+      let parent = "";
+
+      while(at < reader.length && reader.text(at) != "," && reader.text(at) != "{") {
+        if(reader.text(at) == "<")
+          at = (reader.closingAngle(at)?.index ?? at) + 1;
+        else
+          parent += reader.text(at++);
+      }
+
+      extended.push(parent);
+
+      if(reader.text(at) == ",")
+        at++;
+    }
+  }
+
+  const open = reader.at(at);
+  const close = reader.at(reader.closing(at));
+
+  if(open?.text != "{" || close?.text != "}")
+    return;
+
+  types.set(name, {
+    name,
+    kind: "interface",
+    body: { start: open.start, end: close.end },
+    extends: extended,
+    span: { start: reader.at(index)?.start ?? open.start, end: close.end },
+  });
 }
 
 // An import declaration's span, and the values it binds (not its types).
@@ -526,6 +666,66 @@ class TokenReader {
 
   kind(index: number) {
     return this.tokens[index]?.kind ?? null;
+  }
+
+  get length() {
+    return this.tokens.length;
+  }
+
+  // The `>` closing the `<` at `index` (part of a `>>` or `>>>` maybe): its token's index, and where it ends.
+  closingAngle(index: number): { index: number; end: number } | null {
+    let depth = 0;
+
+    for(let at = index; at < this.tokens.length; at++) {
+      const token = this.tokens[at];
+
+      if(!token)
+        break;
+
+      if(token.kind == "punctuator" && ["(", "[", "{"].includes(token.text)) {
+        at = this.closing(at);
+        continue;
+      }
+
+      if(token.text == "<") {
+        depth++;
+      } else if([">", ">>", ">>>"].includes(token.text)) {
+        if(depth <= token.text.length)
+          return { index: at, end: token.start + depth - 1 };
+
+        depth -= token.text.length;
+      }
+    }
+
+    return null;
+  }
+
+  // The arguments between the parentheses at `index` and the one closing them, split at their commas.
+  arguments(index: number): ScanSpan[] {
+    const close = this.closing(index);
+    const spans: ScanSpan[] = [];
+    let start = index + 1;
+
+    for(let at = index + 1; at <= close; at++) {
+      const text = this.text(at);
+
+      if(this.kind(at) == "punctuator" && ["(", "[", "{"].includes(text)) {
+        at = this.closing(at);
+        continue;
+      }
+
+      if(at == close || text == ",") {
+        const first = this.tokens[start];
+        const last = this.tokens[at - 1];
+
+        if(first && last && at > start)
+          spans.push({ start: first.start, end: last.end });
+
+        start = at + 1;
+      }
+    }
+
+    return spans;
   }
 
   // The index of the bracket closing the one at `index`, or the last token's if there's none.

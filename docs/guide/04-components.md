@@ -542,7 +542,8 @@ Effects, watchers and resources made in `setup()` need no unmounted hook: they s
 ## Template refs
 
 To reach an element in the template, give it `ref="name"` and read it with `useTemplateRef("name")`. Pass
-the element's class to have it typed (and checked):
+the element's class to have it typed (and checked), or give its type as a type argument to have it typed
+only, `useTemplateRef<HTMLInputElement>("field")`:
 
 ```html NameField.mana
 <script lang="ts">
@@ -645,6 +646,21 @@ assert.equal(text("p"), "Theme: light");
 
 Provide a ref or a reactive object, and whoever injects it follows its changes. `app.provide(key, value)`
 provides to the whole app. `inject()` without a fallback gives `undefined` when nothing was provided.
+
+A name works as a key does: `provide("theme", theme)` and `inject("theme")`, with no key to share, as
+suits JavaScript. In TypeScript, the names are typed by `ManaInjections`, which your app extends:
+
+```ts
+import { type Ref } from "@mana-js/mana";
+
+declare module "@mana-js/mana" {
+  interface ManaInjections {
+    accent: Ref<string>;
+  }
+}
+```
+
+A name and a key are different values, even with the same description.
 
 ## Choosing a component as you go
 

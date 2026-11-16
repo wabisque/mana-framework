@@ -30,6 +30,7 @@ const { createApp, defineComponent, ref, useAttrs, useSlots } = await import("@m
 const { default: Card, SIZES } = await import("./fixtures/setup/Card.mana");
 const { default: Plain } = await import("./fixtures/setup/Plain.mana");
 const { default: Overridden } = await import("./fixtures/setup/Overridden.mana");
+const { default: Typed, Point } = await import("./fixtures/setup/Typed.mana");
 
 // ---------- What it compiles to ----------
 check("the component: its options, props and events from the macros", Card.name == "SetupCard" && Card.inheritAttrs === false && Object.keys(Card.props).join() == "title,count" && Card.emits.join() == "close" && typeof Card.setup == "function");
@@ -72,6 +73,23 @@ let instance;
 createApp({ components: { Card }, setup() { instance = useTemplateRef("card"); return {}; }, template: `<Card title="y" ref="card" />` }).mount(w.document.body.appendChild(w.document.createElement("div")));
 check("defineExpose(): a ref on the tag sees what it exposes, and only that", instance?.value && Object.keys(instance.value).sort().join() == "clicks,close" && typeof instance.value.close == "function", instance?.value && Object.keys(instance.value).join());
 
+// ---------- Type-only props, events and models (F13, F14) ----------
+check("props read from their type: each one's constructors, required unless optional or defaulted, defaults from withDefaults()", JSON.stringify(Object.fromEntries(Object.entries(Typed.props).map(([name, prop]) => [name, [[prop.type ?? []].flat().map(type => type.name).join("|"), prop.required === true, "default" in prop, prop.model === true]]))) == JSON.stringify({ tone: ["String", false, false, false], title: ["String", true, false, false], count: ["Number", false, true, false], open: ["Boolean", false, false, false], lines: ["Array", false, true, false], at: ["Point", false, false, false], pick: ["Function", false, false, false], status: ["String|Number", true, false, false], modelValue: ["String", false, true, true], size: ["Number", false, false, true] }), JSON.stringify(Typed.props));
+check("…events from their type", Typed.emits.join() == "close,save");
+const typedHost = w.document.body.appendChild(w.document.createElement("div"));
+const text = ref("hello"), size = ref(3), saves = [];
+createApp({ components: { Typed }, setup() { return { text, size, onSave: (...args) => saves.push(args.join(":")) }; }, template: `<Typed title="Invoices" status="sent" open m-model="text" m-model:size="size" @save="onSave" />` }).mount(typedHost);
+const typed = typedHost.querySelector(".typed");
+check("…in use: a default, a Boolean attribute, a defaulted array, an optional union", typed?.textContent.startsWith("Invoices 2 true 0 - sent"), typed?.textContent);
+check("defineModel(): its value the parent's", typed?.querySelector("input")?.value == "hello" && typed?.querySelector("button")?.textContent == "3");
+typed.querySelector("input").value = "typed";
+typed.querySelector("input").dispatchEvent(new w.Event("input"));
+await Promise.resolve();
+check("…writing it writes the parent's, through m-model", text.value == "typed", text.value);
+typed.querySelector("button").dispatchEvent(new w.Event("click"));
+check("defineEmits<…>(): emit() with its arguments", saves.join() == "2:Invoices", saves.join());
+check("a class from the plain <script> checks its prop", Point && Typed.props.at.type === Point);
+
 // ---------- useAttrs() and useSlots() in a plain setup() ----------
 let found;
 createApp({ components: { Inner: { setup() { found = { attrs: useAttrs(), slots: useSlots() }; return {}; }, template: "<i></i>" } }, template: `<Inner data-x="1">y</Inner>` }).mount(w.document.body.appendChild(w.document.createElement("div")));
@@ -86,7 +104,11 @@ const setup = (body, lang = ' lang="ts"') => `<template><p></p></template>\n<scr
 check("exporting from <script setup>", mistake(setup("export const a = 1;")) == "Bad.mana:3:1: <script setup> can't export: put what the file exports in a plain <script> beside it.", mistake(setup("export const a = 1;")));
 check("a macro inside a function", mistake(setup("function f() { defineProps({}); }")) == "Bad.mana:3:16: defineProps() only works at the top of <script setup>, not inside a function, block or expression.", mistake(setup("function f() { defineProps({}); }")));
 check("a macro twice", mistake(setup("defineEmits([]);\ndefineEmits([]);")).startsWith("Bad.mana:4:1: defineEmits() is called twice"));
-check("type-only props", mistake(setup("const p = defineProps<{ a: string }>();")).startsWith("Bad.mana:3:22: defineProps<…>() isn't supported"), mistake(setup("const p = defineProps<{ a: string }>();")));
+check("a type in JavaScript", mistake(setup("const p = defineProps<{ a: string }>();", "")).startsWith("Bad.mana:3:23: defineProps<…>() takes a type, which needs <script setup lang=\"ts\">"), mistake(setup("const p = defineProps<{ a: string }>();", "")));
+check("a type and a declaration both", mistake(setup("defineProps<{ a: string }>({ a: { type: String } });")).includes("defineProps() takes the props' type or their declaration, not both"));
+check("a props type it can't read: an imported one", mistake(setup('import type { Shape } from "./shape";\ndefineProps<Shape>();')).startsWith("Bad.mana:4:13: Can't read the props in \"Shape\""), mistake(setup('import type { Shape } from "./shape";\ndefineProps<Shape>();')));
+check("withDefaults() without a type, or with a default for what isn't a prop", mistake(setup("withDefaults(defineProps({}), {});")).includes("withDefaults() takes defineProps<…>()'s call") && mistake(setup("withDefaults(defineProps<{ a?: number }>(), { b: 1 });")).includes('withDefaults() gives "b" a default, but it isn\'t a prop'));
+check("defineModel() twice for one name", mistake(setup('defineModel<string>();\ndefineModel<number>("modelValue");')).startsWith("Bad.mana:4:1: defineModel() declares \"modelValue\" twice"));
 check("a macro in a plain <script>", mistake('<template><p></p></template><script lang="ts">defineProps({});</script><script setup lang="ts"></script>').includes("defineProps() only works in <script setup>"));
 check("export default beside <script setup>", mistake('<template><p></p></template><script lang="ts">export default {};</script><script setup lang="ts"></script>').includes("can't export default"));
 check("two <script setup>s", mistake(`${setup("")}<script setup lang="ts"></script>`).includes("at most one <script setup>"));

@@ -133,14 +133,97 @@ they're never imported:
 
 - **`defineProps({ … })`** declares the props, written as `props` is (so `type`, `required`, `default`,
   `model`, `validator` and `items` all work), and gives the props object, typed from it. The template
-  reads them by name too. Props declared only as a TypeScript type (`defineProps<{ … }>()`) aren't
-  supported.
-- **`defineEmits([ … ])`** declares the events, and gives `emit()`, which takes only those.
+  reads them by name too. In TypeScript, `defineProps<{ … }>()` declares them by type (below).
+- **`defineEmits([ … ])`** declares the events, and gives `emit()`, which takes only those; or
+  `defineEmits<{ … }>()`, by type.
+- **`defineModel()`** declares a two-way prop, and gives its value (below).
 - **`defineExpose({ … })`** chooses what a `ref` on the component's tag sees, as `expose()` does.
 - **`defineOptions({ … })`** gives the rest: `name`, `inheritAttrs`, `components`.
 
 Each is called once, at the script's top level, with what's known before the component runs: literals,
 and what's imported or declared in a plain `<script>` (below), not the setup's own variables.
+
+### Props, events and models by type
+
+With `lang="ts"`, props and events can be declared by their types alone, and Mana works out what it
+checks at runtime from them. Defaults go in `withDefaults()`, and `defineModel()` declares a two-way prop
+(what `m-model` on the tag links, as `model: true` does) and gives its value, which can be written:
+
+```html src/Invoice.mana
+<script setup lang="ts">
+import { computed } from "@mana-js/mana";
+
+interface Line {
+  label: string;
+  amount: number;
+}
+
+const props = withDefaults(defineProps<{
+  number: string;
+  lines?: Line[];
+  paid?: boolean;
+}>(), {
+  lines: () => [],
+});
+const emit = defineEmits<{
+  pay: [number: string, total: number];
+}>();
+const note = defineModel<string>({ default: "" });
+
+const total = computed(() => props.lines.reduce((sum, line) => sum + line.amount, 0));
+</script>
+
+<template>
+  <h2>{{ number }} <span class="state">{{ paid ? "paid" : "due" }}</span></h2>
+  <p class="total">{{ total }}</p>
+  <input class="note" m-model="note">
+  <button class="pay" @click="emit('pay', number, total)">Pay</button>
+</template>
+```
+
+```html src/App.mana
+<script setup lang="ts">
+import { ref } from "@mana-js/mana";
+
+import Invoice from "./Invoice.mana";
+
+const note = ref("Net 30");
+const lines = [{ label: "Design", amount: 400 }, { label: "Build", amount: 600 }];
+
+function pay(number: string, total: number) {
+  note.value = `${number} paid: ${total}`;
+}
+</script>
+
+<template>
+  <Invoice number="INV-0012" :lines="lines" m-model="note" @pay="pay" />
+  <p class="note-text">{{ note }}</p>
+</template>
+```
+
+<!-- test
+assert.equal(text(".state"), "due");
+assert.equal(text(".total"), "1000");
+assert.equal(document.querySelector(".note").value, "Net 30");
+await click(".pay");
+assert.equal(text(".note-text"), "INV-0012 paid: 1000");
+assert.equal(document.querySelector(".note").value, "INV-0012 paid: 1000");
+-->
+
+`emit()` takes only the events the type lists, each with its arguments, and the props are typed as
+written, with a default (or a `boolean`, which is `false` when it isn't passed) always set. At runtime, a
+prop's type gives what it's checked against: `string` is `String`, `Line[]` is `Array`, `"a" | "b"` is
+`String`, an interface is `Object`, a class declared in a plain `<script>` is that class. A type Mana
+can't follow (an import, `any`, `keyof …`) isn't checked; so for a prop to be `false` when it isn't
+passed, write `boolean` itself, not an imported alias for it. The props' type can be written in place, or
+be a type or interface the file declares (with what it extends, `&`, and `Partial<>`), not an imported
+one; the same goes for the events' type, written as above or as call signatures,
+`{ (event: "pay", total: number): void }`. Types and interfaces at the top of `<script setup>` are moved to the module's top level,
+so the macros' types can name them.
+
+`defineModel()` takes a name for a model other than `m-model`'s own, `defineModel<number>("count")` for
+`m-model:count`, and options as a prop's: `{ required: true }`, `{ default: 0 }`. Outside `<script setup>`,
+`useModel(props, "count")` gives the same value.
 `useAttrs()` and `useSlots()` give what `setup()`'s second argument would, `attrs` and `slots`, and work in
 any `setup()`.
 

@@ -10,7 +10,8 @@ that needs only this part.
 ## What it exports
 
 `ref()`, `reactive()`, `readonly()`, `computed()`, `effect()`, `watch()` and `onWatcherCleanup()`, `batch()`,
-`untrack()`, `resource()`, and the `Signal`, `Computed`, `Effect`, `Scope`, `Ref` and `Resource` classes.
+`untrack()`, `resource()`, and the `Signal`, `Computed`, `WritableComputed`, `Effect`, `Scope`, `Ref` and
+`Resource` classes.
 
 What it exports at `./internal/…` is for Mana's other packages, isn't part of its API, and can change in any
 release.

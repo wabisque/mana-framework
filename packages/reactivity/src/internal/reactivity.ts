@@ -7,6 +7,7 @@ import {
   Ref,
   Resource,
   Signal,
+  WritableComputed,
 } from "#reactivity";
 import type {
   Disposable,
@@ -16,13 +17,21 @@ import type {
   WatchSource,
   WatchSourceValues,
   WatchStop,
+  WritableAccessors,
 } from "#reactivity";
 
 // The onCleanup() of the watch callback that's running, for onWatcherCleanup().
 let activeCleanup: WatchCleanup | null = null;
 
-export function computed<TValue>(getter: () => TValue) {
-  return new Computed(getter);
+// A value derived from others: `computed(() => …)`. With a getter and a setter, `computed({ get, set })`,
+// one that can be written too, its setter writing what it's derived from (F14).
+export function computed<TValue>(getter: () => TValue): Computed<TValue>;
+export function computed<TValue>(accessors: WritableAccessors<TValue>): WritableComputed<TValue>;
+export function computed<TValue>(source: (() => TValue) | WritableAccessors<TValue>) {
+  if(typeof source == "function")
+    return new Computed(source);
+
+  return new WritableComputed(() => source.get(), value => source.set(value));
 }
 
 export function effect(callback: () => void) {

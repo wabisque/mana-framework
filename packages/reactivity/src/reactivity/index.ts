@@ -7,6 +7,7 @@ export { default as Ref } from "#reactivity/Ref";
 export { default as Resource } from "#reactivity/Resource";
 export { default as Scope } from "#reactivity/Scope";
 export { default as Signal } from "#reactivity/Signal";
+export { default as WritableComputed } from "#reactivity/WritableComputed";
 
 // What readonly() hands out: the same shape, read-only all the way down. Functions stay as they are, and
 // Maps, Sets and arrays become their read-only kinds.
@@ -43,6 +44,12 @@ export interface ReactiveSource {
 
 // What watch() calls (R15): with the new value, the previous one (none on an immediate first call), and
 // onCleanup() to register what to undo before it's called again or when the watch stops.
+// What `computed({ get, set })` takes: how the value is read, and what writing it does.
+export interface WritableAccessors<TValue> {
+  get(): TValue;
+  set(value: TValue): void;
+}
+
 export type WatchCallback<TValue> = (value: TValue, oldValue: TValue | undefined, onCleanup: WatchCleanup) => void;
 
 export type WatchCleanup = (cleanup: () => void) => void;

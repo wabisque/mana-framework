@@ -84,3 +84,40 @@ The key's types check both ends: `emit(INVOICE_ISSUED, "42")` is a type error, a
 
 `useEvents()` throws when the app has no bus, or when it's called outside `setup()`, a store or a guard.
 Keep what it returns, and emit from handlers later, as above.
+
+### Events by name
+
+An event can also be just its name, with no key to define and share, which suits JavaScript:
+
+```js
+import { createEvents } from "@mana-js/mana";
+
+const events = createEvents();
+
+events.on("saved", (id) => console.log(`Saved ${id}`));
+events.emit("saved", 7); // logs Saved 7
+```
+
+In TypeScript, the names are typed by `ManaEvents`, which your app extends once, with what each event
+sends. A name it doesn't list is a type error, and so is the wrong arguments for one it does:
+
+```ts src/event-names.ts
+import { createEvents } from "@mana-js/mana";
+
+declare module "@mana-js/mana" {
+  interface ManaEvents {
+    paid: [invoice: number, amount: number];
+  }
+}
+
+const events = createEvents();
+
+events.on("paid", (invoice, amount) => console.log(`Invoice ${invoice}: ${amount.toFixed(2)}`));
+events.emit("paid", 12, 40); // logs Invoice 12: 40.00
+```
+
+<!-- test
+assert.deepEqual(logs, ["Invoice 12: 40.00"]);
+-->
+
+A name and a key are different events, even with the same name: pick one way for each event.

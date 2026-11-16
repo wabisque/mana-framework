@@ -94,7 +94,20 @@ The second read used the kept value. A computed value is lazy: changing `net` an
 stale, and it recalculated once, the next time it was read. Effects that read a computed value run again only if its result
 really changed.
 
-Computed values are read-only. To change something, change what they're computed from.
+A computed value is read-only, unless it's given a setter too, which says what writing it changes:
+
+```ts
+import { computed, ref } from "@mana-js/mana";
+
+const pence = ref(250);
+const pounds = computed({
+  get: () => pence.value / 100,
+  set: (value) => pence.value = Math.round(value * 100),
+});
+
+pounds.value = 3.5;
+console.log(pence.value); // logs 350
+```
 
 ## Effects
 

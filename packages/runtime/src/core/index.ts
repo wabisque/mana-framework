@@ -168,3 +168,11 @@ export interface InjectionKey<T> {
   readonly description: string;
   readonly values: WeakMap<Scope, T>;
 }
+
+// What provide() and inject() can take by name rather than by key, for TypeScript: an app adds to it,
+// `declare module "@mana-js/mana" { interface ManaInjections { theme: Ref<Theme> } }`, and a name it doesn't
+// list isn't accepted. JavaScript passes any name (C20).
+export interface ManaInjections {}
+
+// A name ManaInjections lists.
+export type InjectionName = keyof ManaInjections & string;

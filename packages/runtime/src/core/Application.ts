@@ -7,9 +7,11 @@ import type {
   ApplicationPlugin,
   Component,
   InjectionKey,
+  InjectionName,
+  ManaInjections,
 } from "#core";
 import { registerApp, unregisterApp } from "#internal/debug";
-import { provide } from "#internal/injection";
+import { provideValue } from "#internal/injection";
 import { ComponentEntity } from "#renderer";
 
 export default class Application {
@@ -53,8 +55,10 @@ export default class Application {
   }
 
   // Makes `value` available to every component in the app, through inject() (C6).
-  provide<T>(key: InjectionKey<T>, value: T) {
-    this.scope.run(() => provide(key, value));
+  provide<TName extends InjectionName>(key: TName, value: ManaInjections[TName]): this;
+  provide<T>(key: InjectionKey<T>, value: T): this;
+  provide(key: InjectionKey<unknown> | string, value: unknown) {
+    this.scope.run(() => provideValue(key, value));
 
     return this;
   }

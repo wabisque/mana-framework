@@ -9,9 +9,10 @@ that needs only this part.
 
 ## What it exports
 
-`createApp()`, `defineComponent()`, `provide()`, `inject()` and `injectionKey()`, `onMounted()`,
-`onUnmounted()`, `onActivated()` and `onDeactivated()`, `useTemplateRef()`, component registries, and the
-renderer's `Renderer`, `Evaluator` and entities.
+`createApp()`, `defineComponent()`, `provide()`, `inject()` and `injectionKey()` (by key or by name,
+typed by `ManaInjections`), `onMounted()`, `onUnmounted()`, `onActivated()` and `onDeactivated()`,
+`useTemplateRef()`, `useAttrs()`, `useSlots()` and `useModel()`, component registries, and the renderer's
+`Renderer`, `Evaluator` and entities.
 
 What it exports at `./internal/…` is for Mana's other packages, isn't part of its API, and can change in any
 release.

@@ -22,6 +22,15 @@ which the release workflow checks (see "Releasing" in the README).
   `Picker`), after the component's own `components` and before the app-wide ones.
 - A `.mana` file's module exports whatever else its script exports, beside the component.
 - The compiler's `CompiledFile` has `setup`, `bindings` and `lang`, the script part's language.
+- In `<script setup lang="ts">`, props and events by their types: `defineProps<{ … }>()`, with defaults in
+  `withDefaults()`, and `defineEmits<{ save: [id: number] }>()`, whose `emit()` types each event's
+  arguments. What a prop is checked against at runtime is worked out from its type.
+- `defineModel<T>()` in `<script setup>`, and `useModel(props, name)` anywhere: a two-way prop's value,
+  which can be written. `computed({ get, set })` makes a computed value that can be written
+  (`WritableComputed`), which a template can assign.
+- Events and injections by name: `bus.emit("saved", 7)`, `provide("theme", theme)`, `inject("theme")`,
+  typed in TypeScript by the `ManaEvents` and `ManaInjections` an app extends. Keys still work.
+- `useTemplateRef<HTMLInputElement>("field")`: a template ref typed by a type argument.
 
 ## [0.1.0] - not yet released
 

@@ -37,9 +37,11 @@ export function templateRefName(parameters: readonly TemplateParameter[], tag: s
 
 // The element (or a component's public instance) `ref="name"` marks in this component's template (C17),
 // for setup() to use without returning it: null until it's built and once it's gone, a list inside an
-// m-for row. Given a type, it's that type or null:
+// m-for row. Given a type, it's that type or null, checked as it's filled; given only a type argument, it's
+// typed so but not checked (F16):
 //   const field = useTemplateRef("field", HTMLInputElement);   // field.value?.focus()
-export function useTemplateRef(name: string): Computed<unknown>;
+//   const field = useTemplateRef<HTMLInputElement>("field");
+export function useTemplateRef<TValue = unknown>(name: string): Computed<TValue | null>;
 export function useTemplateRef<TValue extends object>(name: string, type: abstract new (...args: never[]) => TValue): Computed<TValue | null>;
 export function useTemplateRef(name: string, type?: abstract new (...args: never[]) => object) {
   if(!CURRENT) {

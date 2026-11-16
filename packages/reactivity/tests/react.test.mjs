@@ -80,3 +80,15 @@ check("isRef", isRef(ref(1)) && isRef(computed(() => 1)) && !isRef({ value: 1 })
   check("while signing in, the label changes", label.at(-1) == "Signing in…", JSON.stringify(label)); await run;
   check("wrong password: alert shown, label back", alert.at(-1) == "Wrong email or password." && label.at(-1) == "Sign in", JSON.stringify({ label, alert }));
   check("field error cleared", field.at(-1) == "(ok)", JSON.stringify(field)); }
+
+// ---------- A computed value that can be written (F14) ----------
+{
+  const { WritableComputed } = await import("@mana-js/reactivity");
+  const first = ref("Ama"), last = ref("Mensah");
+  const full = computed({ get: () => `${first.value} ${last.value}`, set: value => batch(() => { [first.value, last.value] = value.split(" "); }) });
+  const seen = [];
+  effect(() => seen.push(full.value));
+  full.value = "Kofi Boateng";
+  check("computed({ get, set }): reads as computed() does, and writing it calls its setter", first.value == "Kofi" && last.value == "Boateng" && full.value == "Kofi Boateng" && seen.join() == "Ama Mensah,Kofi Boateng", seen.join());
+  check("…a WritableComputed, which is a Computed too", full instanceof WritableComputed && isRef(full));
+}

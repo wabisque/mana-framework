@@ -1,0 +1,9 @@
+<script setup lang="ts">
+import Badge from "./Badge.mana";
+
+defineOptions({ components: { Badge: { template: "<u>local</u>" } } });
+// Badge here is the imported one, which defineOptions()'s local one is found before.
+void Badge;
+</script>
+
+<template><div class="overridden"><Badge text="imported" /><Shared /></div></template>

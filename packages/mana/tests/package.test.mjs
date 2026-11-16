@@ -10,7 +10,7 @@ const own = Object.keys(root).sort();
 const theirs = [...new Set(parts.flatMap(part => Object.keys(part)))].sort();
 check("the root: everything its packages export, and nothing else", own.join() == theirs.join(), `${own.length} against ${theirs.length}`);
 check("…each the package's own, not a copy", parts.every(part => Object.entries(part).every(([name, value]) => root[name] === value)));
-check("…the same 108 names as before the split", own.length == 108, String(own.length));
+check("…the 108 names from before the split, with useAttrs() and useSlots() (F11)", own.length == 110 && own.includes("useAttrs") && own.includes("useSlots"), String(own.length));
 
 const compiler = await import("@mana-js/compiler"), vite = await import("@mana-js/compiler/vite");
 const viaMana = await import("@mana-js/mana/compiler"), viteViaMana = await import("@mana-js/mana/vite");

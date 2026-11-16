@@ -101,7 +101,9 @@ export interface FileStyle extends SourceSpan {
 // A `.mana` file, read: its template (parsed and checked), its script if it has one, and its styles.
 export interface FileExtract extends SourceSpan {
   template: TemplateExtract;
+  // The plain `<script>`, and the `<script setup>` (F10): either, both or neither.
   script: FileScript | null;
+  setup: FileScript | null;
   styles: FileStyle[];
 }
 

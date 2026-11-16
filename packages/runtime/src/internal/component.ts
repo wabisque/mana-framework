@@ -14,6 +14,7 @@ import { untrack } from "@mana-js/reactivity/internal/tracking";
 import { DEVELOPMENT } from "@mana-js/shared/mode";
 import type { Component, ComponentBindings, ComponentProps, SetupContext } from "#core";
 import { propName } from "#internal/prop";
+import { withSetupContext } from "#internal/setup-context";
 import type {
   ComponentListener,
   ComponentUsage,
@@ -33,6 +34,20 @@ export function createComponentRegistry(components: Readonly<Record<string, Comp
       .entries(components)
       .map(([name, definition]) => [normaliseTag(name), definition] as const),
   );
+}
+
+// The components among a component's bindings (F11): a value named as a component is (`Picker`, which
+// `<Picker>` and `<picker>` find) that can be one, as what `<script setup>` imports is. Its local
+// components are looked up before these, and the app-wide ones after.
+export function bindingComponents(bindings: ComponentBindings) {
+  const components: Record<string, Component> = {};
+
+  for(const [name, value] of Object.entries(bindings)) {
+    if(/^[A-Z]/.test(name) && !isRef(value) && isComponentDefinition(value))
+      components[name] = value;
+  }
+
+  return components;
 }
 
 // Local components first, then app-wide ones.
@@ -233,7 +248,7 @@ export function componentSlots(usage: ComponentUsage | null, scope: RenderScope 
 // Runs setup(). TypeScript already requires an object, but a plain-JavaScript component could return
 // anything, so this checks at runtime too.
 export function runSetup(component: Component, props: ComponentProps, context: SetupContext): ComponentBindings {
-  const bindings = component.setup?.(props, context) ?? {};
+  const bindings = withSetupContext(context, () => component.setup?.(props, context)) ?? {};
 
   if(typeof bindings != "object" || bindings == null)
     throw new Error("setup() must return an object of bindings.");

@@ -10,10 +10,11 @@ import ParseError from "#parser/ParseError";
 import Stage from "#parser/Stage";
 
 // Where a `.mana` file's blocks are checked and gathered (F1): one `<template>`, which takes no
-// attributes; at most one `<script>`, TypeScript with `lang="ts"` or JavaScript without; any number of
-// `<style>`s, global, or `scoped` (F3). `<script setup>` waits for stage 3.
+// attributes; at most one `<script>` and one `<script setup>` (F10), TypeScript with `lang="ts"` or
+// JavaScript without, both in the same language; any number of `<style>`s, global, or `scoped` (F3).
 export default class FileStage extends Stage<FileExtract> {
   private script: FileScript | null;
+  private setup: FileScript | null;
   private readonly source;
   private readonly styles: FileStyle[];
   private template: TemplateExtract | null;
@@ -22,6 +23,7 @@ export default class FileStage extends Stage<FileExtract> {
     super();
 
     this.script = null;
+    this.setup = null;
     this.source = source;
     this.styles = [];
     this.template = null;
@@ -44,28 +46,41 @@ export default class FileStage extends Stage<FileExtract> {
   addScript(block: FileTextBlock<"script">) {
     this.guard("add a script to");
 
-    if(this.script)
-      throw new ParseError("A .mana file has at most one <script>", block.start);
-
     let lang: FileScript["lang"] = "js";
+    let setup = false;
 
     for(const attribute of block.attributes) {
       if(attribute.name == "lang" && attribute.value == "ts")
         lang = "ts";
       else if(attribute.name == "lang")
         throw new ParseError(`<script lang="${attribute.value ?? ""}"> isn't supported: use lang="ts", or leave lang out for JavaScript`, attribute.start);
+      else if(attribute.name == "setup" && attribute.value == null)
+        setup = true;
       else if(attribute.name == "setup")
-        throw new ParseError("<script setup> isn't supported yet: export the definition with defineComponent()", attribute.start);
+        throw new ParseError("setup takes no value", attribute.start);
       else
-        throw new ParseError(`<script> takes only lang="ts", not "${attribute.name}"`, attribute.start);
+        throw new ParseError(`<script> takes only lang="ts" and setup, not "${attribute.name}"`, attribute.start);
     }
 
-    this.script = {
+    if(setup ? this.setup : this.script)
+      throw new ParseError(`A .mana file has at most one <script${setup ? " setup" : ""}>`, block.start);
+
+    const other = setup ? this.script : this.setup;
+
+    if(other && other.lang != lang)
+      throw new ParseError("<script> and <script setup> are in one language: both lang=\"ts\", or neither", block.start);
+
+    const script = {
       lang,
       source: block.content.source,
       start: block.content.start,
       end: block.content.end,
     };
+
+    if(setup)
+      this.setup = script;
+    else
+      this.script = script;
   }
 
   addStyle(block: FileTextBlock<"style">) {
@@ -98,6 +113,7 @@ export default class FileStage extends Stage<FileExtract> {
     return {
       template: this.template,
       script: this.script,
+      setup: this.setup,
       styles: this.styles,
       source: this.source,
       start: 0,

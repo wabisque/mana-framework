@@ -10,12 +10,15 @@ import type {
 } from "#compiler";
 import { CompileError } from "#compiler";
 import { compile } from "#internal/compiler";
+import { scriptModule } from "#internal/setup";
 
-// What a `.mana` file's script is to TypeScript: the file with everything but its script blanked to spaces,
-// line breaks kept, so an offset in it is the same offset in the file; or, for a file with no script, a
-// component with nothing in it.
+// What a `.mana` file's script is to TypeScript: its module (scriptModule()), the file's text around it
+// blanked to spaces, line breaks kept, so an offset in a plain script is the same offset in the file, and
+// one in what a `<script setup>` becomes is placed back where it came from (`position`); or, for a file
+// with no script, a component with nothing in it.
 interface ScriptView {
   text: string;
+  position(offset: number): number;
   mistake: TypeCheckProblem | null;
 }
 
@@ -75,7 +78,7 @@ export function typeCheck(options: TypeCheckOptions): TypeCheckProblem[] {
     ];
 
     for(const diagnostic of diagnostics) {
-      const problem = placed(diagnostic, texts);
+      const problem = placed(diagnostic, texts, views);
       const key = `${problem.file}:${problem.line}:${problem.column}:${problem.code}:${problem.text}`;
 
       if(!seen.has(key)) {
@@ -110,13 +113,14 @@ function scriptView(file: string, root: string): ScriptView {
   const source = readFileSync(file, "utf8");
 
   try {
-    const { script } = compile(source, { file: relative(root, file) });
+    const module = scriptModule(compile(source, { file: relative(root, file) }), "offsets");
 
-    if(script?.lang == "js")
-      return { text: EMPTY_COMPONENT, mistake: null };
+    if(!module || module.lang == "js")
+      return { text: EMPTY_COMPONENT, position: () => 0, mistake: null };
 
     return {
-      text: script ? source.slice(0, script.start).replace(/[^\r\n]/g, " ") + script.source : EMPTY_COMPONENT,
+      text: module.code,
+      position: offset => module.position(offset),
       mistake: null,
     };
   } catch(error) {
@@ -125,6 +129,7 @@ function scriptView(file: string, root: string): ScriptView {
 
     return {
       text: EMPTY_COMPONENT,
+      position: () => 0,
       mistake: {
         file,
         line: error.line,
@@ -157,9 +162,10 @@ function withScripts(directory: string) {
 }
 
 // A diagnostic as a problem: at its line and column, in its `.mana` file if it's in one's script.
-function placed(diagnostic: Diagnostic, texts: Map<string, string>): TypeCheckProblem {
+function placed(diagnostic: Diagnostic, texts: Map<string, string>, views: ReadonlyMap<string, ScriptView | null>): TypeCheckProblem {
   const name = diagnostic.fileName ?? null;
   const file = name?.endsWith(".mana.ts") && existsSync(name.slice(0, -3)) ? name.slice(0, -3) : name;
+  const view = name != file && file != null ? views.get(file) : null;
   let text = file == null ? null : texts.get(file) ?? null;
 
   if(file != null && text == null && existsSync(file)) {
@@ -167,7 +173,7 @@ function placed(diagnostic: Diagnostic, texts: Map<string, string>): TypeCheckPr
     texts.set(file, text);
   }
 
-  const point = text == null ? null : lineAndColumn(text, diagnostic.pos);
+  const point = text == null ? null : lineAndColumn(text, view ? view.position(diagnostic.pos) : diagnostic.pos);
 
   return {
     file,

@@ -68,10 +68,119 @@ assert.equal(greeting.querySelector(".initial").hasAttribute(mark), true);
   component's elements.
 
 Blocks can come in any order, with only whitespace and HTML comments between them. A comment at the top is
-a good place to say what the component is for. (`<script setup>` isn't supported.)
+a good place to say what the component is for. The script can also be written as `setup()`'s body:
+[`<script setup>`](#script-setup), below.
 
 The samples in this guide show `.mana` files highlighted as HTML. In VS Code, Mana's own extension
 highlights them properly (see [Editors](#editors)).
+
+## `<script setup>`
+
+With `<script setup>`, the script is `setup()`'s body, run for each instance, and everything it declares
+or imports at its top level is the template's: no `return`, and no `components` list for what it imports.
+
+```html src/Counter.mana
+<script setup lang="ts">
+import { computed, ref } from "@mana-js/mana";
+
+const props = defineProps({
+  step: { type: Number, default: 1 },
+});
+const emit = defineEmits(["reached"]);
+
+const count = ref(0);
+const label = computed(() => `${count.value} (+${props.step})`);
+
+function add() {
+  count.value += props.step;
+
+  if(count.value >= 10)
+    emit("reached", count.value);
+}
+</script>
+
+<template>
+  <button class="counter" @click="add">{{ label }}</button>
+</template>
+```
+
+```html src/App.mana
+<script setup lang="ts">
+import { ref } from "@mana-js/mana";
+
+import Counter from "./Counter.mana";
+
+const reached = ref(0);
+</script>
+
+<template>
+  <Counter :step="5" @reached="reached = $event" />
+  <p class="reached">{{ reached ? `Reached ${reached}` : "Not yet" }}</p>
+</template>
+```
+
+<!-- test
+assert.equal(text(".counter"), "0 (+5)");
+await click(".counter");
+assert.equal(text(".reached"), "Not yet");
+await click(".counter");
+assert.equal(text(".counter"), "10 (+5)");
+assert.equal(text(".reached"), "Reached 10");
+-->
+
+What would be `defineComponent()`'s options are declared with **macros**, which the compiler replaces, so
+they're never imported:
+
+- **`defineProps({ … })`** declares the props, written as `props` is (so `type`, `required`, `default`,
+  `model`, `validator` and `items` all work), and gives the props object, typed from it. The template
+  reads them by name too. Props declared only as a TypeScript type (`defineProps<{ … }>()`) aren't
+  supported.
+- **`defineEmits([ … ])`** declares the events, and gives `emit()`, which takes only those.
+- **`defineExpose({ … })`** chooses what a `ref` on the component's tag sees, as `expose()` does.
+- **`defineOptions({ … })`** gives the rest: `name`, `inheritAttrs`, `components`.
+
+Each is called once, at the script's top level, with what's known before the component runs: literals,
+and what's imported or declared in a plain `<script>` (below), not the setup's own variables.
+`useAttrs()` and `useSlots()` give what `setup()`'s second argument would, `attrs` and `slots`, and work in
+any `setup()`.
+
+A component used in the template is found by its tag among the component's own `components` first, then
+among what the script declares and imports (`<Counter>` or `<counter>` for `Counter`), then app-wide.
+
+### Beside a plain `<script>`
+
+A file can have a plain `<script>` too, for what runs once, when the file is loaded, rather than for each
+instance: types, constants, helpers, and named exports, which `import { … } from "./File.mana"` reaches.
+What it declares reaches the template as well. Both scripts are in the same language; the plain one can't
+`export default` (the component is the setup's), and the setup can't export at all.
+
+```html src/Sizes.mana
+<script lang="ts">
+export const SIZES = ["small", "medium", "large"];
+
+const label = (size: string) => size.toUpperCase();
+</script>
+
+<script setup lang="ts">
+import { ref } from "@mana-js/mana";
+
+const size = ref(SIZES[1]);
+</script>
+
+<template>
+  <select class="size" m-model="size">
+    <option m-for="option in SIZES" :key="option" :value="option">{{ label(option) }}</option>
+  </select>
+</template>
+```
+
+<!-- test
+assert.equal(document.querySelector(".size").value, "medium");
+assert.equal(text(".size option"), "SMALL");
+-->
+
+`await` at the top of `<script setup>` isn't supported: `setup()` returns what the template uses straight
+away. Load data with [`resource()`](03-reactivity.md) instead.
 
 ## Scoped styles
 

@@ -13,28 +13,35 @@ const shown = problems => problems.map(problem => formatProblem(problem, fixture
 const run = (...args) => spawnSync(process.execPath, [command, ...args], { cwd: fixtures, encoding: "utf8" });
 
 // ---------- A project without problems ----------
-check("a clean project: nothing to report, a script's component, a template's alone and a JavaScript one's", typeCheck({ project: `${fixtures}clean/tsconfig.json` }).length == 0, shown(typeCheck({ project: `${fixtures}clean/tsconfig.json` })).join(" | "));
+check("a clean project: nothing to report, a script's component, a template's alone, a JavaScript one's, and a <script setup> with a plain <script>, used by its tag only and by its named export", typeCheck({ project: `${fixtures}clean/tsconfig.json` }).length == 0, shown(typeCheck({ project: `${fixtures}clean/tsconfig.json` })).join(" | "));
 
 // ---------- A project with them ----------
 const problems = typeCheck({ project: `${fixtures}errors/tsconfig.json` });
 check("each problem in its .mana file, at the line and column it's on there; a template's mistake too", shown(problems).join("\n") == [
   "errors/src/Bad.mana(7,7): error TS2322: Type 'string' is not assignable to type 'number'.",
   "errors/src/Broken.mana(3,10): error MANA: Expected </p> but found </b>.",
+  "errors/src/SetupBad.mana(8,17): error TS2552: Cannot find name 'Numbr'. Did you mean 'Number'?",
+  "errors/src/SetupBad.mana(11,7): error TS2322: Type 'string' is not assignable to type 'number'.",
+  "errors/src/SetupBad.mana(13,6): error TS2345: Argument of type '\"open\"' is not assignable to parameter of type '\"close\"'.",
   "errors/src/use.ts(3,14): error TS2322: Type 'string | number' is not assignable to type 'string'.",
 ].join("\n"), shown(problems).join("\n"));
 check("…a script's props typed where it's used: Card's count is a number, not just a Component's", problems.some(problem => problem.file?.endsWith("use.ts") && problem.text.includes("'string | number'")));
+check("…a <script setup>'s mistakes where they are in it: its props' declaration, its body, and its emit() typed by defineEmits()", problems.filter(problem => problem.file?.endsWith("SetupBad.mana")).map(problem => `${problem.line},${problem.column}`).join(" ") == "8,17 11,7 13,6");
 check("…a file nothing imports is checked too", problems.some(problem => problem.file?.endsWith("Bad.mana")));
 check("…as data: the file, line, column, code and category", JSON.stringify(Object.keys(problems[0]).sort()) == '["category","code","column","file","line","text"]' && problems[0].file == `${fixtures}errors/src/Bad.mana` && problems[0].category == "error");
-check("nothing is written: TypeScript reads the scripts through the API", readdirSync(`${fixtures}errors/src`).sort().join() == "Bad.mana,Broken.mana,Card.mana,Logo.mana,use.ts");
+check("nothing is written: TypeScript reads the scripts through the API", readdirSync(`${fixtures}errors/src`).sort().join() == "Bad.mana,Broken.mana,Card.mana,Logo.mana,SetupBad.mana,use.ts");
 
 // ---------- The command ----------
 let result = run("-p", "errors/tsconfig.json");
 check("mana-tsc -p: tsc's format, its summary, and exit code 1", result.status == 1 && result.stdout == [
   "errors/src/Bad.mana(7,7): error TS2322: Type 'string' is not assignable to type 'number'.",
   "errors/src/Broken.mana(3,10): error MANA: Expected </p> but found </b>.",
+  "errors/src/SetupBad.mana(8,17): error TS2552: Cannot find name 'Numbr'. Did you mean 'Number'?",
+  "errors/src/SetupBad.mana(11,7): error TS2322: Type 'string' is not assignable to type 'number'.",
+  "errors/src/SetupBad.mana(13,6): error TS2345: Argument of type '\"open\"' is not assignable to parameter of type '\"close\"'.",
   "errors/src/use.ts(3,14): error TS2322: Type 'string | number' is not assignable to type 'string'.",
   "",
-  "Found 3 errors in 3 files.",
+  "Found 6 errors in 4 files.",
   "",
 ].join("\n"), result.stdout + result.stderr);
 result = run("--project", "clean/tsconfig.json");

@@ -65,8 +65,8 @@ check("two templates", message("<template><p></p></template>\n<template><i></i><
 check("two scripts", message("<template><p></p></template>\n<script></script>\n<script></script>") == "src/Card.mana:3:1: A .mana file has at most one <script>.");
 check("a template's attribute", message("<template lang=\"pug\"><p></p></template>") == "src/Card.mana:1:11: <template> takes no attributes.", message("<template lang=\"pug\"><p></p></template>"));
 check("a script's language", message("<template><p></p></template><script lang=\"coffee\"></script>") == "src/Card.mana:1:37: <script lang=\"coffee\"> isn't supported: use lang=\"ts\", or leave lang out for JavaScript.", message("<template><p></p></template><script lang=\"coffee\"></script>"));
-check("<script setup>, which waits for stage 3", message("<template><p></p></template>\n<script setup lang=\"ts\"></script>") == "src/Card.mana:2:9: <script setup> isn't supported yet: export the definition with defineComponent().");
-check("a script's other attribute", message("<template><p></p></template><script async></script>") == "src/Card.mana:1:37: <script> takes only lang=\"ts\", not \"async\".");
+check("<script setup> with a value", message("<template><p></p></template>\n<script setup=\"yes\" lang=\"ts\"></script>") == "src/Card.mana:2:9: setup takes no value.", message("<template><p></p></template>\n<script setup=\"yes\" lang=\"ts\"></script>"));
+check("a script's other attribute", message("<template><p></p></template><script async></script>") == "src/Card.mana:1:37: <script> takes only lang=\"ts\" and setup, not \"async\".");
 check("a style's language, or a value on scoped", message("<template><p></p></template><style lang=\"scss\"></style>") == "src/Card.mana:1:36: <style> takes only scoped, not \"lang\"." && message("<template><p></p></template><style scoped=\"yes\"></style>") == "src/Card.mana:1:36: scoped takes no value.", message("<template><p></p></template><style lang=\"scss\"></style>"));
 check("values are quoted, as in templates", message("<template><p></p></template><script lang=ts></script>") == "src/Card.mana:1:42: Values must be quoted.", message("<template><p></p></template><script lang=ts></script>"));
 check("anything between blocks but space and comments", message("<template><p></p></template>\nstray text") == "src/Card.mana:2:1: Expected a <template>, <script> or <style> block." && message("<div></div>") == "src/Card.mana:1:1: Expected a <template>, <script> or <style> block.");
@@ -75,8 +75,9 @@ check("an unclosed comment", message("<!-- note\n<template></template>") == "src
 
 // ---------- Modules, for Vite and Node (F5, F9) ----------
 const { componentModule, filePart, partSource } = await import("@mana-js/compiler");
-check("a file's module: its script's definition, with its template and mark; its styles imported by name", componentModule(compiled) == [
+check("a file's module: its script's definition, with its template and mark, and what else it exports; its styles imported by name", componentModule(compiled) == [
   'import definition from "./Card.mana?mana&type=script&lang.ts";',
+  'export * from "./Card.mana?mana&type=script&lang.ts";',
   'import "./Card.mana?mana&type=style&index=0&lang.css";',
   'import "./Card.mana?mana&type=style&index=1&lang.css";',
   "",

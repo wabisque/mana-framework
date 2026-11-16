@@ -8,3 +8,7 @@ export const page = {
 };
 
 export const title: string = Card.props?.title.default ?? "";
+
+import Setup, { SIZES } from "./Setup.mana";
+
+export const setupTitle: string | undefined = Setup.props?.title.type === String ? SIZES[0] : undefined;

@@ -393,7 +393,7 @@ assert.equal(card.outerHTML.replace(/\s+</g, "<").replace(/>\s+/g, ">"), '<secti
 
 A component with several root elements passes nothing on, and warns if anything was given. To choose
 where things go, set `inheritAttrs: false` and bind `$attrs` (or `attrs` from `setup()`'s second
-argument) yourself: `<input m-bind="$attrs">`.
+argument, or `useAttrs()`) yourself: `<input m-bind="$attrs">`.
 
 ## Slots
 
@@ -446,8 +446,8 @@ assert.equal(empty.querySelector("footer"), null);
 -->
 
 Slot content is built in the template that wrote it, so it uses that template's state, not the
-component's. `$slots` in a template (and `slots` in `setup()`'s second argument) says which slots were
-given content.
+component's. `$slots` in a template (and `slots` in `setup()`'s second argument, or `useSlots()`) says
+which slots were given content.
 
 ### Scoped slots
 

@@ -11,6 +11,18 @@ which the release workflow checks (see "Releasing" in the README).
 
 ## [Unreleased]
 
+### Added
+
+- `<script setup>` in `.mana` files: the script is `setup()`'s body, and everything it declares or imports
+  at its top level is the template's. `defineProps()`, `defineEmits()`, `defineExpose()` and
+  `defineOptions()` declare what `defineComponent()`'s options would. A plain `<script>` can sit beside it,
+  for what runs once and what the file exports. `mana-tsc` checks it, its mistakes placed where they are.
+- `useAttrs()` and `useSlots()`, for what `setup()`'s second argument gives, in any `setup()`.
+- A component used in a template is found among `setup()`'s bindings too (`<Picker>` for an imported
+  `Picker`), after the component's own `components` and before the app-wide ones.
+- A `.mana` file's module exports whatever else its script exports, beside the component.
+- The compiler's `CompiledFile` has `setup`, `bindings` and `lang`, the script part's language.
+
 ## [0.1.0] - not yet released
 
 The first release.

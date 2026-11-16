@@ -19,6 +19,7 @@
   "scripts": {
     "prebuild": "node --eval \"const { readdirSync, rmSync } = require('node:fs'); for(const name of readdirSync('packages')) for(const path of ['build', 'dist', 'tsconfig.tsbuildinfo', 'tsconfig.node.tsbuildinfo']) rmSync('packages/' + name + '/' + path, { recursive: true, force: true })\"",
     "build": "npm run build --workspace @mana-js/mana",
+    "postbuild": "node --eval \"const { chmodSync, existsSync } = require('node:fs'); for(const name of ['compiler', 'mana']) if(existsSync('packages/' + name + '/build/bin/mana-tsc.js')) chmodSync('packages/' + name + '/build/bin/mana-tsc.js', 0o755)\"",
     "dev": "tsc -b --watch",
     "pretest": "npm run build",
     "test": "node --test \"packages/*/tests/**/*.test.mjs\"",

@@ -20,8 +20,15 @@ export interface CompiledFile {
   mark: string | null;
   // The template's text, checked where it is in the file and shipped as it's written (F2).
   template: string;
-  // The script, as written, if the file has one.
+  // The plain `<script>`, as written, if the file has one.
   script: FileScript | null;
+  // The `<script setup>`, as written, if the file has one (F10).
+  setup: FileScript | null;
+  // The language of the script part (partSource()), which both scripts share: null without a script.
+  lang: FileScript["lang"] | null;
+  // With a `<script setup>`, what its template can use: the names both scripts declare and import at their
+  // top level, values only. Null without one, when it's what setup() returns.
+  bindings: readonly string[] | null;
   // Each style's CSS, in order: a scoped one rewritten to reach only the component's elements (F3).
   styles: string[];
   // The file as read: each block, and where it is.

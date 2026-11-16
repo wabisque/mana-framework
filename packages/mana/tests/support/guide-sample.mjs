@@ -60,7 +60,7 @@ registerHooks({
       return { format: "module", source: componentModule(compiled), shortCircuit: true };
 
     return {
-      format: part.type == "script" && compiled.script?.lang == "ts" ? "module-typescript" : "module",
+      format: part.type == "script" && compiled.lang == "ts" ? "module-typescript" : "module",
       source: part.type == "style" ? "" : partSource(compiled, part) ?? "",
       shortCircuit: true,
     };

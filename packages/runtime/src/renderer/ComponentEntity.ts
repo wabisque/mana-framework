@@ -4,6 +4,7 @@ import { currentScope, untrack, within } from "@mana-js/reactivity/internal/trac
 import { DEVELOPMENT } from "@mana-js/shared/mode";
 import type { Component, ComponentBindings, ComponentProps } from "#core";
 import {
+  bindingComponents,
   componentAttrs,
   componentEvents,
   componentListeners,
@@ -134,7 +135,7 @@ export default class ComponentEntity extends TagEntity {
     this.bindings = untrack(() => this.scope.run(() => collectHooks(this.hooks, () => collectTemplateRefs(this.refs, () => runSetup(definition, this.props, { attrs, emit, expose, slots: given })))));
     this.refs.adopt(this.bindings);
     this.children = untrack(() => this.scope.run(() => Renderer.root(template ?? "", {
-      components: createComponentRegistry(definition.components),
+      components: createComponentRegistry({ ...bindingComponents(this.bindings), ...definition.components }),
       environment: new Environment(this.bindings, {
         props: this.props,
         locals: new Map<string, unknown>([["$attrs", attrs], ["$emit", emit], ["$slots", given]]),

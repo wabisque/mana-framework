@@ -94,6 +94,8 @@ function sameButStyles(before: CompiledFile, after: CompiledFile) {
     && before.mark == after.mark
     && before.script?.source == after.script?.source
     && before.script?.lang == after.script?.lang
+    && before.setup?.source == after.setup?.source
+    && before.setup?.lang == after.setup?.lang
     && before.styles.length == after.styles.length;
 }
 

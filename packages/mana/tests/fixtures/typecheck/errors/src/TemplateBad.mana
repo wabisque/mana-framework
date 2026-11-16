@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import { computed, ref } from "@mana-js/mana";
+import Card from "./Card.mana";
+import Need from "./Need.mana";
+
+const items = ref([{ name: "a" }]);
+const total = computed(() => items.value.length);
+
+function takes(label: string) {
+  return label;
+}
+</script>
+
+<template>
+  <p>{{ missing }}</p>
+  <Card :count="'three'" />
+  <Need />
+  <Nope />
+  <Need title="x" @pick="takes" />
+  <input m-model="total">
+  <li m-for="item in items">{{ item.nme }}</li>
+  <button @click="takes($event.key)">{{ total }}</button>
+</template>

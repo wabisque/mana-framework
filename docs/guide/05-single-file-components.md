@@ -316,8 +316,56 @@ and exits with 2.
 Add `"@mana-js/mana/client"` to `types` in `tsconfig.json`, so other tools (and your editor) know what a
 `.mana` import is.
 
-It checks scripts, not templates. A template expression that names something `setup()` doesn't return is
-found when the page runs: Mana warns about an unknown name in the console.
+### Templates
+
+In a file whose script is TypeScript (a `<script setup lang="ts">`, or a `<script lang="ts">` exporting
+`defineComponent()`), and in a file that's only a template, `mana-tsc` checks the template too:
+
+- every name an expression uses: what `setup()` returns (refs and computed values unwrapped), the props,
+  `$attrs`, `$emit` and `$slots`, and the globals a template has;
+- `m-for`'s aliases, typed by what they iterate: an array's items, a number's counts, an object's values
+  and keys, a `Map`'s entries;
+- `m-model`'s target, which must be something the template can write (a ref, a writable computed, a
+  model, a reactive's property; not a computed value or a prop);
+- a component's tag: one the file doesn't import, register in `components` or have registered app-wide
+  is an error (a tag an element goes by, such as `<Button>`, or a custom element's, such as `<date-picker>`,
+  isn't);
+- its props: each bound value against the prop's type, and the required ones given;
+- its events: a function gets what the event's typed arguments say, and statements get the first as
+  `$event`; an element's listener gets the DOM event (`@keydown` a `KeyboardEvent`), whose `target` is the
+  element on an `<input>`, `<select>` or `<textarea>` (`$event.target.value` needs no cast).
+
+What an `m-if` checks narrows what's inside it, its listeners' statements included: in
+`<p m-if="user"><button @click="greet(user.name)">`, `user` isn't null.
+
+```html Total.mana
+<script setup lang="ts">
+defineProps<{ amount: number }>();
+</script>
+
+<template><p>{{ amount.toFixed(2) }}</p></template>
+```
+
+`<Total amount="3" />` is reported (a plain attribute passes the string `"3"`), as is `<Total />`, and
+`{{ amout }}` in its own template.
+
+Components registered app-wide with `app.component()` aren't known to TypeScript. Declare them, as the
+router declares `RouterLink` and `RouterView`:
+
+```ts
+import type Badge from "./Badge.mana";
+
+declare module "@mana-js/mana" {
+  interface ManaComponents {
+    Badge: typeof Badge;
+  }
+}
+```
+
+Some things aren't checked yet: an element's attributes, a slot's props (`any` in the content that fills
+it), and the arguments of events a component declares by name only (`emits: ["rated"]`, `any`). A file with
+a plain JavaScript `<script>` isn't checked. What the check misses, Mana still warns about when the page
+runs.
 
 ## The compiler
 

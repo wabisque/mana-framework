@@ -31,6 +31,12 @@ which the release workflow checks (see "Releasing" in the README).
 - Events and injections by name: `bus.emit("saved", 7)`, `provide("theme", theme)`, `inject("theme")`,
   typed in TypeScript by the `ManaEvents` and `ManaInjections` an app extends. Keys still work.
 - `useTemplateRef<HTMLInputElement>("field")`: a template ref typed by a type argument.
+- `mana-tsc` checks templates: the names their expressions use, `m-for`'s aliases, `m-model`'s target, a
+  component's tag, props and events, and elements' DOM events, against the component's types, in files with
+  a TypeScript script and template-only ones. A tag nothing registers is an error; declare what an app
+  registers with `app.component()` in `ManaComponents`.
+- Types for template tooling: `TemplateContext`, `ComponentTemplateContext`, `ComponentInputProps`,
+  `ComponentEventArgs`, `ElementEventOf` and `ManaComponents`.
 
 ## [0.1.0] - not yet released
 

@@ -1,4 +1,4 @@
-import type { Scope } from "@mana-js/reactivity";
+import type { Computed, Scope, Signal, WritableComputed } from "@mana-js/reactivity";
 import type Application from "#core/Application";
 import type { Entity } from "#renderer";
 
@@ -58,10 +58,18 @@ export interface Component {
 
 // What defineComponent() hands back: a component whose setup() is typed with the props it declares, and
 // whose emit() only takes the events it declares.
-export interface DefinedComponent<TProps extends ComponentPropDefinitionMap, TEvents extends readonly string[]> extends Omit<Component, "emits" | "props" | "setup"> {
+export interface DefinedComponent<
+  TProps extends ComponentPropDefinitionMap,
+  TEvents extends readonly string[],
+  TBindings extends ComponentBindings = ComponentBindings,
+  TComponents extends Readonly<Record<string, Component>> = Readonly<Record<string, Component>>,
+> extends Omit<Component, "components" | "emits" | "props" | "setup"> {
+  // Its components, by the names its tags use, each kept as it's written, for a template's checks (F17).
+  components?: TComponents;
   emits?: TEvents;
   props?: TProps;
-  setup?(props: PropsOf<TProps>, context: SetupContext<TEvents[number]>): ComponentBindings;
+  // What it returns is kept as it's written, so a template's checks know each binding's type (F17).
+  setup?(props: PropsOf<TProps>, context: SetupContext<TEvents[number]>): TBindings;
 }
 
 // What setup() gets besides its props. The template has them too, as `$attrs`, `$emit` and `$slots`.
@@ -176,3 +184,82 @@ export interface ManaInjections {}
 
 // A name ManaInjections lists.
 export type InjectionName = keyof ManaInjections & string;
+
+/* ---------- What templates are checked against (F17) ---------- */
+
+// The app's own components by name, for checking templates: an app adds to it what it registers with
+// app.component(), `declare module "@mana-js/mana" { interface ManaComponents { Card: typeof Card } }`, as
+// the router adds RouterLink and RouterView. A tag that's neither imported, nor in `components`, nor here is
+// an error.
+export interface ManaComponents {}
+
+// The props a parent passes, as a definition declares them: those it marks `required` must be passed, the
+// rest may be.
+export type InputPropsOf<TDefinitions extends ComponentPropDefinitionMap> =
+  { [TKey in keyof TDefinitions as TDefinitions[TKey] extends { required: true } ? TKey : never]: PropValue<TDefinitions[TKey]> }
+  & { [TKey in keyof TDefinitions as TDefinitions[TKey] extends { required: true } ? never : TKey]?: PropValue<TDefinitions[TKey]> | undefined };
+
+// What `mana-tsc` sees of a `<script setup>` component besides its definition: its props as a parent passes
+// them, and its events' arguments, by type.
+export interface ComponentTypes {
+  readonly props: object;
+  readonly events: object;
+}
+
+// The props a component takes from a parent: by its types, or as its definition declares them.
+export type ComponentInputProps<TComponent> = TComponent extends { readonly __mana: { readonly props: infer IProps } }
+  ? IProps
+  : TComponent extends { readonly props?: infer IDefinitions }
+    ? IDefinitions extends ComponentPropDefinitionMap ? InputPropsOf<IDefinitions> : object
+    : object;
+
+// What a listener for `TEvent` on a component's tag is called with: an event it declares, with its arguments
+// when they're typed (`any` when only their names are, as nothing says what they carry); otherwise the DOM
+// event of that name, since the listener passes on to its root (C10).
+export type ComponentEventArgs<TComponent, TEvent extends string> = TEvent extends ComponentEventNames<TComponent>
+  ? TComponent extends { readonly __mana: { readonly events: infer IEvents } }
+    ? TEvent extends keyof IEvents ? IEvents[TEvent] extends readonly unknown[] ? IEvents[TEvent] : any[] : any[]
+    : any[]
+  : [event: ElementEventOf<TEvent>];
+
+type ComponentEventNames<TComponent> = TComponent extends { readonly emits?: infer INames }
+  ? INames extends readonly (infer IName)[] ? IName & string : never
+  : never;
+
+// The DOM event an element gives a listener for `TEvent`. On a tag TypeScript knows, its element is the
+// event's `currentTarget`, and its `target` too where nothing inside it can be (an <input>, <select> or
+// <textarea>), so `$event.target.value` needs no cast there.
+export type ElementEventOf<TEvent extends string, TTag extends string = string> =
+  (TEvent extends keyof HTMLElementEventMap ? HTMLElementEventMap[TEvent] : Event) & ElementTargets<TTag>;
+
+type ElementTargets<TTag extends string> = TTag extends keyof HTMLElementTagNameMap
+  ? { readonly currentTarget: HTMLElementTagNameMap[TTag] } & (TTag extends "input" | "select" | "textarea" ? { readonly target: HTMLElementTagNameMap[TTag] } : unknown)
+  : unknown;
+
+// A binding as a template reads it: a ref or a computed value unwrapped.
+export type TemplateValue<TBinding> = TBinding extends Signal<infer IValue> ? IValue : TBinding extends Computed<infer IValue> ? IValue : TBinding;
+
+type IsAssignable<TBinding> = TBinding extends Signal<unknown> ? true : TBinding extends WritableComputed<unknown> ? true : false;
+
+// What a template's expressions can use: setup()'s bindings, refs unwrapped and, as at runtime, assignable
+// only when they're refs; the props it doesn't shadow, writable only when they're models; and `$attrs`,
+// `$emit` and `$slots`.
+export type TemplateContext<TBindings, TProps, TContext extends { emit: unknown }> =
+  { -readonly [TKey in keyof TBindings as IsAssignable<TBindings[TKey]> extends true ? TKey : never]: TemplateValue<TBindings[TKey]> }
+  & { readonly [TKey in keyof TBindings as IsAssignable<TBindings[TKey]> extends true ? never : TKey]: TemplateValue<TBindings[TKey]> }
+  & Omit<TProps, keyof TBindings>
+  & {
+    readonly $attrs: Readonly<Record<string, unknown>>;
+    readonly $emit: TContext["emit"];
+    readonly $slots: ComponentSlots;
+  };
+
+// A component's template context, from its definition: its setup()'s bindings (none when it has no setup()) and
+// its props.
+export type ComponentTemplateContext<TComponent> = "setup" extends keyof TComponent
+  ? TComponent extends { setup?(props: infer IProps, context: infer IContext): infer IBindings }
+    ? TemplateContext<string extends keyof IBindings ? object : IBindings, IProps, IContext extends { emit: unknown } ? IContext : SetupContext>
+    : TemplateContext<object, object, SetupContext>
+  : TComponent extends { readonly props?: infer IDefinitions }
+    ? TemplateContext<object, IDefinitions extends ComponentPropDefinitionMap ? PropsOf<IDefinitions> : object, SetupContext>
+    : TemplateContext<object, object, SetupContext>;

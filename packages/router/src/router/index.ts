@@ -1,8 +1,19 @@
 
 import type { Component } from "@mana-js/runtime";
+import type RouterLink from "#router/RouterLink";
+import type RouterView from "#router/RouterView";
 export { default as Router } from "#router/Router";
 export { default as RouterLink } from "#router/RouterLink";
 export { default as RouterView } from "#router/RouterView";
+
+// RouterLink and RouterView are the app's, wherever the router's installed, so templates' checks know them
+// by name (F17).
+declare module "@mana-js/runtime" {
+  interface ManaComponents {
+    RouterLink: typeof RouterLink;
+    RouterView: typeof RouterView;
+  }
+}
 
 // One route (C5): a path and the component shown there. The component can be loaded only when it's first
 // needed (C13): `component: () => import("@/views/Accounts")` (a module whose default export is the

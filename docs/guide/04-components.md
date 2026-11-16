@@ -152,8 +152,9 @@ warned(/The prop "amount" expects Number, but got the string "3"/);
 assert.equal(text(), "120 3");
 -->
 
-A plain attribute passes text: `amount="3"` is the string `"3"`. To pass a number, a boolean, an object
-or anything from `setup()`, bind it: `:amount="3"`. Write props in kebab-case or camelCase on the tag;
+A plain attribute passes text: `amount="3"` is the string `"3"`, and in TypeScript `mana-tsc` reports it as
+well (see [type checking](05-single-file-components.md#type-checking)). To pass a number, a boolean, an
+object or anything from `setup()`, bind it: `:amount="3"`. Write props in kebab-case or camelCase on the tag;
 `:due-date` passes `dueDate`.
 
 ### Typing objects and arrays
@@ -234,7 +235,8 @@ assert.equal(first.textContent.replace(/\s+/g, ""), "Design400Build600Total1000"
 assert.equal(second.querySelectorAll("tr").length, 2);
 -->
 
-A value the check turns down warns and is passed anyway, like a wrong type.
+A value the check turns down warns and is passed anyway, like a wrong type. With a guard's type, `mana-tsc`
+reports the second table's line before it runs.
 
 ## Events
 
@@ -676,10 +678,9 @@ import Clock from "./Clock.mana";
 
 export default defineComponent({
   setup() {
-    return {
-      tabs: { Badge, Clock },
-      current: ref("Badge"),
-    };
+    const tabs = { Badge, Clock };
+
+    return { tabs, current: ref<keyof typeof tabs>("Badge") };
   },
 });
 </script>
@@ -711,10 +712,9 @@ import Panels from "./Panels.mana";
 
 export default defineComponent({
   setup() {
-    return {
-      tabs: { Order, Panels },
-      current: ref("Order"),
-    };
+    const tabs = { Order, Panels };
+
+    return { tabs, current: ref<keyof typeof tabs>("Order") };
   },
 });
 </script>

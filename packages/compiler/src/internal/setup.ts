@@ -1,8 +1,10 @@
 import type { FileScript } from "@mana-js/parser";
 import { ParseError } from "@mana-js/parser";
 import type { CompiledFile } from "#compiler";
+import ModuleBuilder from "#compiler/ModuleBuilder";
 import type { MacroCall, ScanSpan, TopLevel } from "#internal/scan";
 import { scanTopLevel, tokenize } from "#internal/scan";
+import { templateChecks, templateHelpers } from "#internal/template-check";
 import type { PropOfType, ScopedType, TypeScope, TypeText } from "#internal/types";
 import { eventsOfType, propsOfType, runtimeTypes, typeTokens } from "#internal/types";
 
@@ -214,33 +216,6 @@ function objectKeys(object: TypeText, fail: Fail): string[] {
   return keys;
 }
 
-// Builds a module from pieces, each either the file's own text, from where it was, or text of its own.
-class ModuleBuilder {
-  code = "";
-  private readonly pieces: { generated: number; source: number | null; length: number }[] = [];
-
-  copy(text: string, source: number) {
-    this.pieces.push({ generated: this.code.length, source, length: text.length });
-    this.code += text;
-  }
-
-  add(text: string) {
-    this.pieces.push({ generated: this.code.length, source: null, length: text.length });
-    this.code += text;
-  }
-
-  // An offset in the module as one in the file: in copied text, where it was copied from; in text of its
-  // own, where the next copied text starts.
-  position(offset: number) {
-    for(const piece of this.pieces) {
-      if(piece.source != null && offset < piece.generated + piece.length)
-        return piece.source + Math.max(0, offset - piece.generated);
-    }
-
-    return this.pieces.findLast(piece => piece.source != null)?.source ?? 0;
-  }
-}
-
 // The script part of a compiled file, as its module: a plain script as it is, after the file's text
 // before it, blanked; a `<script setup>` turned into a component (setupModule()). Null with no script.
 export function scriptModule(compiled: CompiledFile, layout: ScriptLayout): ScriptModule | null {
@@ -248,13 +223,29 @@ export function scriptModule(compiled: CompiledFile, layout: ScriptLayout): Scri
   const source = compiled.extract.source;
   const blank = (text: string) => layout == "lines" ? text.replace(/[^\r\n]/g, "") : text.replace(/[^\r\n]/g, " ");
   const builder = new ModuleBuilder();
+  // What mana-tsc reads checks the template too (F17); what a bundler serves doesn't need to.
+  const checks = layout == "offsets";
 
   if(!setup) {
-    if(!script)
-      return null;
+    if(!script) {
+      if(!checks)
+        return null;
+
+      templateOnlyModule(builder, compiled);
+
+      return {
+        lang: "ts",
+        code: builder.code,
+        position: offset => builder.position(offset),
+      };
+    }
 
     builder.copy(blank(source.slice(0, script.start)), 0);
-    builder.copy(script.source, script.start);
+
+    if(checks && script.lang == "ts")
+      plainModule(builder, compiled, script);
+    else
+      builder.copy(script.source, script.start);
 
     return {
       lang: script.lang,
@@ -263,7 +254,7 @@ export function scriptModule(compiled: CompiledFile, layout: ScriptLayout): Scri
     };
   }
 
-  setupModule(builder, compiled, setup, analyseSetup(setup, script), blank);
+  setupModule(builder, compiled, setup, analyseSetup(setup, script), blank, checks && setup.lang == "ts");
 
   return {
     lang: setup.lang,
@@ -279,7 +270,7 @@ export function scriptModule(compiled: CompiledFile, layout: ScriptLayout): Scri
 // nothing — and it returns every value the template can use. After it, the module defines the component
 // from what the macros declare, written or read from their types, and gives it `__manaSetup()` as its
 // setup(), typed by them. A plain `<script>` stays as it is, at the module's top level, where it is.
-function setupModule(builder: ModuleBuilder, compiled: CompiledFile, setup: FileScript, analysis: SetupAnalysis, blank: (text: string) => string) {
+function setupModule(builder: ModuleBuilder, compiled: CompiledFile, setup: FileScript, analysis: SetupAnalysis, blank: (text: string) => string, checks: boolean) {
   const source = compiled.extract.source;
   const { script } = compiled;
   const typed = setup.lang == "ts";
@@ -296,6 +287,20 @@ function setupModule(builder: ModuleBuilder, compiled: CompiledFile, setup: File
         ? "function __manaSetup(__manaProps: __ManaProps, __manaContext: Parameters<__ManaSetup>[1]): ReturnType<__ManaSetup> {"
         : "function __manaSetup(__manaProps, __manaContext) {");
       setupBody(builder, setup, analysis, blank);
+
+      // The template, checked where every binding is in scope, with its type (F17).
+      if(checks) {
+        builder.add(`\nconst __manaTemplateContext = __manaContextOf({ ${analysis.bindings.join(", ")} }, __manaProps, __manaContext);\nfunction __manaTemplate(__ctx: typeof __manaTemplateContext) {\n`);
+        templateChecks({
+          builder,
+          source,
+          nodes: compiled.extract.template.nodes,
+          known: knownNames(analysis, setup),
+          components: new Set(analysis.bindings.filter(name => /^[A-Z]/.test(name))),
+        });
+        builder.add("}\nvoid __manaTemplate;\n");
+      }
+
       builder.add(` return { ${analysis.bindings.join(", ")} }; }`);
     } else {
       builder.copy(block.source, block.start);
@@ -423,7 +428,42 @@ function setupModule(builder: ModuleBuilder, compiled: CompiledFile, setup: File
     }
   }
 
-  builder.add("export default { ...__manaDefinition, setup: __manaSetup };\n");
+  if(checks) {
+    const components = options && objectKeys(textOf(setup, options.argument), unreadable).includes("components") ? "NonNullable<(typeof __manaDefinition)[\"components\"]>" : "{}";
+
+    builder.add(templateHelpers(components));
+    // The props written out in full, so a message names them rather than a type of this module's.
+    builder.add("declare const __manaTypes: { readonly props: (");
+
+    if(props.kind == "type") {
+      builder.add("__ManaDeclared");
+    } else {
+      builder.add("__ManaInputProps<typeof __manaDefinition>");
+    }
+
+    for(const model of models) {
+      builder.add(` & { readonly ${JSON.stringify(model.name)}?: `);
+
+      if(model.type)
+        copy(model.type);
+      else
+        builder.add("unknown");
+
+      builder.add(" }");
+    }
+
+    builder.add(") extends infer IProps ? { [TKey in keyof IProps]: IProps[TKey] } : never; readonly events: ");
+
+    if(emits.kind == "type")
+      copy(emits.type);
+    else
+      builder.add("object");
+
+    builder.add(" };\n");
+    builder.add("export default { ...__manaDefinition, setup: __manaSetup, __mana: __manaTypes };\n");
+  } else {
+    builder.add("export default { ...__manaDefinition, setup: __manaSetup };\n");
+  }
 }
 
 // A prop's constructors, as `type` takes them: one, or several in an array.
@@ -489,4 +529,73 @@ function macroEdit(call: MacroCall, analysis: SetupAnalysis): BodyEdit {
     case "defineOptions":
       return { start: call.start, end: call.end, text: "void 0", keep: null };
   }
+}
+
+// A mistake in what's read again after compile() has read it: it can't happen, but says so if it does.
+const unreadable: Fail = (description, at) => {
+  throw new ParseError(description, at);
+};
+
+function textOf(script: FileScript, span: ScanSpan): TypeText {
+  return { text: script.source.slice(span.start, span.end), origin: script.start + span.start };
+}
+
+// The names a `<script setup>`'s template surely has: its bindings, its props and models, and the `$` ones.
+// Null when its props are declared by something other than an object, whose names can't be read.
+function knownNames(analysis: SetupAnalysis, setup: FileScript): ReadonlySet<string> | null {
+  const { props } = analysis;
+  let names: readonly string[] = [];
+
+  if(props.kind == "type") {
+    names = props.props.map(prop => prop.name);
+  } else if(props.kind == "runtime") {
+    const argument = textOf(setup, props.call.argument);
+
+    if(!argument.text.trim().startsWith("{"))
+      return null;
+
+    names = objectKeys(argument, unreadable);
+  }
+
+  return new Set([...analysis.bindings, ...names, ...analysis.models.map(model => model.name), "$attrs", "$emit", "$slots"]);
+}
+
+// A plain `<script>`'s view for mana-tsc, its template checked (F17): its default export kept as
+// `__manaDefault`, whose type gives the template's context and its components.
+function plainModule(builder: ModuleBuilder, compiled: CompiledFile, script: FileScript) {
+  let level: TopLevel | null = null;
+
+  try {
+    level = scanTopLevel(script.source, { origin: script.start, setup: false });
+  } catch(error) {
+    if(!(error instanceof ParseError))
+      throw error;
+  }
+
+  const at = level?.exportDefault;
+  const keyword = at == null ? -1 : script.source.indexOf("default", at);
+
+  if(at == null || keyword < 0) {
+    builder.copy(script.source, script.start);
+    return;
+  }
+
+  builder.copy(script.source.slice(0, at), script.start);
+  builder.mark("const __manaDefault =", script.start + at);
+  builder.copy(script.source.slice(keyword + "default".length), script.start + keyword + "default".length);
+  builder.add("\nexport default __manaDefault;\n");
+  builder.add(templateHelpers("(typeof __manaDefault) extends { components?: infer IComponents } ? IComponents extends object ? IComponents : {} : {}"));
+  builder.add("import type { ComponentTemplateContext as __ManaComponentContext } from \"@mana-js/mana\";\n");
+  builder.add("function __manaTemplate(__ctx: __ManaComponentContext<typeof __manaDefault>) {\n");
+  templateChecks({ builder, source: compiled.extract.source, nodes: compiled.extract.template.nodes, known: null, components: new Set() });
+  builder.add("}\nvoid __manaTemplate;\n");
+}
+
+// A file without a script, for mana-tsc: a component with nothing in it, and its template checked (F17).
+function templateOnlyModule(builder: ModuleBuilder, compiled: CompiledFile) {
+  builder.add("export default {};\n");
+  builder.add(templateHelpers("{}"));
+  builder.add("function __manaTemplate(__ctx: __ManaTemplateContext<{}, {}, { emit(event: string, ...args: unknown[]): void }>) {\n");
+  templateChecks({ builder, source: compiled.extract.source, nodes: compiled.extract.template.nodes, known: new Set(["$attrs", "$emit", "$slots"]), components: new Set() });
+  builder.add("}\nvoid __manaTemplate;\n");
 }

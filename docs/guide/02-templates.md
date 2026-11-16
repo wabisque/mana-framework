@@ -52,7 +52,7 @@ can hold statements too: `let` and `const`, `if`, `switch`, loops and labels, `t
 
 ```html Expressions.mana
 <script lang="ts">
-import { defineComponent } from "@mana-js/mana";
+import { defineComponent, ref } from "@mana-js/mana";
 
 export default defineComponent({
   setup() {
@@ -60,7 +60,7 @@ export default defineComponent({
       first: "Ama",
       last: "Mensah",
       prices: [4.5, 12, 3.25],
-      user: null,
+      user: ref<{ email: string } | null>(null),
     };
   },
 });

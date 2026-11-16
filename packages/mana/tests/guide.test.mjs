@@ -240,5 +240,14 @@ test("the TypeScript samples type-check", { skip: !typed.length }, async () => {
 
   const problems = typeCheck({ project: join(scratch, "tsconfig.json") });
 
-  assert.deepEqual(problems.map((problem) => formatProblem(problem, scratch)), []);
+  // Two samples show a mistake on purpose, which mana-tsc reports (F17): a string for a number prop, and an
+  // item a type guard turns down. Any other problem is the guide's.
+  const deliberate = [
+    /^sample-\d+\/Totals\.mana\(16,9\): error TS2322: Type 'string' is not assignable to type 'number'\.$/,
+    /^sample-\d+\/src\/Quote\.mana\(21,23\): error TS2741: Property 'amount' is missing in type '\{ description: string; \}' but required in type 'Line'\.$/,
+  ];
+  const shown = problems.map((problem) => formatProblem(problem, scratch));
+
+  assert.ok(deliberate.every((pattern) => shown.some((line) => pattern.test(line))), shown.join("\n"));
+  assert.deepEqual(shown.filter((line) => !deliberate.some((pattern) => pattern.test(line))), []);
 });

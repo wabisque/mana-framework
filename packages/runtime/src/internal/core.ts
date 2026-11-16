@@ -1,9 +1,10 @@
-import { Application } from "#core";
 import type {
   Component,
+  ComponentBindings,
   ComponentPropDefinitionMap,
   DefinedComponent,
 } from "#core";
+import { Application } from "#core";
 
 export function createApp(component: Component) {
   return new Application(component);
@@ -14,7 +15,9 @@ export function createApp(component: Component) {
 // events what emit() accepts.
 export function defineComponent<
   const TProps extends ComponentPropDefinitionMap = Record<never, never>,
-  const TEvents extends readonly string[] = []
->(component: DefinedComponent<TProps, TEvents>) {
+  const TEvents extends readonly string[] = [],
+  TBindings extends ComponentBindings = ComponentBindings,
+  const TComponents extends Readonly<Record<string, Component>> = Record<never, never>
+>(component: DefinedComponent<TProps, TEvents, TBindings, TComponents>) {
   return component;
 }

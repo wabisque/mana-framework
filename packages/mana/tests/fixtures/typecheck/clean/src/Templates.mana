@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import { computed, ref } from "@mana-js/mana";
+import Card from "./Card.mana";
+import Typed from "./Typed.mana";
+
+interface Line {
+  id: number;
+  label: string;
+  amount: number;
+}
+
+const lines = ref<Line[]>([{ id: 1, label: "Rent", amount: 900 }]);
+const rates = { vat: 20, reduced: 5 };
+const query = ref("");
+const shown = computed(() => lines.value.filter(line => line.label.includes(query.value)));
+const picked = ref<Line | null>(null);
+const note = ref("");
+
+function pick(line: Line) {
+  picked.value = line;
+}
+
+function saved(id: number, label: string) {
+  note.value = `${id} ${label}`;
+}
+</script>
+
+<template>
+  <input m-model="query" @keydown="$event.key == 'Escape' && (query = '')">
+  <ul>
+    <li m-for="(line, index) in shown" :key="line.id" @click="pick(line)">{{ index + 1 }}. {{ line.label.toUpperCase() }}</li>
+  </ul>
+  <p><span m-for="n in 3">{{ n.toFixed(0) }}</span><span m-for="(rate, name) in rates">{{ name.length }} {{ rate + 1 }}</span></p>
+  <p m-if="picked">{{ picked.amount.toFixed(2) }}<button @click="note = picked.label">Use</button></p>
+  <p m-else-if="lines.length">{{ lines[0]?.label }}</p>
+  <p m-else>Nothing</p>
+  <Card title="Static" :count="lines.length" />
+  <Card m-slot="slot">{{ slot.anything }}</Card>
+  <Typed title="Hi" status="sent" m-model="note" m-model:size="lines.length" @save="saved" @close="note = ''" :pick="line => note = line.label" />
+  <Typed :title="note" :status="3" @save="(id, label) => saved(id + 1, label)" />
+  <RouterLink to="/home">Home</RouterLink>
+  <input @input="note = $event.target.value"><Card class="card" :class="{ empty: !note }" />
+  <svg viewBox="0 0 10 10"><rect :x="lines.length" width="2" height="2" /></svg><Button @click="note = ''">Clear</Button>
+  <form @submit="$event.preventDefault()"><button :disabled="!note">{{ note || "—" }}</button></form>
+</template>

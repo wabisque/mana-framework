@@ -1,0 +1,20 @@
+<script lang="ts">
+import { defineComponent, ref } from "@mana-js/mana";
+
+export default defineComponent({
+  props: {
+    step: { type: Number, default: 1 },
+  },
+  emits: ["changed"],
+  setup(props) {
+    const count = ref(0);
+
+    return { count, add: () => count.value += props.step };
+  },
+});
+</script>
+
+<template>
+  <button @click="add(); $emit('changed', count)">{{ count.toFixed(0) }} by {{ step }}</button>
+  <input m-model="count">
+</template>

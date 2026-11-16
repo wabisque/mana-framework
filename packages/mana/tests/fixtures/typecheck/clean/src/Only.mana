@@ -1,0 +1,3 @@
+<template>
+  <p :title="$attrs.title">{{ $slots }}<RouterView /></p>
+</template>

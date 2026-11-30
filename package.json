@@ -33,7 +33,7 @@
     "url": "git+https://github.com/innova-ghx/mana-framework.git"
   },
   "author": "Innova GHX",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/innova-ghx/mana-framework/issues"
   },

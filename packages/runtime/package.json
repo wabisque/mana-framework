@@ -45,10 +45,10 @@
     "runtime"
   ],
   "author": "Innova GHX",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
-    "access": "restricted"
+    "access": "public"
   },
   "bugs": {
     "url": "https://github.com/innova-ghx/mana-framework/issues"

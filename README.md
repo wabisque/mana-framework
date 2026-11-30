@@ -72,5 +72,4 @@ tagging.
 
 ## Licence
 
-Mana is private for now (`UNLICENSED`): it isn't licensed for use outside its own projects. Its licence is
-settled before it's released publicly.
+Mana is MIT-licensed, and its packages are public on npm (see [LICENSE](LICENSE)).

@@ -38,6 +38,12 @@ which the release workflow checks (see "Releasing" in the README).
 - Types for template tooling: `TemplateContext`, `ComponentTemplateContext`, `ComponentInputProps`,
   `ComponentEventArgs`, `ElementEventOf` and `ManaComponents`.
 
+### Changed
+
+- Every package is MIT-licensed and public (was UNLICENSED, restricted), with a LICENSE file (M12).
+- New apps start from mana-project's starter, laid over by `npm create mana@latest` (`create-mana`) with a kit — None, Auth or Organisations; the framework itself is unchanged (M13).
+- `mana-tsc`'s `bin` is written `build/bin/mana-tsc.js`, without the `./` that npm strips when publishing, warning that it "removed" the bin (M12).
+
 ## [0.1.0] - not yet released
 
 The first release.

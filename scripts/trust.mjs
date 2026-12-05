@@ -21,7 +21,7 @@ if(!repository) {
 }
 
 for(const { name } of packages) {
-  const args = list ? ["trust", "list", name] : ["trust", "github", name, "--repo", repository, "--file", "ci.yml", "--yes"];
+  const args = list ? ["trust", "list", name] : ["trust", "github", name, "--repo", repository, "--file", "ci.yml", "--allow-publish", "--yes"];
 
   console.log(`${apply || list ? "" : "would run: "}npm ${args.join(" ")}`);
 

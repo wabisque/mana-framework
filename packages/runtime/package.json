@@ -21,6 +21,7 @@
     "#renderer": "./build/renderer/index.js",
     "#renderer/index": null,
     "#renderer/*": "./build/renderer/*.js",
+    "#server/*": "./build/server/*.js",
     "#utilities/*": "./build/utilities/*.js"
   },
   "exports": {

@@ -277,6 +277,7 @@ Mana leaves Innova GHX (`@ighx`) to stand on its own, and its modules become pac
 | M11 | Where does the VS Code extension go? | Decided 2026-11-16 | `mana-vscode`, a repository beside Mana's, its history kept; publisher `mana-js` (`mana-js.mana`); its `.vsix` packaged by CI and attached to a GitHub release per version tag, not on the Marketplace while Mana is private (M4). [log](decisions.md#m11--the-vs-code-extension) |
 | M12 | Preparing Mana for npm | Decided 2026-11-30; done, not published | MIT and public (settles M4); `bin` written without `./` so npm doesn't drop it; installed from tarballs into a clean mana-project, 1,211/1,211. Needs the `@mana-js` npm org and `NPM_TOKEN`. [log](decisions.md#m12--preparing-mana-for-npm) |
 | M13 | How does a new app start? | Decided 2026-11-30; done, not published | mana-project is a runnable starter; kits None, Auth, Organisations are laid over it at `@mana:` markers by `npm create mana@latest` (`create-mana`); each kit built and tested from packed packages. [log](decisions.md#m13--a-starter-and-npm-create-manalatest) |
+| M14 | Can Mana render on a server? | Decided 2026-12-05; done, not published | `renderToString()` in `@mana-js/runtime`: the same entities into a tree written as HTML, proved against jsdom's page. [log](decisions.md#m14--rendering-on-a-server) |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:

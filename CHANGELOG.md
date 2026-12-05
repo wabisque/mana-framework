@@ -13,6 +13,8 @@ which the release workflow checks (see "Releasing" in the README).
 
 ### Added
 
+- `renderToString(component, { props, components })`, a component as HTML text with no browser, for pages and mails made on a server: the same renderer, into a tree that's written out. Nothing is mounted: no `onMounted()`, no listeners, and `<Teleport>` renders in place.
+
 - `<script setup>` in `.mana` files: the script is `setup()`'s body, and everything it declares or imports
   at its top level is the template's. `defineProps()`, `defineEmits()`, `defineExpose()` and
   `defineOptions()` declare what `defineComponent()`'s options would. A plain `<script>` can sit beside it,

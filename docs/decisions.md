@@ -74,6 +74,7 @@ When a problem in the [roadmap](roadmap.md) is settled, it's recorded here by ID
 - [M5–M8 — The workspace](#m5m8--the-workspace)
 - [M9–M10 — Releasing the packages](#m9m10--releasing-the-packages)
 - [M11 — The VS Code extension](#m11--the-vs-code-extension)
+- [M14 — Rendering on a server](#m14--rendering-on-a-server)
 - [Packages — as built](#packages--as-built)
 
 **Across several problems**
@@ -1143,4 +1144,13 @@ What it takes to publish Mana, measured before it was decided: `npm pack --dry-r
 - **Proved**: each kit built into a project from the packed Mana packages, with `mana-tsc` and `vite build` clean and its tests passing (3 for None, 27 for Auth, 47 for Organisations); the installer's 16 tests; `create-mana` run from its packed tarball. The Organisations pair — a Coven starter's API and a Mana starter's pages, both made by their installers — passed 14 checks in headless Chrome with no console errors.
 - **Found**: `.mana`, `.html` and `.css` weren't treated as text (sentinels in them weren't replaced); `ref()` takes an argument; the home route must be named `dashboard`, which sign-in redirects to; a test that "navigates" to the current path doesn't run the guards.
 - *Not done, and said:* nothing's published; the starter asks for Mana by `file:` path while worked on beside the framework (the installer writes the published range); no CI for the starter or its installer.
+
+### M14 — Rendering on a server
+
+*Decided 2026-12-05, with Wesley (Coven's views and mails are to be Mana templates), and done, not published:*
+- **`renderToString(component, { props, components })`** in `@mana-js/runtime` gives a component as HTML text, with no browser. It isn't a second renderer: the entities that build a page in a browser build one here, into a small tree of nodes (`src/server/`: `ServerElement`, `ServerText`, `ServerComment`, `ServerFragment`, `ServerStyle`) that's written out instead of shown. Walking the parse tree on its own would have copied what ElementEntity, ComponentEntity, ListEntity and the slots do, and the two would have drifted; this way a fix to one is a fix to both. While it runs, `document`, `Element`, `Node` and the `HTML*Element` classes are the tree's (so the entities' `instanceof` checks and `document.createElement()` work), and a browser's, where there is one (a test's jsdom), is put back after.
+- **What differs from a page**, on purpose: nothing is mounted, so no `onMounted()` and no `onUnmounted()` runs, nothing listens (`m-on` is left off, as are custom directives), and the reactivity runs once and is stopped (the component's scope is disposed). `<Teleport>` has no target on a server, so its children render in place. The `m-if` and `m-for` anchors are written (`<!--m-if-->`), as the browser has them. `m-model` writes what a browser keeps in properties as attributes: `value`, `checked`, `selected`, a textarea's text. A `:style` is written as given (the browser's CSS parser isn't there to normalise `0` to `0px`).
+- **Props** are given to a root that isn't there to take attributes, so the component's undeclared props are dropped (`inheritAttrs: false` on it).
+- **Proved** by `packages/runtime/tests/server.test.mjs`: each node kind rendered by `renderToString()` with no DOM in the process, then the same component mounted by `createApp()` in jsdom, and the server's HTML — read by jsdom's parser, anchors and attribute order aside — equal to the page's (17 cases), and the checks that no DOM is left behind and no hook runs.
+- *Not done, and said:* styles are marks only (a scoped component's elements carry `data-m-…`) — the CSS isn't collected for the server (a mail needs it inlined); `<KeepAlive>` keeps nothing on a server.
 

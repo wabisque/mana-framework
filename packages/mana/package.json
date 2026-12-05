@@ -1,6 +1,6 @@
 {
   "name": "@mana-js/mana",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A framework for creating web client applications",
   "repository": {
     "type": "git",
@@ -66,16 +66,16 @@
   },
   "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/mana#readme",
   "dependencies": {
-    "@mana-js/compiler": "0.1.0",
-    "@mana-js/events": "0.1.0",
-    "@mana-js/parser": "0.1.0",
-    "@mana-js/reactivity": "0.1.0",
-    "@mana-js/router": "0.1.0",
-    "@mana-js/runtime": "0.1.0",
-    "@mana-js/store": "0.1.0"
+    "@mana-js/compiler": "0.2.0",
+    "@mana-js/events": "0.2.0",
+    "@mana-js/parser": "0.2.0",
+    "@mana-js/reactivity": "0.2.0",
+    "@mana-js/router": "0.2.0",
+    "@mana-js/runtime": "0.2.0",
+    "@mana-js/store": "0.2.0"
   },
   "devDependencies": {
-    "@mana-js/testing": "0.1.0"
+    "@mana-js/testing": "0.2.0"
   },
   "peerDependencies": {
     "typescript": "~7.0.2"

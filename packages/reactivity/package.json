@@ -1,6 +1,6 @@
 {
   "name": "@mana-js/reactivity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Mana's reactivity: refs, reactive objects, computed values, effects, watchers and resources",
   "repository": {
     "type": "git",
@@ -52,9 +52,9 @@
   },
   "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/reactivity#readme",
   "dependencies": {
-    "@mana-js/shared": "0.1.0"
+    "@mana-js/shared": "0.2.0"
   },
   "devDependencies": {
-    "@mana-js/testing": "0.1.0"
+    "@mana-js/testing": "0.2.0"
   }
 }

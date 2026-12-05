@@ -1,6 +1,6 @@
 {
   "name": "@mana-js/shared",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Helpers every Mana package shares, and its development/production switch",
   "repository": {
     "type": "git",
@@ -53,6 +53,6 @@
   },
   "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/shared#readme",
   "devDependencies": {
-    "@mana-js/testing": "0.1.0"
+    "@mana-js/testing": "0.2.0"
   }
 }

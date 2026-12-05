@@ -1,6 +1,6 @@
 {
   "name": "@mana-js/compiler",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Mana's compiler for .mana files, its Vite plugin and mana-tsc",
   "repository": {
     "type": "git",
@@ -60,11 +60,11 @@
   },
   "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/compiler#readme",
   "dependencies": {
-    "@mana-js/parser": "0.1.0",
-    "@mana-js/shared": "0.1.0"
+    "@mana-js/parser": "0.2.0",
+    "@mana-js/shared": "0.2.0"
   },
   "devDependencies": {
-    "@mana-js/testing": "0.1.0"
+    "@mana-js/testing": "0.2.0"
   },
   "peerDependencies": {
     "typescript": "~7.0.2"

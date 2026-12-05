@@ -1,6 +1,6 @@
 {
   "name": "mana-framework",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Mana's packages (M1-M4): npm workspaces, built together and released together",
   "type": "module",

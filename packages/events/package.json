@@ -1,6 +1,6 @@
 {
   "name": "@mana-js/events",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Mana's application event bus",
   "repository": {
     "type": "git",
@@ -52,11 +52,11 @@
   },
   "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/events#readme",
   "dependencies": {
-    "@mana-js/reactivity": "0.1.0",
-    "@mana-js/runtime": "0.1.0",
-    "@mana-js/shared": "0.1.0"
+    "@mana-js/reactivity": "0.2.0",
+    "@mana-js/runtime": "0.2.0",
+    "@mana-js/shared": "0.2.0"
   },
   "devDependencies": {
-    "@mana-js/testing": "0.1.0"
+    "@mana-js/testing": "0.2.0"
   }
 }

@@ -4,7 +4,7 @@
   "description": "Mana's router",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "url": "git+https://github.com/wabisque/mana-framework.git",
     "directory": "packages/router"
   },
   "type": "module",
@@ -48,9 +48,9 @@
     "access": "public"
   },
   "bugs": {
-    "url": "https://github.com/innova-ghx/mana-framework/issues"
+    "url": "https://github.com/wabisque/mana-framework/issues"
   },
-  "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/router#readme",
+  "homepage": "https://github.com/wabisque/mana-framework/tree/main/packages/router#readme",
   "dependencies": {
     "@mana-js/reactivity": "0.2.0",
     "@mana-js/runtime": "0.2.0",

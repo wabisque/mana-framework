@@ -65,10 +65,13 @@ entry for it, and every suite runs again first. Packages are published in the or
 other, and one already on npm at that version is skipped, so a release that stopped halfway can be run
 again.
 
-Publishing uses the repository's `NPM_TOKEN` secret: an npm granular access token with read and write
-access to the `@mana-js` packages, and "Bypass two-factor authentication" ticked. npm lets a token that can
-publish last 90 days at most, so when it has expired, make a new one and replace the secret before
-tagging.
+Publishing keeps no token: npm trusts the repository's workflow itself ("trusted publishing", OIDC), and signs
+each version with its provenance. Once, from a terminal where you're logged in (`npm login`), run
+`node scripts/trust.mjs --apply` (without `--apply` it only says what it would do; `--list` shows what's
+trusted): it runs `npm trust github` for each package, asking for your two-factor code. It needs the packages'
+`repository.url` to be the GitHub repository's (`wabisque/mana-framework`) and `ci.yml` to be the workflow.
+A package that npm has never seen (a new one) can't be trusted yet: publish its first version by hand
+(`node scripts/publish.mjs`), then run the script.
 
 ## Licence
 

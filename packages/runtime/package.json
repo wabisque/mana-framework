@@ -4,7 +4,7 @@
   "description": "Mana's runtime: applications, components and the renderer",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "url": "git+https://github.com/wabisque/mana-framework.git",
     "directory": "packages/runtime"
   },
   "type": "module",
@@ -52,9 +52,9 @@
     "access": "public"
   },
   "bugs": {
-    "url": "https://github.com/innova-ghx/mana-framework/issues"
+    "url": "https://github.com/wabisque/mana-framework/issues"
   },
-  "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/runtime#readme",
+  "homepage": "https://github.com/wabisque/mana-framework/tree/main/packages/runtime#readme",
   "dependencies": {
     "@mana-js/parser": "0.2.0",
     "@mana-js/reactivity": "0.2.0",

@@ -4,7 +4,7 @@
   "description": "Mana's parsers for templates, template expressions and .mana files",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "url": "git+https://github.com/wabisque/mana-framework.git",
     "directory": "packages/parser"
   },
   "type": "module",
@@ -48,9 +48,9 @@
     "access": "public"
   },
   "bugs": {
-    "url": "https://github.com/innova-ghx/mana-framework/issues"
+    "url": "https://github.com/wabisque/mana-framework/issues"
   },
-  "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/parser#readme",
+  "homepage": "https://github.com/wabisque/mana-framework/tree/main/packages/parser#readme",
   "dependencies": {
     "@mana-js/shared": "0.2.0"
   },

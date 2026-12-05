@@ -4,7 +4,7 @@
   "description": "Helpers every Mana package shares, and its development/production switch",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "url": "git+https://github.com/wabisque/mana-framework.git",
     "directory": "packages/shared"
   },
   "type": "module",
@@ -49,9 +49,9 @@
     "access": "public"
   },
   "bugs": {
-    "url": "https://github.com/innova-ghx/mana-framework/issues"
+    "url": "https://github.com/wabisque/mana-framework/issues"
   },
-  "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/shared#readme",
+  "homepage": "https://github.com/wabisque/mana-framework/tree/main/packages/shared#readme",
   "devDependencies": {
     "@mana-js/testing": "0.2.0"
   }

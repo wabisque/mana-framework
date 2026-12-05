@@ -75,6 +75,6 @@ The first release.
 - New apps start from mana-project's starter, laid over by `npm create mana@latest` (`create-mana`) with a kit — None, Auth or Organisations; the framework itself is unchanged (M13).
 - `mana-tsc`'s `bin` is written `build/bin/mana-tsc.js`, without the `./` that npm strips when publishing, warning that it "removed" the bin (M12).
 
-[Unreleased]: https://github.com/innova-ghx/mana-framework/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/innova-ghx/mana-framework/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/innova-ghx/mana-framework/tree/v0.1.0
+[Unreleased]: https://github.com/wabisque/mana-framework/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/wabisque/mana-framework/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/wabisque/mana-framework/tree/v0.1.0

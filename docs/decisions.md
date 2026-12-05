@@ -75,6 +75,7 @@ When a problem in the [roadmap](roadmap.md) is settled, it's recorded here by ID
 - [M9–M10 — Releasing the packages](#m9m10--releasing-the-packages)
 - [M11 — The VS Code extension](#m11--the-vs-code-extension)
 - [M14 — Rendering on a server](#m14--rendering-on-a-server)
+- [M15 — CI publishes without a token](#m15--ci-publishes-without-a-token)
 - [Packages — as built](#packages--as-built)
 
 **Across several problems**
@@ -1153,4 +1154,8 @@ What it takes to publish Mana, measured before it was decided: `npm pack --dry-r
 - **Props** are given to a root that isn't there to take attributes, so the component's undeclared props are dropped (`inheritAttrs: false` on it).
 - **Proved** by `packages/runtime/tests/server.test.mjs`: each node kind rendered by `renderToString()` with no DOM in the process, then the same component mounted by `createApp()` in jsdom, and the server's HTML — read by jsdom's parser, anchors and attribute order aside — equal to the page's (17 cases), and the checks that no DOM is left behind and no hook runs.
 - *Not done, and said:* styles are marks only (a scoped component's elements carry `data-m-…`) — the CSS isn't collected for the server (a mail needs it inlined); `<KeepAlive>` keeps nothing on a server.
+
+### M15 — CI publishes without a token
+
+*Decided 2026-12-05, with Wesley, and done: the same as Coven's [H52](../../coven-framework/docs/decisions.md#h52--ci-publishes-without-a-token).* The N8 token (a granular token, 90 days at most) was never set (the repository has no secrets), and the last CI run was red on `pack.test.mjs` (fixed: it allows `LICENSE`, and reads `npm pack --json` as a list or an object). The publish job now has `id-token: write` and no token, `scripts/trust.mjs` tells npm to trust `ci.yml` for each package, and the package URLs are `wabisque/mana-framework`. The README's "Releasing" says how.
 

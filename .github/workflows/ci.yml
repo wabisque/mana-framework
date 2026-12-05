@@ -45,13 +45,16 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # `id-token` is what lets npm's trusted publishing know this run is this repository's workflow.
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: npm
-          registry-url: https://registry.npmjs.org
       - name: Check the tag is every package's version
         run: |
           for manifest in packages/*/package.json; do
@@ -75,6 +78,6 @@ jobs:
       - run: npm test
       # Every package, in the order they depend on each other, skipping any npm already has at this
       # version, so a run that stopped halfway can be run again.
+      # No token is kept anywhere: npm trusts this workflow itself (OIDC, "trusted publishing"), once each package says so on npmjs.com (`npm trust github`, see docs/publishing.md), and
+      # signs each version with its provenance. `registry-url` is left out of setup-node on purpose: it writes an auth line for a token that isn't there, and npm would try that before OIDC.
       - run: node scripts/publish.mjs
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

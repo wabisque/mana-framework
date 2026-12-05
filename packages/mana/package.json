@@ -4,7 +4,7 @@
   "description": "A framework for creating web client applications",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/innova-ghx/mana-framework.git",
+    "url": "git+https://github.com/wabisque/mana-framework.git",
     "directory": "packages/mana"
   },
   "type": "module",
@@ -62,9 +62,9 @@
     "access": "public"
   },
   "bugs": {
-    "url": "https://github.com/innova-ghx/mana-framework/issues"
+    "url": "https://github.com/wabisque/mana-framework/issues"
   },
-  "homepage": "https://github.com/innova-ghx/mana-framework/tree/main/packages/mana#readme",
+  "homepage": "https://github.com/wabisque/mana-framework/tree/main/packages/mana#readme",
   "dependencies": {
     "@mana-js/compiler": "0.2.0",
     "@mana-js/events": "0.2.0",

@@ -30,14 +30,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/innova-ghx/mana-framework.git"
+    "url": "git+https://github.com/wabisque/mana-framework.git"
   },
   "author": "Innova GHX",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/innova-ghx/mana-framework/issues"
+    "url": "https://github.com/wabisque/mana-framework/issues"
   },
-  "homepage": "https://github.com/innova-ghx/mana-framework#readme",
+  "homepage": "https://github.com/wabisque/mana-framework#readme",
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
     "@types/node": "^25.7.0",

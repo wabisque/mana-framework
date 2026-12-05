@@ -11,9 +11,17 @@ which the release workflow checks (see "Releasing" in the README).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - `renderToString(component, { props, components })`, a component as HTML text with no browser, for pages and mails made on a server: the same renderer, into a tree that's written out. Nothing is mounted: no `onMounted()`, no listeners, and `<Teleport>` renders in place.
+
+## [0.1.0] - 2026-11-30
+
+The first release.
+
+### Added
 
 - `<script setup>` in `.mana` files: the script is `setup()`'s body, and everything it declares or imports
   at its top level is the template's. `defineProps()`, `defineEmits()`, `defineExpose()` and
@@ -39,19 +47,6 @@ which the release workflow checks (see "Releasing" in the README).
   registers with `app.component()` in `ManaComponents`.
 - Types for template tooling: `TemplateContext`, `ComponentTemplateContext`, `ComponentInputProps`,
   `ComponentEventArgs`, `ElementEventOf` and `ManaComponents`.
-
-### Changed
-
-- Every package is MIT-licensed and public (was UNLICENSED, restricted), with a LICENSE file (M12).
-- New apps start from mana-project's starter, laid over by `npm create mana@latest` (`create-mana`) with a kit — None, Auth or Organisations; the framework itself is unchanged (M13).
-- `mana-tsc`'s `bin` is written `build/bin/mana-tsc.js`, without the `./` that npm strips when publishing, warning that it "removed" the bin (M12).
-
-## [0.1.0] - not yet released
-
-The first release.
-
-### Added
-
 - Mana as packages under `@mana-js`: `@mana-js/mana`, all an app needs, and the ones it's made of —
   `reactivity`, `parser`, `runtime`, `router`, `store`, `events`, `compiler` and `shared` — each usable
   on its own.
@@ -74,5 +69,12 @@ The first release.
 - Single files for pages without a bundler: `dist/mana.esm.js` and `dist/mana.global.js`, each with a
   production version.
 
-[Unreleased]: https://github.com/innova-ghx/mana-framework/compare/v0.1.0...HEAD
+### Changed
+
+- Every package is MIT-licensed and public (was UNLICENSED, restricted), with a LICENSE file (M12).
+- New apps start from mana-project's starter, laid over by `npm create mana@latest` (`create-mana`) with a kit — None, Auth or Organisations; the framework itself is unchanged (M13).
+- `mana-tsc`'s `bin` is written `build/bin/mana-tsc.js`, without the `./` that npm strips when publishing, warning that it "removed" the bin (M12).
+
+[Unreleased]: https://github.com/innova-ghx/mana-framework/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/innova-ghx/mana-framework/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/innova-ghx/mana-framework/tree/v0.1.0

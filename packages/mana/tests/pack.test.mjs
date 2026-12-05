@@ -7,7 +7,9 @@ import { check } from "@mana-js/testing/check";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--workspaces"], { cwd: repository, encoding: "utf8", shell: process.platform == "win32" });
-const packages = packed.status == 0 ? JSON.parse(packed.stdout) : [];
+// `--workspaces --json` is a list of packages in some npm versions and an object of them by name in others.
+const parsed = packed.status == 0 ? JSON.parse(packed.stdout) : [];
+const packages = Array.isArray(parsed) ? parsed : Object.values(parsed);
 const filesOf = name => packages.find(entry => entry.name == name)?.files.map(file => file.path) ?? [];
 const NAMES = ["shared", "reactivity", "parser", "runtime", "router", "store", "events", "compiler", "mana"].map(name => `@mana-js/${name}`);
 
@@ -15,9 +17,9 @@ check("npm packs every package", packed.status == 0 && NAMES.every(name => files
 
 for(const name of NAMES) {
   const files = filesOf(name);
-  const stray = files.filter(path => !/^(README\.md|package\.json|build\/.+\.(js|d\.ts|d\.ts\.map)|src\/.+\.ts|dist\/mana\.(esm|global)(\.prod)?\.js)$/.test(path));
+  const stray = files.filter(path => !/^(LICENSE|README\.md|package\.json|build\/.+\.(js|d\.ts|d\.ts\.map)|src\/.+\.ts|dist\/mana\.(esm|global)(\.prod)?\.js)$/.test(path));
 
-  check(`${name}: its README, package.json, build/index.js and its types`, ["README.md", "package.json", "build/index.js", "build/index.d.ts"].every(path => files.includes(path)));
+  check(`${name}: its LICENSE, README, package.json, build/index.js and its types`, ["LICENSE", "README.md", "package.json", "build/index.js", "build/index.d.ts"].every(path => files.includes(path)));
   check(`…and nothing but its build, its sources and (for mana) dist/`, stray.length == 0, stray.join(", "));
 }
 

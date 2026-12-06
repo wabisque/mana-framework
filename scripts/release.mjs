@@ -4,7 +4,7 @@
 // `git push --follow-tags` to publish. `npm version` can't: it leaves the packages' dependencies on each
 // other at the old version. `--dry-run` says what it would do and changes nothing.
 //
-// It stops, having changed nothing, if the version isn't one, the working tree isn't clean, the tag is
+// It stops, having changed nothing, if it isn't on `main` (CI publishes a tag only if its commit is on `main`; `--allow-branch` skips the check, for a rehearsal), the version isn't one, the working tree isn't clean, the tag is
 // already there, or CHANGELOG.md has no dated entry for the version (moving Unreleased's entries there is
 // done by hand, so what's said about a release is written, not generated).
 import { spawnSync } from "node:child_process";
@@ -33,6 +33,12 @@ const git = (...gitArgs) => {
 
 if(!version || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version))
   fail("give the version to release, as in `npm run release -- 0.2.0`.");
+
+// CI publishes a tag only if its commit is on main, so a release is cut there (`--allow-branch` for a rehearsal on another branch, which CI will refuse to publish).
+const branch = git("rev-parse", "--abbrev-ref", "HEAD").trim();
+
+if(branch != "main" && !args.includes("--allow-branch"))
+  fail(`releases are cut on main, and this is ${branch}: merge it into main (a pull request, which CI tests) and release from there.`);
 
 if(git("status", "--porcelain").trim())
   fail("the working tree has changes; commit or stash them first.");

@@ -26,11 +26,15 @@ write("package.json", { name: "root", version: "0.1.0", private: true, workspace
 write("packages/a/package.json", { name: "@x/a", version: "0.1.0" });
 write("packages/b/package.json", { name: "@x/b", version: "0.1.0", dependencies: { "@x/a": "0.1.0", other: "^1.0.0" }, devDependencies: { "@x/a": "0.1.0" } });
 write("CHANGELOG.md", CHANGELOG);
-git("init", "--quiet"); git("config", "user.email", "test@example.test"); git("config", "user.name", "Test"); git("config", "tag.gpgSign", "false"); git("config", "commit.gpgSign", "false");
+git("init", "--quiet", "--initial-branch=main"); git("config", "user.email", "test@example.test"); git("config", "user.name", "Test"); git("config", "tag.gpgSign", "false"); git("config", "commit.gpgSign", "false");
 git("add", "--all"); git("commit", "--quiet", "--message", "Start");
 
 // ---------- What it refuses ----------
-let result = release();
+git("checkout", "--quiet", "-b", "staging");
+let result = release("0.2.0");
+check("off main: it says releases are cut there, and changes nothing", result.status == 1 && result.stderr.includes("releases are cut on main, and this is staging") && git("status", "--porcelain").stdout == "", result.stderr);
+git("checkout", "--quiet", "main");
+result = release();
 check("no version: it says how to give one", result.status == 1 && result.stderr.includes("npm run release -- 0.2.0"), result.stderr);
 result = release("two");
 check("…nor one that isn't a version", result.status == 1);

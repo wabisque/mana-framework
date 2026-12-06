@@ -1,0 +1,26 @@
+// @mana-js/compiler's browser-safe part: built by `tsc -b`, after the packages it imports. What runs only in
+// Node (`mana-tsc` and its checking) is tsconfig.node.json's, built with Node's types.
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "./build",
+    "rootDir": "./src",
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "./src/**/*"
+  ],
+  "exclude": [
+    "./src/bin/**/*",
+    "./src/internal/typecheck.ts"
+  ],
+  "references": [
+    {
+      "path": "../parser"
+    },
+    {
+      "path": "../shared"
+    }
+  ]
+}

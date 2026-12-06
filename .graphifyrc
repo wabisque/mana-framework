@@ -1,0 +1,2 @@
+# graphify has no grammar for Mana's single-file components; their scripts read as TypeScript.
+language.mana=.ts

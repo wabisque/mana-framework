@@ -1,0 +1,30 @@
+<script lang="ts">
+export const SIZES = ["small", "large"];
+
+const label = (count: number) => `×${count}`;
+</script>
+
+<script setup lang="ts">
+import { computed, useAttrs } from "@mana-js/mana";
+import Card from "./Card.mana";
+
+defineOptions({ name: "Setup" });
+
+const props = defineProps({
+  title: { type: String, required: true },
+  count: { type: Number, default: 1 },
+});
+const emit = defineEmits(["close"]);
+const shout = computed(() => props.title.toUpperCase());
+const attrs = useAttrs();
+
+function close() {
+  emit("close", props.count);
+}
+
+defineExpose({ close });
+</script>
+
+<template>
+  <div :id="String(attrs.id)"><Card :title="shout" :count="props.count" />{{ label(props.count) }}<button @click="close()"></button></div>
+</template>

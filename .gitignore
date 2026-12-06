@@ -1,3 +1,10 @@
 node_modules
 .DS_Store
-./build
+build/
+dist/
+*.tsbuildinfo
+.old
+/Claude outputs
+*.vsix
+graphify-out/
+*.tgz

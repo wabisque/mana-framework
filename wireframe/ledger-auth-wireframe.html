@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger — auth wireframe</title>
+<style>
+  :root {
+    --page: #EEF0F3;
+    --paper: #FFFFFF;
+    --ink: #1C2128;
+    --muted: #5B6573;
+    --line: #B8C0CC;
+    --line-soft: #DDE2E9;
+    --fill: #E6E9EE;
+    --note: #2B59E0;
+    --note-soft: #EAF0FE;
+    --danger: #B42318;
+    --danger-soft: #FDECEA;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 15px/1.5 var(--font);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  :focus-visible { outline: 2px solid var(--note); outline-offset: 2px; }
+
+  /* ---------- wireframe controls (tooling, not part of the design) ---------- */
+
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
+    padding: 12px 20px;
+    background: var(--paper);
+    border-bottom: 1.5px dashed var(--line);
+    font-size: 13px;
+  }
+  .controls-title { margin: 0; font-weight: 700; color: var(--muted); }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .ctl-label { color: var(--muted); }
+
+  .seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .seg .opt + .opt { border-left: 1.5px solid var(--ink); }
+  .opt { position: relative; display: block; }
+  .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg .opt span { display: block; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .seg .opt input:checked + span { background: var(--ink); color: #fff; }
+  .seg .opt input:focus-visible + span { outline: 2px solid var(--note); outline-offset: -3px; }
+  .seg .opt input:disabled + span { opacity: .4; cursor: not-allowed; }
+
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .check input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
+
+  /* ---------- stage ---------- */
+
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 24px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+    align-items: start;
+  }
+  body.no-notes .stage { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+
+  .frame {
+    position: relative;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+    min-width: 0;
+  }
+  .chrome {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1.5px solid var(--ink);
+  }
+  .url {
+    min-width: 180px;
+    padding: 2px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .screen { min-height: 620px; display: flex; flex-direction: column; }
+
+  /* ---------- auth screens ---------- */
+
+  .auth { width: min(100%, 400px); margin: auto; padding: 36px 20px 44px; }
+
+  .logo-ph {
+    width: 40px; height: 40px; margin-bottom: 20px;
+    border: 1.5px solid var(--ink);
+    background:
+      linear-gradient(to top right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px)),
+      linear-gradient(to bottom right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px));
+  }
+  .logo-ph.sm { width: 28px; height: 28px; margin: 0; }
+
+  h1 { margin: 0 0 24px; font-size: 24px; line-height: 1.25; font-weight: 700; }
+
+  .field { display: grid; gap: 6px; margin-bottom: 16px; }
+  .label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  label, .label { font-size: 14px; font-weight: 600; }
+
+  input[type="text"], input[type="email"], input[type="password"], select {
+    width: 100%; height: 42px; padding: 0 12px;
+    border: 1.5px solid var(--line); border-radius: 3px;
+    background: #fff; color: var(--ink); font: inherit;
+  }
+  input::placeholder { color: #8A93A0; }
+  input:focus-visible { outline: 2px solid var(--note); outline-offset: 1px; border-color: var(--ink); }
+  input[aria-invalid="true"] { border-color: var(--danger); }
+
+  .pw { position: relative; }
+  .pw input { padding-right: 68px; }
+  .pw-toggle {
+    position: absolute; top: 5px; right: 5px; height: 32px; padding: 0 10px;
+    border: 0; border-radius: 3px; background: var(--fill); color: var(--ink);
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+
+  .hint { margin: 0; color: var(--muted); font-size: 13px; }
+  .field:has(.error:not([hidden])) .hint { display: none; }
+  .error { margin: 0; color: var(--danger); font-size: 13px; }
+
+  .alert {
+    margin-bottom: 16px; padding: 10px 12px;
+    border: 1.5px solid var(--danger); border-radius: 3px;
+    background: var(--danger-soft); font-size: 14px;
+  }
+  .alert a { color: var(--ink); font-weight: 600; }
+
+  .link, .switch a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+  .link { font-size: 13px; }
+
+  .submit { position: relative; margin-top: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 44px; padding: 0 16px;
+    border: 1.5px solid var(--ink); border-radius: 3px;
+    background: transparent; color: var(--ink);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn.primary { width: 100%; background: var(--ink); color: #fff; }
+  .btn:disabled { background: var(--muted); border-color: var(--muted); color: #fff; cursor: progress; }
+  .btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
+
+  .spin {
+    display: none; width: 14px; height: 14px;
+    border: 2px solid #fff; border-right-color: transparent; border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  .is-submitting .spin { display: inline-block; }
+  .is-submitting .field { opacity: .6; pointer-events: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .switch { margin: 20px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+
+  .notice {
+    margin-bottom: 16px; padding: 10px 12px;
+    border: 1.5px solid var(--ink); border-radius: 3px;
+    background: var(--fill); font-size: 14px;
+  }
+  .lead { margin: -12px 0 20px; color: var(--muted); }
+
+  .agree { display: inline-flex; align-items: baseline; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 400; }
+  .agree input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; flex: none; transform: translateY(2px); }
+  .agree a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+  .agree:has(input[aria-invalid="true"]) input { outline: 2px solid var(--danger); outline-offset: 1px; }
+
+  /* ---------- signed-in placeholder ---------- */
+
+  .app { display: flex; flex-direction: column; flex: 1; }
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    padding: 10px 16px; border-bottom: 1.5px solid var(--line);
+  }
+  .brand { font-weight: 700; }
+  .spacer { flex: 1; }
+  .user { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+  .muted { color: var(--muted); }
+
+  .banner {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+    margin: 16px 16px 0; padding: 10px 12px;
+    border: 1.5px solid var(--ink); border-radius: 3px; background: var(--fill);
+    font-size: 14px;
+  }
+  .banner p { margin: 0; }
+  .banner-actions { display: flex; align-items: center; gap: 8px; }
+  .close {
+    width: 28px; height: 28px; border: 0; border-radius: 3px; background: none;
+    color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer;
+  }
+  .close:hover { background: var(--line-soft); }
+  .spin.dark { display: inline-block; margin-right: 8px; border-color: var(--ink); border-right-color: transparent; vertical-align: -2px; }
+
+  .content { flex: 1; display: flex; padding: 16px; }
+  .placeholder {
+    flex: 1; min-height: 300px; display: grid; place-items: center; text-align: center;
+    border: 2px dashed var(--line); color: var(--muted);
+  }
+  .placeholder h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); }
+
+  /* ---------- toast: rejections that aren't about one field (A4); rendered outside the page (C7) ---------- */
+
+  .toasts { position: absolute; top: 52px; right: 12px; z-index: 5; width: min(340px, calc(100% - 24px)); }
+  .toast {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    padding: 12px 14px; border-radius: 3px;
+    background: var(--ink); color: #fff; font-size: 14px;
+  }
+  .toast ul { margin: 6px 0 0; padding-left: 18px; }
+  .toast p { margin: 4px 0 0; }
+  .toast a { display: inline-block; margin-top: 6px; color: #fff; font-weight: 600; text-underline-offset: 2px; }
+  .toast button {
+    flex: none; width: 24px; height: 24px; border: 0; background: none;
+    color: #fff; font-size: 20px; line-height: 1; cursor: pointer;
+  }
+
+  /* ---------- annotation layer ---------- */
+
+  .mk {
+    position: relative; top: -1px; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 18px; height: 18px; margin-left: 6px; padding: 0 4px;
+    border-radius: 9px; background: var(--note); color: #fff;
+    font: 700 11px/1 var(--font); vertical-align: middle;
+  }
+  .mk:empty { display: none; }
+  .mk.corner { position: absolute; top: -9px; right: -9px; margin: 0; }
+  .mk.hot { outline: 2px solid var(--note); outline-offset: 2px; }
+  body.no-notes .mk { display: none; }
+
+  .notes {
+    position: sticky; top: 16px;
+    padding: 16px;
+    border: 1.5px dashed var(--note); background: var(--note-soft);
+  }
+  .notes h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--note); }
+  .notes ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+  .notes li { display: grid; grid-template-columns: 24px 1fr; gap: 8px; font-size: 14px; }
+  .notes li .mk { margin: 2px 0 0; }
+  .notes strong { display: block; margin-bottom: 2px; }
+  .notes p { margin: 0 0 6px; }
+  .notes p:last-child { margin-bottom: 0; }
+  .notes li.none { display: block; color: var(--muted); }
+
+  @media (max-width: 960px) {
+    .stage { grid-template-columns: minmax(0, 1fr); }
+    .notes { position: static; }
+  }
+  @media (max-width: 640px) {
+    .controls { padding: 12px 16px; }
+    .ctl { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+    .seg { max-width: 100%; min-width: 0; overflow-x: auto; }
+    .seg .opt span { padding: 5px 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spin { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="controls" id="controls" role="group" aria-label="Wireframe controls">
+  <p class="controls-title">Wireframe controls</p>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-screen">
+    <span class="ctl-label" id="l-screen">Screen</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="screen" value="login" checked><span>Sign in</span></label>
+      <label class="opt"><input type="radio" name="screen" value="register"><span>Create account</span></label>
+      <label class="opt"><input type="radio" name="screen" value="forgot"><span>Forgot password</span></label>
+      <label class="opt"><input type="radio" name="screen" value="reset"><span>New password</span></label>
+      <label class="opt"><input type="radio" name="screen" value="verify"><span>Confirm email</span></label>
+      <label class="opt"><input type="radio" name="screen" value="landing"><span>After sign-in</span></label>
+    </div>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-preset">
+    <span class="ctl-label" id="l-preset">State</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="preset" value="empty" checked><span>Empty</span></label>
+      <label class="opt"><input type="radio" name="preset" value="filled"><span>Filled</span></label>
+      <label class="opt"><input type="radio" name="preset" value="errors"><span>Field errors</span></label>
+      <label class="opt"><input type="radio" name="preset" value="server"><span>Server error</span></label>
+      <label class="opt"><input type="radio" name="preset" value="submitting"><span>Submitting</span></label>
+      <label class="opt"><input type="radio" name="preset" value="success"><span>Done</span></label>
+      <label class="opt"><input type="radio" name="preset" value="missing"><span>No link</span></label>
+    </div>
+  </div>
+
+  <label class="check"><input type="checkbox" name="banner"> Unverified email</label>
+  <label class="check"><input type="checkbox" name="notes" checked> Annotations</label>
+</div>
+
+<main class="stage">
+  <div class="frame">
+    <div class="chrome"><span class="url" id="url">/login</span></div>
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+    <!-- ===================== SIGN IN ===================== -->
+    <section class="screen" id="screen-login" data-route="/login">
+      <div class="auth">
+        <div class="logo-ph" aria-hidden="true"></div>
+        <h1>Sign in to Ledger</h1>
+
+        <div class="alert" id="login-alert" role="alert" hidden></div>
+
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" spellcheck="false" placeholder="name@company.com" aria-describedby="login-email-error">
+            <p class="error" id="login-email-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="login-password">Password</label>
+              <a href="#" class="link" data-goto="forgot">Forgot password?</a>
+            </div>
+            <div class="pw">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" aria-describedby="login-password-error">
+              <button type="button" class="pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+            <p class="error" id="login-password-error" hidden></p>
+          </div>
+
+          <div class="submit">
+            <button class="btn primary" type="submit">
+              <span class="spin" aria-hidden="true"></span>
+              <span class="btn-label" data-idle="Sign in" data-busy="Signing in…">Sign in</span>
+            </button>
+          </div>
+        </form>
+
+        <p class="switch">No account yet? <a href="#" data-goto="register">Create account</a></p>
+      </div>
+    </section>
+
+    <!-- ===================== CREATE ACCOUNT ===================== -->
+    <section class="screen" id="screen-register" data-route="/register" hidden>
+      <div class="auth">
+        <div class="logo-ph" aria-hidden="true"></div>
+        <h1>Create your account</h1>
+
+        <div class="alert" id="register-alert" role="alert" hidden></div>
+
+        <form id="register-form" novalidate>
+          <div class="field">
+            <label for="register-name">Full name</label>
+            <input id="register-name" name="name" type="text" autocomplete="name" aria-describedby="register-name-error">
+            <p class="error" id="register-name-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="register-email">Email</label>
+            <input id="register-email" name="email" type="email" autocomplete="email" spellcheck="false" placeholder="name@company.com" aria-describedby="register-email-error">
+            <p class="error" id="register-email-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="register-org">Organization name</label>
+            <input id="register-org" name="org" type="text" autocomplete="organization" aria-describedby="register-org-error">
+            <p class="error" id="register-org-error" hidden></p>
+          </div>
+
+          <!-- The organization's base currency (D5): every amount in Ledger is shown in it. -->
+          <div class="field">
+            <label for="register-currency">Currency</label>
+            <select id="register-currency" name="currency" aria-describedby="register-currency-hint">
+              <option value="GHS" selected>Ghanaian cedi (GH₵)</option>
+              <option value="NGN">Nigerian naira (₦)</option>
+              <option value="USD">US dollar ($)</option>
+              <option value="EUR">Euro (€)</option>
+              <option value="GBP">Pound sterling (£)</option>
+            </select>
+            <p class="hint" id="register-currency-hint">Every amount in Ledger is shown in this currency. It can't change once you've recorded a transaction.</p>
+          </div>
+
+          <div class="field">
+            <label for="register-password">Password</label>
+            <div class="pw">
+              <input id="register-password" name="password" type="password" autocomplete="new-password" aria-describedby="register-password-hint register-password-error">
+              <button type="button" class="pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+            <p class="hint" id="register-password-hint">At least 8 characters.</p>
+            <p class="error" id="register-password-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="register-confirm">Confirm password</label>
+            <div class="pw">
+              <input id="register-confirm" name="confirm" type="password" autocomplete="new-password" aria-describedby="register-confirm-error">
+              <button type="button" class="pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+            <p class="error" id="register-confirm-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label class="agree">
+              <input id="register-terms" name="terms" type="checkbox" aria-describedby="register-terms-error">
+              <span>I agree to the <a href="#">Terms of Service</a> and the <a href="#">Privacy Policy</a></span>
+            </label>
+            <p class="error" id="register-terms-error" hidden></p>
+          </div>
+
+          <div class="submit">
+            <button class="btn primary" type="submit">
+              <span class="spin" aria-hidden="true"></span>
+              <span class="btn-label" data-idle="Create account" data-busy="Creating account…">Create account</span>
+            </button>
+          </div>
+        </form>
+
+        <p class="switch">Already have an account? <a href="#" data-goto="login">Sign in</a></p>
+      </div>
+    </section>
+
+    <!-- ===================== FORGOT PASSWORD ===================== -->
+    <section class="screen" id="screen-forgot" data-route="/forgot-password" hidden>
+      <div class="auth">
+        <div class="logo-ph" aria-hidden="true"></div>
+        <h1>Reset your password</h1>
+
+        <div data-part="form">
+          <p class="lead">Enter your account's email and we'll send you a link to set a new password.</p>
+
+          <div class="alert" id="forgot-alert" role="alert" hidden></div>
+
+          <form id="forgot-form" novalidate>
+            <div class="field">
+              <label for="forgot-email">Email</label>
+              <input id="forgot-email" name="email" type="email" autocomplete="email" spellcheck="false" placeholder="name@company.com" aria-describedby="forgot-email-error">
+              <p class="error" id="forgot-email-error" hidden></p>
+            </div>
+
+            <div class="submit">
+              <button class="btn primary" type="submit">
+                <span class="spin" aria-hidden="true"></span>
+                <span class="btn-label" data-idle="Send link" data-busy="Sending…">Send link</span>
+              </button>
+            </div>
+          </form>
+
+          <p class="switch">Remembered it? <a href="#" data-goto="login">Sign in</a></p>
+        </div>
+
+        <div data-part="success" hidden>
+          <div class="notice" role="status">If an account exists for <strong id="forgot-sent"></strong>, we've sent it a link to set a new password.</div>
+          <p class="switch"><a href="#" data-goto="login">Back to sign in</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== NEW PASSWORD (from the emailed link) ===================== -->
+    <section class="screen" id="screen-reset" data-route="/reset-password?token=…" hidden>
+      <div class="auth">
+        <div class="logo-ph" aria-hidden="true"></div>
+        <h1>Set a new password</h1>
+
+        <div data-part="form">
+          <div class="alert" id="reset-alert" role="alert" hidden></div>
+
+          <form id="reset-form" novalidate>
+            <div class="field">
+              <label for="reset-password">New password</label>
+              <div class="pw">
+                <input id="reset-password" name="password" type="password" autocomplete="new-password" aria-describedby="reset-password-hint reset-password-error">
+                <button type="button" class="pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <p class="hint" id="reset-password-hint">At least 8 characters.</p>
+              <p class="error" id="reset-password-error" hidden></p>
+            </div>
+
+            <div class="field">
+              <label for="reset-confirm">Confirm new password</label>
+              <div class="pw">
+                <input id="reset-confirm" name="confirm" type="password" autocomplete="new-password" aria-describedby="reset-confirm-error">
+                <button type="button" class="pw-toggle" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <p class="error" id="reset-confirm-error" hidden></p>
+            </div>
+
+            <div class="submit">
+              <button class="btn primary" type="submit">
+                <span class="spin" aria-hidden="true"></span>
+                <span class="btn-label" data-idle="Set password" data-busy="Saving…">Set password</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div data-part="success" hidden>
+          <div class="notice" role="status">Your password has been changed.</div>
+          <p class="switch"><a href="#" data-goto="login">Sign in with your new password</a></p>
+        </div>
+
+        <div data-part="missing" hidden>
+          <div class="alert" role="alert">This page needs the link from your reset email. <a href="#" data-goto="forgot">Ask for a new link</a>.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CONFIRM EMAIL (from the emailed link) ===================== -->
+    <!-- Open to anyone, signed in or not (A2). -->
+    <section class="screen" id="screen-verify" data-route="/verify-email?token=…" hidden>
+      <div class="auth">
+        <div class="logo-ph" aria-hidden="true"></div>
+        <h1>Confirm your email</h1>
+
+        <div data-part="form">
+          <p class="lead" role="status"><span class="spin dark" aria-hidden="true"></span>Confirming your email…</p>
+        </div>
+
+        <div data-part="success" hidden>
+          <div class="notice" role="status">Your email is confirmed.</div>
+          <p class="switch"><a href="#" data-goto="landing" data-verified>Continue to Ledger</a></p>
+        </div>
+
+        <div data-part="server" hidden>
+          <div class="alert" role="alert">This confirmation link has expired. <a href="#" data-goto="landing">Back to Ledger</a> to send a new one.</div>
+        </div>
+
+        <div data-part="missing" hidden>
+          <div class="alert" role="alert">This page needs the link from your confirmation email.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== AFTER SIGN-IN ===================== -->
+    <section class="screen" id="screen-landing" data-route="/" hidden>
+      <div class="app">
+        <header class="topbar">
+          <div class="logo-ph sm" aria-hidden="true"></div>
+          <span class="brand">Ledger</span>
+          <div class="spacer"></div>
+          <div class="user">
+            <span id="user-name"></span>
+            <span class="muted" id="user-org"></span>
+          </div>
+          <button type="button" class="btn small" data-goto="login">Sign out</button>
+        </header>
+
+        <!-- On every signed-in page, under the top bar, while the email is unconfirmed (A2). Nothing else
+             is restricted. The × hides it until the next sign-in; confirming hides it for good. -->
+        <div class="banner" id="verify-banner" role="status" hidden>
+          <p>Confirm your email. We sent a link to <strong id="verify-email"></strong>.</p>
+          <div class="banner-actions">
+            <span class="muted" id="resend-sent" hidden>Sent. Check your inbox.</span>
+            <button type="button" class="btn small" id="resend">Resend link</button>
+            <button type="button" class="close" id="banner-close" aria-label="Hide until next sign-in">×</button>
+          </div>
+        </div>
+
+        <div class="content">
+          <div class="placeholder">
+            <h1>Dashboard: not designed yet</h1>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="notes" id="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">Open questions on this screen</h2>
+    <ol id="notes-list"></ol>
+  </aside>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  const SAMPLE = {
+    name: 'Ama Mensah',
+    email: 'ama@mensahtrading.example',
+    org: 'Mensah & Sons Trading',
+    password: 'correct-horse-battery',
+  };
+
+  const state = { screen: 'login', preset: 'empty', banner: false, bannerClosed: false, resent: false, notes: true };
+  let session = null;
+  let submitTimer = 0;
+
+  const screens = {
+    login: $('#screen-login'),
+    register: $('#screen-register'),
+    forgot: $('#screen-forgot'),
+    reset: $('#screen-reset'),
+    verify: $('#screen-verify'),
+    landing: $('#screen-landing'),
+  };
+
+  // The states each screen has (the State control greys out the rest).
+  const PRESETS = {
+    login: ['empty', 'filled', 'errors', 'server', 'submitting'],
+    register: ['empty', 'filled', 'errors', 'server', 'submitting'],
+    forgot: ['empty', 'filled', 'errors', 'submitting', 'success'],
+    reset: ['empty', 'filled', 'errors', 'server', 'submitting', 'success', 'missing'],
+    verify: ['submitting', 'success', 'server', 'missing'],
+    landing: [],
+  };
+
+  /* ---------- annotations: open questions only; decided ones are in docs/roadmap.md ---------- */
+
+  // Open questions, by marker (none at the moment: every auth question is decided).
+  const NOTES = {};
+
+  /* ---------- validation ---------- */
+
+  const required = (message) => (v) => v ? '' : message;
+  const emailRule = (v) => !v ? 'Enter your email.' : !EMAIL.test(v) ? 'Enter an email like name@company.com.' : '';
+  const lengthRule = (v) => v.length < 8 ? 'Use at least 8 characters.' : '';
+  const confirmRule = (empty) => (v, all) => !v ? empty : v !== all.password ? "The passwords don't match." : '';
+
+  // Checked on the page before sending (A6); the server has the final say.
+  const RULES = {
+    login: [
+      ['email', required('Enter your email.')],
+      ['password', required('Enter your password.')],
+    ],
+    register: [
+      ['name', (v) => !v.trim() ? 'Enter your full name.' : ''],
+      ['email', emailRule],
+      ['org', (v) => !v.trim() ? "Enter your organization's name." : ''],
+      ['password', lengthRule],
+      ['confirm', confirmRule('Enter your password again.')],
+      ['terms', required('Accept the terms to create an account.')],
+    ],
+    forgot: [
+      ['email', required('Enter your email.')],
+    ],
+    reset: [
+      ['password', lengthRule],
+      ['confirm', confirmRule('Enter your new password again.')],
+    ],
+  };
+
+  const VALID = {
+    name: SAMPLE.name, email: SAMPLE.email, org: SAMPLE.org,
+    password: SAMPLE.password, confirm: SAMPLE.password, terms: 'on',
+  };
+  const INVALID = {
+    login: { email: '', password: '' },
+    register: { name: '', email: 'ama@mensahtrading', org: '', password: 'short', confirm: 'different', terms: '' },
+    forgot: { email: '' },
+    reset: { password: 'short', confirm: 'different' },
+  };
+
+  // A server rejection: in the alert (with a way on, if there is one), or on the field it's about.
+  const SERVER = {
+    login: {
+      title: 'Sign-in failed',
+      text: 'Wrong email or password.',
+    },
+    register: {
+      title: "Couldn't create account",
+      text: 'An account with this email already exists.',
+      field: 'email',
+    },
+    reset: {
+      title: "Couldn't set the password",
+      text: 'This reset link has expired.',
+      action: { label: 'Ask for a new link', goto: 'forgot' },
+    },
+  };
+
+  const LABELS = {
+    name: 'Full name', email: 'Email', org: 'Organization name',
+    password: 'Password', confirm: 'Confirm password', terms: 'Terms',
+  };
+
+  const field = (screen, name) => $(`#${screen}-${name}`);
+  const fieldError = (screen, name) => $(`#${screen}-${name}-error`);
+
+  const read = (input) => input.type === 'checkbox' ? (input.checked ? 'on' : '') : input.value;
+
+  function values(screen) {
+    const out = {};
+    for (const [name] of RULES[screen]) out[name] = read(field(screen, name));
+    return out;
+  }
+
+  function validate(screen) {
+    const all = values(screen);
+    const found = [];
+
+    for (const [name, rule] of RULES[screen]) {
+      const message = rule(all[name], all);
+      if (message) found.push({ name, message });
+    }
+
+    return found;
+  }
+
+  /* ---------- error display ---------- */
+
+  function clearErrors(screen) {
+    for (const [name] of RULES[screen]) {
+      field(screen, name).removeAttribute('aria-invalid');
+      const el = fieldError(screen, name);
+      el.hidden = true;
+      el.textContent = '';
+    }
+
+    const alert = $(`#${screen}-alert`);
+    alert.hidden = true;
+    alert.replaceChildren();
+    $('#toasts').replaceChildren();
+  }
+
+  function showToast(title, lines, action) {
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+
+    const body = document.createElement('div');
+    const heading = document.createElement('strong');
+    heading.textContent = title;
+    body.append(heading);
+
+    if (lines.length === 1) {
+      const p = document.createElement('p');
+      p.textContent = lines[0];
+      body.append(p);
+    } else {
+      const ul = document.createElement('ul');
+      for (const line of lines) {
+        const li = document.createElement('li');
+        li.textContent = line;
+        ul.append(li);
+      }
+      body.append(ul);
+    }
+
+    if (action) {
+      const link = document.createElement('a');
+      link.href = '#';
+      link.dataset.goto = action.goto;
+      link.textContent = action.label;
+      body.append(link);
+    }
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Dismiss');
+    close.textContent = '×';
+    close.addEventListener('click', () => toast.remove());
+
+    toast.append(body, close);
+    $('#toasts').replaceChildren(toast);
+  }
+
+  // Field errors go under their fields (A4).
+  function showFieldErrors(screen, errors) {
+    for (const { name, message } of errors) {
+      field(screen, name).setAttribute('aria-invalid', 'true');
+      const el = fieldError(screen, name);
+      el.textContent = message;
+      el.hidden = false;
+    }
+  }
+
+  // A server rejection about one field goes under it; anything else is a toast, with a way on if there
+  // is one (A4).
+  function showServerError(screen) {
+    const server = SERVER[screen];
+
+    if (server.field) {
+      showFieldErrors(screen, [{ name: server.field, message: server.text }]);
+      return;
+    }
+
+    showToast(server.title, [server.text], server.action);
+  }
+
+  /* ---------- form state ---------- */
+
+  function setSubmitting(screen, on) {
+    const form = $(`#${screen}-form`);
+    const button = $('button[type="submit"]', form);
+    const label = $('.btn-label', button);
+
+    form.classList.toggle('is-submitting', on);
+    form.setAttribute('aria-busy', String(on));
+    button.disabled = on;
+    label.textContent = on ? label.dataset.busy : label.dataset.idle;
+  }
+
+  function fill(screen, data) {
+    for (const [name] of RULES[screen]) {
+      const input = field(screen, name);
+      if (input.type === 'checkbox') input.checked = !!data[name];
+      else input.value = data[name] ?? '';
+    }
+  }
+
+  // Which part of a screen shows: the form, the "done" message, or (new password) the missing-link one.
+  function showPart(screen, part) {
+    for (const el of $$('[data-part]', screens[screen])) el.hidden = el.dataset.part !== part;
+  }
+
+  function resetPasswordToggles(screen) {
+    for (const toggle of $$('.pw-toggle', screens[screen])) {
+      $('input', toggle.parentElement).type = 'password';
+      toggle.textContent = 'Show';
+      toggle.setAttribute('aria-label', 'Show password');
+      toggle.setAttribute('aria-pressed', 'false');
+    }
+  }
+
+  function applyPreset() {
+    const screen = state.screen;
+    $('#toasts').replaceChildren();
+    if (screen === 'landing') return;
+
+    if (!PRESETS[screen].includes(state.preset)) state.preset = PRESETS[screen][0];
+    $(`input[name="preset"][value="${state.preset}"]`).checked = true;
+
+    // Confirm email has no form: the link does the work, and the page shows how it went.
+    if (screen === 'verify') {
+      showPart(screen, state.preset === 'submitting' ? 'form' : state.preset);
+      return;
+    }
+
+    clearErrors(screen);
+    setSubmitting(screen, false);
+    resetPasswordToggles(screen);
+    showPart(screen, 'form');
+
+    switch (state.preset) {
+      case 'empty':
+        fill(screen, {});
+        break;
+      case 'filled':
+        fill(screen, VALID);
+        break;
+      case 'errors':
+        fill(screen, INVALID[screen]);
+        showFieldErrors(screen, validate(screen));
+        break;
+      case 'server':
+        fill(screen, VALID);
+        showServerError(screen);
+        break;
+      case 'submitting':
+        fill(screen, VALID);
+        setSubmitting(screen, true);
+        break;
+      case 'success':
+        fill(screen, VALID);
+        $('#forgot-sent').textContent = SAMPLE.email;
+        showPart(screen, 'success');
+        break;
+      case 'missing':
+        showPart(screen, 'missing');
+        break;
+    }
+  }
+
+  /* ---------- annotations ---------- */
+
+  function renderNotes() {
+    const list = $('#notes-list');
+    list.replaceChildren();
+
+    const markers = $$('.mk[data-note]', screens[state.screen]).filter((m) => !m.closest('[hidden]'));
+
+    if (!markers.length) {
+      const none = document.createElement('li');
+      none.className = 'none';
+      none.textContent = 'No open questions on this screen.';
+      list.append(none);
+    }
+
+    markers.forEach((marker, index) => {
+      const note = NOTES[marker.dataset.note];
+      marker.textContent = String(index + 1);
+
+      const item = document.createElement('li');
+
+      const badge = document.createElement('span');
+      badge.className = 'mk';
+      badge.textContent = String(index + 1);
+      badge.setAttribute('aria-hidden', 'true');
+
+      const text = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = note.title;
+      text.append(title);
+
+      for (const paragraph of note.body) {
+        const p = document.createElement('p');
+        p.textContent = paragraph;
+        text.append(p);
+      }
+
+      item.append(badge, text);
+      item.addEventListener('mouseenter', () => marker.classList.add('hot'));
+      item.addEventListener('mouseleave', () => marker.classList.remove('hot'));
+      list.append(item);
+    });
+
+    $('#notes').hidden = !state.notes;
+    document.body.classList.toggle('no-notes', !state.notes);
+  }
+
+  /* ---------- render ---------- */
+
+  function render() {
+    clearTimeout(submitTimer);
+
+    for (const [name, el] of Object.entries(screens)) el.hidden = name !== state.screen;
+    $('#url').textContent = screens[state.screen].dataset.route;
+
+    $$('input[name="preset"]').forEach((r) => { r.disabled = !PRESETS[state.screen].includes(r.value); });
+
+    const user = session ?? { name: SAMPLE.name, email: SAMPLE.email, org: SAMPLE.org };
+    $('#user-name').textContent = user.name;
+    $('#user-org').textContent = user.org;
+    $('#verify-email').textContent = user.email;
+    $('#verify-banner').hidden = !state.banner || state.bannerClosed;
+    $('#resend-sent').hidden = !state.resent;
+    $('#resend').disabled = state.resent;
+
+    applyPreset();
+    renderNotes();
+  }
+
+  function go(screen) {
+    state.screen = screen;
+    $(`input[name="screen"][value="${screen}"]`).checked = true;
+    render();
+  }
+
+  /* ---------- events ---------- */
+
+  $('#controls').addEventListener('change', (event) => {
+    const t = event.target;
+
+    switch (t.name) {
+      case 'screen': state.screen = t.value; break;
+      case 'preset': state.preset = t.value; break;
+      case 'banner': state.banner = t.checked; state.bannerClosed = false; state.resent = false; break;
+      case 'notes': state.notes = t.checked; break;
+      default: return;
+    }
+
+    render();
+  });
+
+  document.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-goto]');
+
+    if (target) {
+      event.preventDefault();
+
+      // Confirming the email (from Confirm email's "Continue") hides the banner for good.
+      if ('verified' in target.dataset) {
+        state.banner = false;
+        $('input[name="banner"]').checked = false;
+      }
+
+      go(target.dataset.goto);
+      return;
+    }
+
+    if (event.target.closest('#banner-close')) {
+      state.bannerClosed = true;
+      render();
+      return;
+    }
+
+    if (event.target.closest('#resend')) {
+      state.resent = true;
+      render();
+      return;
+    }
+
+    const stub = event.target.closest('a[href="#"]');
+    if (stub) event.preventDefault();
+
+    const toggle = event.target.closest('.pw-toggle');
+    if (toggle) {
+      const input = $('input', toggle.parentElement);
+      const reveal = input.type === 'password';
+
+      input.type = reveal ? 'text' : 'password';
+      toggle.textContent = reveal ? 'Hide' : 'Show';
+      toggle.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+      toggle.setAttribute('aria-pressed', String(reveal));
+    }
+  });
+
+  for (const screen of ['login', 'register', 'forgot', 'reset']) {
+    $(`#${screen}-form`).addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearErrors(screen);
+
+      const problems = validate(screen);
+
+      if (problems.length) {
+        showFieldErrors(screen, problems);
+        field(screen, problems[0].name).focus();
+        return;
+      }
+
+      const entered = values(screen);
+      setSubmitting(screen, true);
+
+      submitTimer = setTimeout(() => {
+        setSubmitting(screen, false);
+
+        // Forgot and new password end on their "done" message; sign in and create account in the app.
+        if (screen === 'forgot' || screen === 'reset') {
+          $('#forgot-sent').textContent = entered.email ?? '';
+          showPart(screen, 'success');
+          return;
+        }
+
+        // Creating an account creates its organization, owned by the person registering (A1).
+        session = screen === 'register'
+          ? { name: entered.name, email: entered.email, org: entered.org }
+          : { name: SAMPLE.name, email: entered.email, org: SAMPLE.org };
+
+        // A new sign-in brings a hidden banner back; a new account starts unconfirmed.
+        state.bannerClosed = false;
+        state.resent = false;
+
+        if (screen === 'register') {
+          state.banner = true;
+          $('input[name="banner"]').checked = true;
+        }
+
+        go('landing');
+      }, 900);
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

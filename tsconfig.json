@@ -1,25 +1,36 @@
+// The whole repository, for `tsc -b`: every package, each built after the ones it imports.
 {
-  "compilerOptions": {
-    "allowImportingTsExtensions": true,
-    "checkJs": true,
-    "declaration": true,
-    "declarationMap": true,
-    "esModuleInterop": true,
-    "isolatedModules": true,
-    "outDir": "./build",
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
-    "resolvePackageJsonImports": true,
-    "rewriteRelativeImportExtensions": true,
-    "rootDir": "./src",
-    "skipLibCheck": true,
-    "strict": true,
-    "target": "esnext",
-    "types": [
-      "node"
-    ]
-  },
-  "include": [
-    "./src/**/*"
-  ],
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/shared"
+    },
+    {
+      "path": "./packages/reactivity"
+    },
+    {
+      "path": "./packages/parser"
+    },
+    {
+      "path": "./packages/runtime"
+    },
+    {
+      "path": "./packages/router"
+    },
+    {
+      "path": "./packages/store"
+    },
+    {
+      "path": "./packages/events"
+    },
+    {
+      "path": "./packages/compiler"
+    },
+    {
+      "path": "./packages/compiler/tsconfig.node.json"
+    },
+    {
+      "path": "./packages/mana"
+    }
+  ]
 }

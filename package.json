@@ -1,38 +1,48 @@
 {
-  "name": "@ighx/mana",
-  "version": "0.0.0",
-  "description": "A framework for creating web client applications",
+  "name": "mana-framework",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Mana's packages (M1-M4): npm workspaces, built together and released together",
   "type": "module",
-  "main": "build/index.js",
+  "workspaces": [
+    "packages/shared",
+    "packages/reactivity",
+    "packages/parser",
+    "packages/runtime",
+    "packages/router",
+    "packages/store",
+    "packages/events",
+    "packages/compiler",
+    "packages/mana",
+    "testing"
+  ],
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch"
+    "prebuild": "node --eval \"const { readdirSync, rmSync } = require('node:fs'); for(const name of readdirSync('packages')) for(const path of ['build', 'dist', 'tsconfig.tsbuildinfo', 'tsconfig.node.tsbuildinfo']) rmSync('packages/' + name + '/' + path, { recursive: true, force: true })\"",
+    "build": "npm run build --workspace @mana-js/mana",
+    "postbuild": "node --eval \"const { chmodSync, existsSync } = require('node:fs'); for(const name of ['compiler', 'mana']) if(existsSync('packages/' + name + '/build/bin/mana-tsc.js')) chmodSync('packages/' + name + '/build/bin/mana-tsc.js', 0o755)\"",
+    "dev": "tsc -b --watch",
+    "pretest": "npm run build",
+    "test": "node --test \"packages/*/tests/**/*.test.mjs\"",
+    "release": "node scripts/release.mjs"
   },
   "engines": {
-    "node": ">=25.6.0"
+    "node": ">=22"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/innova-ghx/mana-framework.git"
+    "url": "git+https://github.com/wabisque/mana-framework.git"
   },
-  "keywords": [
-    "mana",
-    "framework",
-    "web",
-    "browser",
-    "client",
-    "application",
-    "app",
-    "frontend"
-  ],
   "author": "Innova GHX",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "bugs": {
-    "url": "https://github.com/innova-ghx/mana-framework/issues"
+    "url": "https://github.com/wabisque/mana-framework/issues"
   },
-  "homepage": "https://github.com/innova-ghx/mana-framework#readme",
+  "homepage": "https://github.com/wabisque/mana-framework#readme",
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^25.7.0",
-    "typescript": "^6.0.3"
+    "jsdom": "^29.1.1",
+    "rolldown": "^1.2.12",
+    "typescript": "^7.0.2"
   }
 }

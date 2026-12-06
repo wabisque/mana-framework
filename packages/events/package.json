@@ -1,0 +1,62 @@
+{
+  "name": "@mana-js/events",
+  "version": "0.2.0",
+  "description": "Mana's application event bus",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wabisque/mana-framework.git",
+    "directory": "packages/events"
+  },
+  "type": "module",
+  "main": "build/index.js",
+  "files": [
+    "build",
+    "src"
+  ],
+  "imports": {
+    "#event": "./build/event/index.js",
+    "#event/index": null,
+    "#event/*": "./build/event/*.js",
+    "#internal/*": "./build/internal/*.js",
+    "#utilities/*": "./build/utilities/*.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "default": "./build/index.js"
+    },
+    "./internal/*": {
+      "types": "./build/internal/*.d.ts",
+      "default": "./build/internal/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mana",
+    "events"
+  ],
+  "author": "Innova GHX",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "bugs": {
+    "url": "https://github.com/wabisque/mana-framework/issues"
+  },
+  "homepage": "https://github.com/wabisque/mana-framework/tree/main/packages/events#readme",
+  "dependencies": {
+    "@mana-js/reactivity": "0.2.0",
+    "@mana-js/runtime": "0.2.0",
+    "@mana-js/shared": "0.2.0"
+  },
+  "devDependencies": {
+    "@mana-js/testing": "0.2.0"
+  }
+}

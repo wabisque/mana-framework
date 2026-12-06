@@ -1,0 +1,40 @@
+<script lang="ts">
+// Runs once, when the module loads: its exports, and values the template can use too.
+export const SIZES = ["small", "large"];
+const label = (count: number) => `×${count}`;
+</script>
+
+<script setup lang="ts">
+import { computed, ref, useAttrs, useSlots } from "@mana-js/mana";
+import Badge from "./Badge.mana";
+
+defineOptions({ name: "SetupCard", inheritAttrs: false });
+
+const props = defineProps({
+  title: { type: String, required: true },
+  count: { type: Number, default: 2 },
+});
+const emit = defineEmits(["close"]);
+const clicks = ref(0);
+const doubled = computed(() => props.count * 2);
+const { tone, sizes: [first, ...others] } = { tone: "calm", sizes: SIZES };
+const attrs = useAttrs();
+const slots = useSlots();
+const pattern = /}{/g, ids = new Map<string, number>([["a", 1]]);
+
+function close() {
+  clicks.value++;
+  emit("close", clicks.value);
+}
+
+defineExpose({ close, clicks });
+</script>
+
+<template>
+  <section :id="attrs.id">
+    <Badge :text="label(doubled)" />
+    <h2>{{ title }}</h2>
+    <button @click="close()">{{ clicks }}</button>
+    <p class="facts">{{ tone }} {{ first }} {{ others.length }} {{ slots.default ? "slotted" : "empty" }} {{ pattern.source }} {{ ids.get("a") }}</p>
+  </section>
+</template>

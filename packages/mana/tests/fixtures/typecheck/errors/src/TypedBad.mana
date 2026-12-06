@@ -1,0 +1,17 @@
+<template>
+  <p>{{ title }}</p>
+</template>
+
+<script setup lang="ts">
+const props = withDefaults(defineProps<{
+  title: string;
+  count?: number;
+}>(), {
+  count: "two",
+});
+const emit = defineEmits<{ save: [id: number] }>();
+const model = defineModel<string>();
+
+emit("save", props.title);
+const size: number = model.value;
+</script>

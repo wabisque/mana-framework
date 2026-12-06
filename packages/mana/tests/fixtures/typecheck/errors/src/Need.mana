@@ -1,0 +1,6 @@
+<script setup lang="ts">
+defineProps<{ title: string; count?: number }>();
+defineEmits<{ pick: [id: number] }>();
+</script>
+
+<template><p>{{ title }} {{ count }}</p></template>

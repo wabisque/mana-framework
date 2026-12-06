@@ -1,0 +1,14 @@
+<script lang="ts">
+import { defineComponent } from "@mana-js/mana";
+
+export default defineComponent({
+  props: {
+    title: { type: String, default: "" },
+    count: { type: Number, default: 0 },
+  },
+});
+</script>
+
+<template>
+  <section><h2>{{ title }}</h2><p>{{ count }}</p></section>
+</template>

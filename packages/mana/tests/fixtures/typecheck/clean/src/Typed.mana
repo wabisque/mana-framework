@@ -1,0 +1,46 @@
+<script lang="ts">
+export type Tone = "calm" | "loud";
+
+export class Point {
+  x = 0;
+}
+</script>
+
+<script setup lang="ts">
+import { computed } from "@mana-js/mana";
+
+interface Line {
+  label: string;
+  amount: number;
+}
+
+type Shared = { tone?: Tone };
+
+const props = withDefaults(defineProps<Shared & {
+  title: string;
+  count?: number;
+  open?: boolean;
+  lines?: Line[];
+  at?: Point;
+  pick?: (line: Line) => void;
+  status: "draft" | "sent" | 3;
+}>(), {
+  count: 2,
+  lines: () => [],
+});
+const emit = defineEmits<{
+  close: [];
+  save: [id: number, label: string];
+}>();
+const text = defineModel<string>({ default: "" });
+const size = defineModel<number>("size");
+const total = computed(() => props.lines.reduce((sum, line) => sum + line.amount, 0) * props.count);
+
+function save() {
+  emit("save", props.count, props.title);
+}
+</script>
+
+<template>
+  <div class="typed">{{ title }} {{ count }} {{ open }} {{ total }} {{ tone ?? "-" }} {{ status }}<input m-model="text"><button @click="save()">{{ size }}</button></div>
+</template>

@@ -1,0 +1,14 @@
+<script lang="ts">
+import { defineComponent, ref } from "@mana-js/mana";
+
+export default defineComponent({
+  props: { step: { type: Number, default: 1 } },
+  setup() {
+    return { count: ref(0) };
+  },
+});
+</script>
+
+<template>
+  <p>{{ count.toFixed(0) }} {{ step.length }} {{ cont }}</p>
+</template>

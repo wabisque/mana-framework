@@ -1,0 +1,5 @@
+<script setup lang="ts">
+defineProps({ text: { type: String, default: "" } });
+</script>
+
+<template><b class="badge">{{ text }}</b></template>

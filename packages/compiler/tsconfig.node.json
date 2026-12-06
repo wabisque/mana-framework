@@ -1,0 +1,27 @@
+// What runs only in Node (F4): `mana-tsc` and its checking, which read files and use TypeScript's API. Built
+// with Node's types, kept apart so the rest of the compiler, which a browser could load, can't reach for them.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.node.tsbuildinfo",
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "./src/bin/**/*",
+    "./src/internal/typecheck.ts"
+  ],
+  "exclude": [],
+  "references": [
+    {
+      "path": "./tsconfig.json"
+    },
+    {
+      "path": "../parser"
+    },
+    {
+      "path": "../shared"
+    }
+  ]
+}

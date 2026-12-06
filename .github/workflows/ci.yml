@@ -1,0 +1,95 @@
+# Mana's continuous integration (N8). Every push to main and pull request into it is built and tested on each Node
+# version Mana supports, every package together. A version tag (`v0.1.0`), made by `npm run release`, is
+# published to npm too, every package at that version, once its tests have passed.
+name: CI
+
+# Only `main` is built and tested: a push to it, and a pull request into it (how work on `staging` is checked before it's merged). A version tag is built and published, and only if its commit is
+# on `main`.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+# A newer push to the same branch or pull request makes an older run pointless, so that one is cancelled.
+# A tag's run never is: it may be publishing.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test on Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # One version failing shouldn't hide how the others do.
+      fail-fast: false
+      matrix:
+        # The LTS releases Mana supports: `engines` says 22 or later.
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # `pretest` builds every package first, then every package's suites run.
+      - run: npm test
+
+  publish:
+    name: Publish to npm
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # `id-token` is what lets npm's trusted publishing know this run is this repository's workflow.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Check the tag's commit is on main
+        run: |
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME isn't on main: merge the branch into main, and release from there."
+            exit 1
+          fi
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - name: Check the tag is every package's version
+        run: |
+          for manifest in packages/*/package.json; do
+            version=$(node -p "require('./$manifest').version")
+
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but $manifest's version is $version."
+              exit 1
+            fi
+          done
+      - name: Check the changelog has a dated entry for it
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+
+          if ! grep -Eq "^## \[${version//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no entry headed \"## [$version] - YYYY-MM-DD\"."
+            exit 1
+          fi
+      - run: npm ci
+      # Every suite again, on the build that's sent, before anything is.
+      - run: npm test
+      # Every package, in the order they depend on each other, skipping any npm already has at this
+      # version, so a run that stopped halfway can be run again.
+      # No token is kept anywhere: npm trusts this workflow itself (OIDC, "trusted publishing"), once each package says so on npmjs.com (`npm trust github`, see docs/publishing.md), and
+      # signs each version with its provenance. `registry-url` is left out of setup-node on purpose: it writes an auth line for a token that isn't there, and npm would try that before OIDC.
+      - run: node scripts/publish.mjs

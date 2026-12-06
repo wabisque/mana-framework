@@ -1,0 +1,60 @@
+{
+  "name": "@mana-js/reactivity",
+  "version": "0.2.0",
+  "description": "Mana's reactivity: refs, reactive objects, computed values, effects, watchers and resources",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wabisque/mana-framework.git",
+    "directory": "packages/reactivity"
+  },
+  "type": "module",
+  "main": "build/index.js",
+  "files": [
+    "build",
+    "src"
+  ],
+  "imports": {
+    "#internal/*": "./build/internal/*.js",
+    "#reactivity": "./build/reactivity/index.js",
+    "#reactivity/index": null,
+    "#reactivity/*": "./build/reactivity/*.js",
+    "#utilities/*": "./build/utilities/*.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "default": "./build/index.js"
+    },
+    "./internal/*": {
+      "types": "./build/internal/*.d.ts",
+      "default": "./build/internal/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mana",
+    "reactivity"
+  ],
+  "author": "Innova GHX",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "bugs": {
+    "url": "https://github.com/wabisque/mana-framework/issues"
+  },
+  "homepage": "https://github.com/wabisque/mana-framework/tree/main/packages/reactivity#readme",
+  "dependencies": {
+    "@mana-js/shared": "0.2.0"
+  },
+  "devDependencies": {
+    "@mana-js/testing": "0.2.0"
+  }
+}

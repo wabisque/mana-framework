@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger — transactions wireframe</title>
+<style>
+  :root {
+    --page: #EEF0F3;
+    --paper: #FFFFFF;
+    --ink: #1C2128;
+    --muted: #5B6573;
+    --line: #B8C0CC;
+    --line-soft: #DDE2E9;
+    --fill: #E6E9EE;
+    --note: #2B59E0;
+    --note-soft: #EAF0FE;
+    --danger: #B42318;
+    --danger-soft: #FDECEA;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--font); -webkit-text-size-adjust: 100%; }
+  :focus-visible { outline: 2px solid var(--note); outline-offset: 2px; }
+
+  /* ---------- wireframe controls (tooling, not part of the design) ---------- */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
+    padding: 12px 20px; background: var(--paper); border-bottom: 1.5px dashed var(--line); font-size: 13px;
+  }
+  .controls-title { margin: 0; font-weight: 700; color: var(--muted); }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .ctl-label { color: var(--muted); }
+  .seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .seg .opt + .opt { border-left: 1.5px solid var(--ink); }
+  .opt { position: relative; display: block; }
+  .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg .opt span { display: block; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .seg .opt input:checked + span { background: var(--ink); color: #fff; }
+  .seg .opt input:focus-visible + span { outline: 2px solid var(--note); outline-offset: -3px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .check input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; }
+
+  /* ---------- stage ---------- */
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; max-width: 1380px; margin: 0 auto; padding: 24px 20px 48px; align-items: start; }
+  body.no-notes .stage { grid-template-columns: minmax(0, 1fr); max-width: 1060px; }
+  .frame { position: relative; background: var(--paper); border: 1.5px solid var(--ink); min-width: 0; overflow: hidden; }
+  .chrome { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1.5px solid var(--ink); }
+  .url { min-width: 180px; padding: 2px 14px; border: 1.5px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; }
+
+  /* ---------- app shell (as on the dashboard) ---------- */
+  .app { position: relative; display: flex; flex-direction: column; min-height: 720px; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1.5px solid var(--line); }
+  .logo-ph {
+    width: 28px; height: 28px; border: 1.5px solid var(--ink);
+    background:
+      linear-gradient(to top right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px)),
+      linear-gradient(to bottom right, transparent calc(50% - .75px), var(--ink) 50%, transparent calc(50% + .75px));
+  }
+  .brand { font-weight: 700; }
+  .spacer { flex: 1; }
+  .user { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+  .muted { color: var(--muted); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 3px;
+    background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none;
+  }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .btn.danger.primary { background: var(--danger); color: #fff; }
+  .link-button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .link-button.danger { color: var(--danger); }
+  .body { display: flex; flex: 1; min-width: 0; }
+  .nav { flex: none; width: 200px; padding: 16px 10px; border-right: 1.5px solid var(--line); }
+  .nav ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+  .nav a { display: block; padding: 7px 10px; border-radius: 3px; color: var(--ink); text-decoration: none; font-size: 14px; }
+  .nav a[aria-current] { background: var(--fill); font-weight: 700; }
+  .menu { display: none; }
+  main.content { flex: 1; min-width: 0; padding: 20px; }
+  .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; }
+  .page-head h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+  .card { position: relative; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--paper); min-width: 0; margin-bottom: 16px; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .card-head h2 { margin: 0; font-size: 15px; }
+  .alert { margin-bottom: 16px; padding: 10px 12px; border: 1.5px solid var(--danger); border-radius: 3px; background: var(--danger-soft); font-size: 14px; }
+  .skeleton { display: block; border-radius: 3px; background: var(--fill); }
+
+  /* ---------- accounts list ---------- */
+  .search { width: min(100%, 240px); height: 36px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 3px; font: inherit; font-size: 14px; }
+  .list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: -4px 0 16px; font-size: 14px; }
+  .banner {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+    margin-bottom: 16px; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--fill); font-size: 14px;
+  }
+  .banner p { margin: 0; max-width: 62ch; }
+  .total { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; border-bottom: 1.5px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  td a { color: var(--ink); text-underline-offset: 2px; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.code { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* The same columns in every type's card, so they line up down the page. */
+  table.accounts { table-layout: fixed; min-width: 520px; }
+  table.accounts .c-code { width: 72px; }
+  table.accounts .c-sub { width: 26%; }
+  table.accounts .c-balance { width: 22%; }
+  .base { display: block; font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; font-size: 11px; font-weight: 600; color: var(--muted); vertical-align: 1px; }
+  tr.archived td { color: var(--muted); }
+  tr.archived td a { color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  .empty { padding: 24px 8px; text-align: center; color: var(--muted); }
+
+  /* ---------- account page ---------- */
+  .back { display: inline-block; margin-bottom: 8px; color: var(--ink); font-size: 14px; font-weight: 600; text-underline-offset: 2px; }
+  .meta { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+  .balance { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .placeholder-row td { padding: 28px 8px; text-align: center; color: var(--muted); border: 2px dashed var(--line); }
+
+  /* ---------- dialog (C15 decides how it's built) ---------- */
+  .scrim { position: absolute; inset: 0; z-index: 5; display: grid; place-items: start center; padding: 56px 16px 16px; background: rgba(28, 33, 40, .45); }
+  .dialog { width: min(100%, 480px); border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 8px 0 rgba(28, 33, 40, .12); }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1.5px solid var(--line); }
+  .dialog-head h2 { margin: 0; font-size: 17px; }
+  .close { width: 28px; height: 28px; border: 0; border-radius: 3px; background: none; color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
+  .dialog-body { padding: 14px 16px 4px; }
+  .dialog-body > p { margin: 0 0 14px; font-size: 14px; }
+  .dialog-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1.5px solid var(--line); }
+  .field { display: grid; gap: 6px; margin-bottom: 14px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label, .label { font-size: 14px; font-weight: 600; }
+  input[type="text"], select, textarea {
+    width: 100%; height: 40px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 3px;
+    background: #fff; color: var(--ink); font: inherit; font-size: 14px;
+  }
+  textarea { height: 72px; padding: 8px 12px; resize: vertical; }
+  input:disabled, select:disabled { background: var(--fill); color: var(--muted); }
+  input[aria-invalid="true"] { border-color: var(--danger); }
+  .hint { margin: 0; color: var(--muted); font-size: 13px; }
+  .error { margin: 0; color: var(--danger); font-size: 13px; }
+  .notice { margin: 0 0 14px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--fill); font-size: 13px; }
+
+  /* ---------- transactions (T) ---------- */
+  .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 12px; margin-bottom: 16px; }
+  .filters .field { margin: 0; gap: 4px; }
+  .filters label { font-size: 13px; }
+  .filters input, .filters select { height: 36px; }
+  .filters .f-date { width: 150px; }
+  .filters .f-account { width: 220px; }
+  .filters .f-search { width: 200px; }
+  input[type="date"], input[type="search"].plain { width: 100%; height: 40px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1.5px solid var(--line); border-radius: 999px; font-size: 13px; }
+  .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 14px; }
+  .pager .btns { display: flex; gap: 8px; }
+  table.entries { min-width: 640px; }
+  table.entries .c-date { width: 104px; }
+  table.entries .c-ref { width: 92px; }
+  table.entries .c-amount { width: 130px; }
+  .accounts-cell { color: var(--muted); font-size: 13px; }
+  tr.totals td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 0; }
+  .history { margin: 0; color: var(--muted); font-size: 13px; }
+  .rate-note { display: block; color: var(--muted); font-size: 12px; }
+
+  /* the journal form (T1–T4) */
+  .form-grid { display: grid; grid-template-columns: 170px 150px minmax(0, 1fr); gap: 12px; }
+  .lines { margin: 4px 0 8px; }
+  .line { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+  .line.head { padding: 0 0 6px; border-bottom: 1.5px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .line.head .num { text-align: right; }
+  .line input { height: 38px; }
+  .line input.amount { text-align: right; font-variant-numeric: tabular-nums; }
+  .line .sub { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+  .remove { width: 32px; height: 38px; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .line.totals { border-bottom: 0; border-top: 1.5px solid var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .line.totals .num { text-align: right; padding-right: 12px; white-space: nowrap; }
+  .balance-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 3px; font-size: 14px; }
+  .balance-state.off { border-color: var(--danger); background: var(--danger-soft); }
+  .rate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; }
+  .rate input { width: 110px; height: 36px; text-align: right; }
+  .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+  .btn:disabled { background: var(--muted); border-color: var(--muted); color: #fff; cursor: not-allowed; }
+
+  /* the searchable picker (C16) */
+  .picker { position: relative; }
+  .picker input { padding-right: 28px; }
+  .picker .caret { position: absolute; right: 10px; top: 9px; color: var(--muted); font-size: 12px; pointer-events: none; }
+  .listbox { position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); box-shadow: 0 6px 0 rgba(28, 33, 40, .10); font-size: 14px; }
+  .listbox .group { padding: 6px 10px 2px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .listbox [role="option"] { display: flex; gap: 10px; padding: 6px 10px; cursor: pointer; }
+  .listbox [role="option"] .code { width: 40px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .listbox [role="option"][aria-selected="true"] { background: var(--fill); outline: 1.5px solid var(--ink); outline-offset: -1.5px; }
+  .listbox mark { background: none; font-weight: 700; color: inherit; text-decoration: underline; }
+
+  /* opening balances (T9) */
+  table.opening { min-width: 480px; }
+  table.opening input { width: 150px; height: 36px; text-align: right; }
+  table.opening td { vertical-align: middle; }
+  .pager .btn:disabled { background: none; border-color: var(--line); color: var(--muted); }
+  .group-row td { padding-top: 14px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid var(--line); }
+
+  /* ---------- annotation layer ---------- */
+  .notes { position: sticky; top: 16px; padding: 16px; border: 1.5px dashed var(--note); background: var(--note-soft); font-size: 14px; }
+  .notes h2 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--note); }
+  .notes p { margin: 0 0 8px; }
+  .notes p:last-child { margin-bottom: 0; }
+
+  @media (max-width: 1100px) {
+    .stage { grid-template-columns: minmax(0, 1fr); }
+    .notes { position: static; }
+    .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* On a phone the sidebar is a drawer behind the Menu button (D1), and the dialog fills the screen. */
+  @media (max-width: 640px) {
+    .controls { padding: 12px 16px; }
+    .ctl { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+    .seg { max-width: 100%; min-width: 0; overflow-x: auto; }
+    .menu { display: inline-flex; }
+    .nav { display: none; }
+    main.content { padding: 16px; }
+    .search { width: 100%; }
+    .scrim { padding: 0; }
+    .dialog { width: 100%; min-height: 100%; border: 0; border-radius: 0; }
+    .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .filters .field, .filters .f-date, .filters .f-account, .filters .f-search { width: 100%; }
+    .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .form-grid .f-description { grid-column: 1 / -1; }
+    /* On a phone each line is a block: the account across, then memo, then debit and credit side by side. */
+    .line.head { display: none; }
+    .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; grid-template-areas: "account account remove" "memo memo memo" "debit credit credit"; }
+    .line > .l-account { grid-area: account; } .line > .l-memo { grid-area: memo; } .line > .l-debit { grid-area: debit; } .line > .l-credit { grid-area: credit; } .line > .remove { grid-area: remove; }
+    .line .sr-only.on-phone { position: static; width: auto; height: auto; clip: auto; font-size: 12px; color: var(--muted); }
+    .line.totals { grid-template-areas: "label label label" "debit credit credit"; }
+    .line.totals .t-label { grid-area: label; }
+    .line.totals .t-gap { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="controls" id="controls" role="group" aria-label="Wireframe controls">
+  <p class="controls-title">Wireframe controls</p>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-screen">
+    <span class="ctl-label" id="l-screen">Screen</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="screen" value="list" checked><span>Transactions</span></label>
+      <label class="opt"><input type="radio" name="screen" value="entry"><span>An entry</span></label>
+      <label class="opt"><input type="radio" name="screen" value="new"><span>New entry</span></label>
+      <label class="opt"><input type="radio" name="screen" value="edit"><span>Edit entry</span></label>
+      <label class="opt"><input type="radio" name="screen" value="delete"><span>Delete</span></label>
+      <label class="opt"><input type="radio" name="screen" value="opening"><span>Opening balances</span></label>
+      <label class="opt"><input type="radio" name="screen" value="account"><span>Account's entries</span></label>
+    </div>
+  </div>
+
+  <div class="ctl" role="radiogroup" aria-labelledby="l-state">
+    <span class="ctl-label" id="l-state">List</span>
+    <div class="seg">
+      <label class="opt"><input type="radio" name="state" value="populated" checked><span>Has entries</span></label>
+      <label class="opt"><input type="radio" name="state" value="filtered"><span>Filtered</span></label>
+      <label class="opt"><input type="radio" name="state" value="nomatch"><span>No matches</span></label>
+      <label class="opt"><input type="radio" name="state" value="none"><span>None yet</span></label>
+      <label class="opt"><input type="radio" name="state" value="loading"><span>Loading</span></label>
+      <label class="opt"><input type="radio" name="state" value="error"><span>Couldn't load</span></label>
+    </div>
+  </div>
+
+  <label class="check"><input type="checkbox" name="picker" checked> Picker open</label>
+  <label class="check"><input type="checkbox" name="foreign"> Foreign-currency line</label>
+  <label class="check"><input type="checkbox" name="unbalanced" checked> Doesn't balance yet</label>
+  <label class="check"><input type="checkbox" name="future"> Future date</label>
+  <label class="check"><input type="checkbox" name="notes" checked> Annotations</label>
+</div>
+
+<main class="stage">
+  <div class="frame">
+    <div class="chrome"><span class="url" id="url">/transactions</span></div>
+
+    <div class="app">
+      <header class="topbar">
+        <button type="button" class="btn small menu" aria-expanded="false" aria-controls="nav">Menu</button>
+        <div class="logo-ph" aria-hidden="true"></div>
+        <span class="brand">Ledger</span>
+        <div class="spacer"></div>
+        <div class="user"><span>Ama Mensah</span><span class="muted">Mensah &amp; Sons Trading</span></div>
+        <button type="button" class="btn small">Sign out</button>
+      </header>
+
+      <div class="body">
+        <nav class="nav" id="nav" aria-label="Main">
+          <ul>
+            <li><a href="#">Dashboard</a></li>
+            <li><a href="#" id="nav-accounts">Accounts</a></li>
+            <li><a href="#" id="nav-transactions" aria-current="page">Transactions</a></li>
+            <li><a href="#">Reports</a></li>
+            <li><a href="#">Settings</a></li>
+          </ul>
+        </nav>
+
+        <!-- ===== The list (T6) ===== -->
+        <main class="content" id="list-screen">
+          <div class="page-head">
+            <h1>Transactions</h1>
+            <div class="spacer"></div>
+            <button type="button" class="btn primary" data-goto="new">New journal entry</button>
+          </div>
+
+          <!-- Every filter, and the page, is in the URL's query (T6). -->
+          <form class="filters" role="search" aria-label="Filter transactions" data-part-not="none">
+            <div class="field f-date"><label for="f-from">From</label><input type="date" id="f-from"></div>
+            <div class="field f-date"><label for="f-to">To</label><input type="date" id="f-to"></div>
+            <div class="field f-account"><label for="f-account">Account</label>
+              <div class="picker"><input type="text" id="f-account" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="Any account"><span class="caret" aria-hidden="true">▼</span></div>
+            </div>
+            <div class="field f-search"><label for="f-search">Search</label><input type="search" class="plain" id="f-search" placeholder="Description or reference"></div>
+            <button type="button" class="link-button" id="clear-filters" style="font-size:14px;margin-bottom:8px">Clear filters</button>
+          </form>
+
+          <div data-part="populated filtered">
+            <div class="card">
+              <div class="table-wrap">
+                <table class="entries">
+                  <thead><tr><th scope="col" class="c-date">Date</th><th scope="col" class="c-ref">Reference</th><th scope="col">Description</th><th scope="col" class="num c-amount">Amount</th></tr></thead>
+                  <tbody id="entry-rows"></tbody>
+                </table>
+              </div>
+              <div class="pager">
+                <span class="muted" id="pager-text">1–25 of 142</span>
+                <div class="btns"><button type="button" class="btn small" disabled>‹ Previous</button><button type="button" class="btn small">Next ›</button></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card empty" data-part="nomatch">No entries match these filters. <button type="button" class="link-button">Clear filters</button></div>
+
+          <div class="card empty" data-part="none">
+            <p style="margin:0 0 12px">Nothing recorded yet.</p>
+            <button type="button" class="btn primary" data-goto="new">Record your first entry</button>
+            <button type="button" class="btn" data-goto="opening">Enter opening balances</button>
+          </div>
+
+          <div data-part="loading" aria-busy="true" aria-label="Loading the entries">
+            <div class="card"><span class="skeleton" style="width:100%;height:220px"></span></div>
+          </div>
+
+          <div class="alert" role="alert" data-part="error">We couldn't load your entries. <button type="button" class="link-button">Try again</button>.</div>
+        </main>
+
+        <!-- ===== An entry's page (T7) ===== -->
+        <main class="content" id="entry-screen" hidden>
+          <a href="#" class="back" data-goto="list">← Transactions</a>
+          <div class="page-head">
+            <div>
+              <h1 id="entry-title">Sale to Accra Wholesale</h1>
+              <p class="meta" id="entry-meta">JE-0142 · 31 Oct 2026</p>
+            </div>
+            <div class="spacer"></div>
+            <button type="button" class="btn" data-goto="edit">Edit</button>
+            <button type="button" class="btn danger" data-goto="delete">Delete</button>
+          </div>
+
+          <section class="card" aria-labelledby="lines-title">
+            <div class="card-head"><h2 id="lines-title">Lines</h2><span class="muted" id="entry-rate" hidden>1 USD = GH₵ 12.00</span></div>
+            <div class="table-wrap">
+              <table class="entries">
+                <thead><tr><th scope="col">Account</th><th scope="col">Memo</th><th scope="col" class="num c-amount">Debit</th><th scope="col" class="num c-amount">Credit</th></tr></thead>
+                <tbody id="entry-lines"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <p class="history">Recorded by Ama Mensah on 31 Oct 2026 at 14:05 · Last changed by Kofi Boateng on 1 Nov 2026 at 09:12</p>
+        </main>
+
+        <!-- ===== The journal form (T1–T4, T10) ===== -->
+        <main class="content" id="form-screen" hidden>
+          <a href="#" class="back" data-goto="list" id="form-back">← Transactions</a>
+          <div class="page-head"><h1 id="form-title">New journal entry</h1></div>
+
+          <form class="card" id="entry-form" novalidate>
+            <div class="form-grid">
+              <div class="field"><label for="e-date">Date</label><input type="date" id="e-date" value="2026-11-02">
+                <p class="hint" id="future-note" hidden>This date is in the future.</p></div>
+              <div class="field"><label for="e-ref">Reference</label><input type="text" id="e-ref" value="JE-0143"></div>
+              <div class="field f-description"><label for="e-description">Description</label><input type="text" id="e-description" value="Stock and delivery from Tema supplier"></div>
+            </div>
+
+            <div class="lines" role="group" aria-label="Lines">
+              <div class="line head" aria-hidden="true"><span>Account</span><span>Memo <span style="text-transform:none;font-weight:400">(optional)</span></span><span class="num">Debit</span><span class="num">Credit</span><span></span></div>
+              <div id="form-lines"></div>
+              <div class="line totals"><span class="t-label">Totals</span><span class="t-gap"></span><span class="num l-debit" id="total-debit">GH₵ 9,250.00</span><span class="num l-credit" id="total-credit">GH₵ 9,200.00</span><span class="t-gap"></span></div>
+            </div>
+
+            <button type="button" class="link-button" style="font-size:14px">+ Add line</button>
+
+            <div class="rate" id="rate-row" hidden>
+              <label for="e-rate">Rate</label> 1 USD = GH₵ <input type="text" id="e-rate" value="12.00"> <span class="muted">(the last one used)</span>
+            </div>
+
+            <div class="balance-state off" id="balance-state" role="status">
+              <span id="balance-text">Out by GH₵ 50.00: debits are more than credits.</span>
+            </div>
+
+            <div class="form-foot">
+              <button type="button" class="btn primary" id="save-entry" disabled>Save entry</button>
+              <button type="button" class="btn" data-goto="list">Cancel</button>
+            </div>
+          </form>
+        </main>
+
+        <!-- ===== Opening balances (T9) ===== -->
+        <main class="content" id="opening-screen" hidden>
+          <a href="#" class="back">← Dashboard</a>
+          <div class="page-head"><h1>Opening balances</h1></div>
+          <p style="margin:-8px 0 16px;max-width:62ch">What each account held on the day your books start in Ledger. They're saved as one opening entry; whatever doesn't balance goes to Opening balance equity. You can come back and correct them.</p>
+
+          <form class="card">
+            <div class="field" style="max-width:200px"><label for="o-date">Books start on</label><input type="date" id="o-date" value="2026-01-01"></div>
+            <div class="table-wrap">
+              <table class="opening">
+                <thead><tr><th scope="col" style="width:64px">Code</th><th scope="col">Account</th><th scope="col" class="num">Balance</th></tr></thead>
+                <tbody id="opening-rows"></tbody>
+                <tfoot><tr class="totals"><td></td><td>Opening balance equity <span class="muted" style="font-weight:400">(the difference)</span></td><td class="num" id="opening-equity">GH₵ 48,000.00</td></tr></tfoot>
+              </table>
+            </div>
+            <div class="form-foot"><button type="button" class="btn primary">Save opening balances</button><button type="button" class="btn">Cancel</button></div>
+          </form>
+        </main>
+
+        <!-- ===== An account's entries (T8, on the account's page, G9) ===== -->
+        <main class="content" id="account-screen" hidden>
+          <a href="#" class="back">← Accounts</a>
+          <div class="page-head">
+            <div><h1>GCB current account <span class="tag">1010</span></h1><p class="meta">Asset · Cash and bank · Ghanaian cedi</p></div>
+            <div class="spacer"></div>
+            <button type="button" class="btn">Edit</button><button type="button" class="btn">Archive</button>
+          </div>
+          <div class="grid-2">
+            <section class="card"><div class="card-head"><h2>Balance today</h2></div><div class="balance">GH₵ 25,668.75</div></section>
+            <section class="card"><div class="card-head"><h2>Description</h2></div><p style="margin:0">Main operating account. Card and transfer sales land here.</p></section>
+          </div>
+          <section class="card" aria-labelledby="acc-entries-title">
+            <div class="card-head"><h2 id="acc-entries-title">Entries</h2></div>
+            <form class="filters" aria-label="Filter this account's entries">
+              <div class="field f-date"><label for="a-from">From</label><input type="date" id="a-from" value="2026-10-01"></div>
+              <div class="field f-date"><label for="a-to">To</label><input type="date" id="a-to" value="2026-11-02"></div>
+            </form>
+            <div class="table-wrap">
+              <table class="entries">
+                <thead><tr><th scope="col" class="c-date">Date</th><th scope="col" class="c-ref">Reference</th><th scope="col">Description</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th><th scope="col" class="num">Balance</th></tr></thead>
+                <tbody id="account-rows"></tbody>
+              </table>
+            </div>
+            <div class="pager"><span class="muted">1–25 of 61</span><div class="btns"><button type="button" class="btn small" disabled>‹ Previous</button><button type="button" class="btn small">Next ›</button></div></div>
+          </section>
+        </main>
+      </div>
+
+      <!-- ===== Delete confirmation (T5) ===== -->
+      <div class="scrim" id="delete-dialog" hidden>
+        <section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-text">
+          <div class="dialog-head"><h2 id="delete-title">Delete JE-0142?</h2><button type="button" class="close" aria-label="Close" data-goto="entry">×</button></div>
+          <div class="dialog-body"><p id="delete-text">Sale to Accra Wholesale, 31 Oct 2026. Its amounts come off every account it touches. This can't be undone.</p></div>
+          <div class="dialog-foot"><div class="spacer"></div><button type="button" class="btn" data-goto="entry">Cancel</button><button type="button" class="btn danger primary">Delete</button></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes" id="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">On this screen</h2>
+    <div id="notes-body"></div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  const state = { screen: 'list', state: 'populated', picker: true, foreign: false, unbalanced: true, future: false, notes: true };
+
+  // Amounts in pesewas (cents), as Ledger keeps them (T3).
+  const money = (amount, currency = 'GHS') => {
+    const symbol = { GHS: 'GH₵', USD: 'US$' }[currency] ?? currency;
+    return `${symbol} ${(amount / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+  const plain = amount => (amount / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  /* ---------- the list (T6) ---------- */
+
+  const ENTRIES = [
+    ['31 Oct 2026', 'JE-0142', 'Sale to Accra Wholesale', 'Accounts receivable · Sales · VAT payable', 642000],
+    ['30 Oct 2026', 'JE-0141', 'Electricity, October', 'Utilities · GCB current account', 128540],
+    ['29 Oct 2026', 'JE-0140', 'Stock from Tema supplier', 'Inventory · Accounts payable', 875000],
+    ['28 Oct 2026', 'JE-0139', 'Card sales, week 43', 'GCB current account · Sales', 391250],
+    ['27 Oct 2026', 'JE-0138', 'Staff wages, October', 'Salaries and wages · PAYE and SSNIT payable · GCB current account', 630000],
+    ['27 Oct 2026', 'JE-0137', 'Payment from Harbor Studio', 'Ecobank USD account · Service income', 600000],
+    ['24 Oct 2026', 'JE-0136', 'Mobile money fees, October', 'Bank and mobile money fees · MTN Mobile Money', 9800],
+    ['23 Oct 2026', 'JE-0135', 'Card sales, week 42', 'GCB current account · Sales', 358500],
+  ];
+
+  function renderList() {
+    const filtered = state.state === 'filtered';
+    const rows = filtered ? ENTRIES.filter(entry => entry[3].includes('Sales')) : ENTRIES;
+
+    $('#entry-rows').innerHTML = rows.map(([date, ref, description, accounts, amount]) => `<tr>
+      <td class="code">${date}</td><td class="code">${ref}</td>
+      <td><a href="#" data-goto="entry">${description}</a><span class="accounts-cell" style="display:block">${accounts}</span></td>
+      <td class="num">${money(amount)}</td></tr>`).join('');
+    $('#pager-text').textContent = filtered ? `1–${rows.length} of ${rows.length}` : '1–25 of 142';
+    $('#f-from').value = filtered || state.state === 'nomatch' ? '2026-10-01' : '';
+    $('#f-to').value = filtered || state.state === 'nomatch' ? '2026-10-31' : '';
+    $('#f-account').value = filtered ? '4000 · Sales' : '';
+    $('#f-search').value = state.state === 'nomatch' ? 'generator' : '';
+    $('#clear-filters').hidden = !['filtered', 'nomatch'].includes(state.state);
+    $('.filters').hidden = state.state === 'none';
+
+    for (const part of $$('#list-screen [data-part]')) part.hidden = !part.dataset.part.split(' ').includes(state.state);
+  }
+
+  /* ---------- an entry (T7), plain or with a line in dollars (T4) ---------- */
+
+  function renderEntry() {
+    const foreign = state.foreign;
+    const lines = foreign
+      ? [['1030 · Ecobank USD account', 'Invoice HS-0921', 600000, 0, 'US$ 500.00'], ['4100 · Service income', '', 0, 600000]]
+      : [['1100 · Accounts receivable', 'Invoice AW-1187', 642000, 0], ['4000 · Sales', '', 0, 553500], ['2100 · VAT payable', 'VAT at 16%', 0, 88500]];
+    const total = lines.reduce((sum, line) => sum + line[2], 0);
+
+    $('#entry-title').textContent = foreign ? 'Payment from Harbor Studio' : 'Sale to Accra Wholesale';
+    $('#entry-meta').textContent = foreign ? 'JE-0137 · 27 Oct 2026' : 'JE-0142 · 31 Oct 2026';
+    $('#entry-rate').hidden = !foreign;
+    $('#entry-lines').innerHTML = lines.map(([account, memo, debit, credit, own]) => `<tr>
+      <td><a href="#" data-goto="account">${account}</a></td><td>${memo || '<span class="muted">—</span>'}</td>
+      <td class="num">${debit ? `${own ? `${own}<span class="rate-note">${money(debit)}</span>` : money(debit)}` : ''}</td>
+      <td class="num">${credit ? money(credit) : ''}</td></tr>`).join('')
+      + `<tr class="totals"><td colspan="2">Totals</td><td class="num">${money(total)}</td><td class="num">${money(total)}</td></tr>`;
+  }
+
+  /* ---------- the journal form (T1–T4, T10), and its account picker (C16) ---------- */
+
+  function renderForm() {
+    const editing = state.screen === 'edit';
+    const foreign = state.foreign;
+    const off = state.unbalanced;
+
+    // [account, memo, debit, credit, in another currency?]
+    const lines = editing
+      ? [['1100 · Accounts receivable', 'Invoice AW-1187', 642000, 0], ['4000 · Sales', '', 0, 553500], ['2100 · VAT payable', 'VAT at 16%', 0, off ? 83500 : 88500]]
+      : [
+        ['1200 · Inventory', '40 cartons, invoice TS-554', 876000, 0],
+        ['6030 · Transport and fuel', 'Delivery', 48000, 0],
+        foreign ? ['1030 · Ecobank USD account', '', 0, off ? 76500 : 77000, true] : ['1010 · GCB current account', '', 0, off ? 919000 : 924000],
+      ];
+
+    const base = ([, , debit, credit, usd]) => [debit, usd ? credit * 12 : credit];
+    const debits = lines.reduce((sum, line) => sum + base(line)[0], 0);
+    const credits = lines.reduce((sum, line) => sum + base(line)[1], 0);
+
+    const row = ([account, memo, debit, credit, usd], index) => `<div class="line">
+      <div class="l-account"><label class="sr-only on-phone" for="l${index}-account">Account</label>
+        <div class="picker"><input type="text" id="l${index}-account" role="combobox" aria-expanded="false" aria-autocomplete="list" value="${account}"><span class="caret" aria-hidden="true">▼</span></div></div>
+      <div class="l-memo"><label class="sr-only on-phone" for="l${index}-memo">Memo</label><input type="text" id="l${index}-memo" value="${memo}"></div>
+      <div class="l-debit"><label class="sr-only on-phone" for="l${index}-debit">Debit</label><input type="text" class="amount" inputmode="decimal" id="l${index}-debit" value="${debit ? plain(debit) : ''}"></div>
+      <div class="l-credit"><label class="sr-only on-phone" for="l${index}-credit">Credit${usd ? ' (US$)' : ''}</label><input type="text" class="amount" inputmode="decimal" id="l${index}-credit" value="${credit ? (usd ? 'US$ ' : '') + plain(credit) : ''}">${usd ? `<span class="sub" style="text-align:right">= ${money(credit * 12)}</span>` : ''}</div>
+      <button type="button" class="remove" aria-label="Remove line ${index + 1}">×</button>
+    </div>`;
+
+    // The picker, open on a new line: typing "mo" matches names and codes, grouped by type, archived ones left out (G5).
+    const pickerRow = `<div class="line">
+      <div class="l-account"><label class="sr-only on-phone" for="l9-account">Account</label>
+        <div class="picker"><input type="text" id="l9-account" role="combobox" aria-expanded="true" aria-controls="l9-list" aria-autocomplete="list" aria-activedescendant="l9-opt1" value="mo"><span class="caret" aria-hidden="true">▲</span>
+          <ul class="listbox" id="l9-list" role="listbox" aria-label="Accounts">
+            <li class="group" role="presentation">Assets</li>
+            <li role="option" id="l9-opt1" aria-selected="true"><span class="code">1020</span><span>MTN <mark>Mo</mark>bile Money</span></li>
+            <li class="group" role="presentation">Expenses</li>
+            <li role="option" id="l9-opt2" aria-selected="false"><span class="code">6050</span><span>Bank and <mark>mo</mark>bile money fees</span></li>
+          </ul></div></div>
+      <div class="l-memo"><input type="text" aria-label="Memo"></div>
+      <div class="l-debit"><input type="text" class="amount" aria-label="Debit"></div>
+      <div class="l-credit"><input type="text" class="amount" aria-label="Credit"></div>
+      <button type="button" class="remove" aria-label="Remove line 4">×</button>
+    </div>`;
+
+    $('#form-title').textContent = editing ? 'Edit JE-0142' : 'New journal entry';
+    $('#form-back').textContent = editing ? '← JE-0142' : '← Transactions';
+    $('#form-back').dataset.goto = editing ? 'entry' : 'list';
+    $('#e-date').value = state.future ? '2026-11-20' : editing ? '2026-10-31' : '2026-11-02';
+    $('#future-note').hidden = !state.future;
+    $('#e-ref').value = editing ? 'JE-0142' : 'JE-0143';
+    $('#e-description').value = editing ? 'Sale to Accra Wholesale' : 'Stock and delivery from Tema supplier';
+    $('#form-lines').innerHTML = lines.map(row).join('') + (state.picker && !editing ? pickerRow : '');
+    $('#rate-row').hidden = !(foreign && !editing);
+    $('#total-debit').textContent = money(debits);
+    $('#total-credit').textContent = money(credits);
+
+    const difference = debits - credits;
+    $('#balance-state').classList.toggle('off', difference !== 0);
+    $('#balance-text').textContent = difference === 0
+      ? '✓ Balanced: debits equal credits.'
+      : `Out by ${money(Math.abs(difference))}: ${difference > 0 ? 'debits are more than credits' : 'credits are more than debits'}.`;
+    $('#save-entry').disabled = difference !== 0;
+    $('#save-entry').textContent = editing ? 'Save changes' : 'Save entry';
+  }
+
+  /* ---------- opening balances (T9) ---------- */
+
+  const OPENING = [
+    ['Assets'], ['1000', 'Cash on hand', 120000], ['1010', 'GCB current account', 1850000], ['1020', 'MTN Mobile Money', 300000],
+    ['1030', 'Ecobank USD account', 0, 'USD'], ['1100', 'Accounts receivable', 900000], ['1200', 'Inventory', 2400000], ['1500', 'Equipment', 6000000], ['1510', 'Furniture and fittings', 450000],
+    ['Liabilities'], ['2000', 'Accounts payable', 420000], ['2100', 'VAT payable', 0], ['2110', 'PAYE and SSNIT payable', 0], ['2500', 'Bank loan', 2800000],
+    ['Equity'], ['3000', "Owner's equity", 5000000], ['3100', 'Retained earnings', 0],
+  ];
+
+  function renderOpening() {
+    $('#opening-rows').innerHTML = OPENING.map(([code, name, amount, currency]) => name === undefined
+      ? `<tr class="group-row"><td colspan="3">${code}</td></tr>`
+      : `<tr><td class="code">${code}</td><td>${name}</td><td class="num"><label class="sr-only" for="o-${code}">${name}</label>${currency ? '<span class="muted" style="font-size:13px">US$ </span>' : ''}<input type="text" id="o-${code}" inputmode="decimal" value="${amount ? plain(amount) : ''}" placeholder="0.00"></td></tr>`).join('');
+    // Assets − liabilities − equity entered: what goes to Opening balance equity.
+    const sum = section => { let on = false, total = 0; for (const [code, name, amount = 0] of OPENING) { if (name === undefined) on = code === section; else if (on) total += amount; } return total; };
+    $('#opening-equity').textContent = money(sum('Assets') - sum('Liabilities') - sum('Equity'));
+  }
+
+  /* ---------- an account's entries (T8) ---------- */
+
+  const ACCOUNT_ROWS = [
+    ['2 Nov 2026', 'JE-0143', 'Stock and delivery from Tema supplier', 0, 924000],
+    ['30 Oct 2026', 'JE-0141', 'Electricity, October', 0, 128540],
+    ['28 Oct 2026', 'JE-0139', 'Card sales, week 43', 391250, 0],
+    ['27 Oct 2026', 'JE-0138', 'Staff wages, October', 0, 514000],
+    ['23 Oct 2026', 'JE-0135', 'Card sales, week 42', 358500, 0],
+  ];
+
+  function renderAccount() {
+    let balance = 2566875;
+    $('#account-rows').innerHTML = ACCOUNT_ROWS.map(([date, ref, description, debit, credit]) => {
+      const row = `<tr><td class="code">${date}</td><td class="code"><a href="#" data-goto="entry">${ref}</a></td><td>${description}</td>
+        <td class="num">${debit ? money(debit) : ''}</td><td class="num">${credit ? money(credit) : ''}</td><td class="num">${money(balance)}</td></tr>`;
+      balance -= debit - credit;
+      return row;
+    }).join('');
+  }
+
+  /* ---------- notes ---------- */
+
+  const NOTES = {
+    list: [
+      'T6: newest first, 25 to a page. Every filter and the page live in the query (<code>?from=2026-10-01&amp;to=2026-10-31&amp;account=4000&amp;page=2</code>), so a filtered list can be bookmarked and back/forward restores it.',
+      'Each row: the description opens the entry (T7); under it, the accounts it touches. Amount is the entry\'s total (its debits).',
+      'The Account filter is the same searchable picker as the form\'s (C16).',
+      'None yet: a new organization is offered its first entry and its opening balances (T9).',
+    ],
+    entry: [
+      'T7: the lines with their totals, each account linking to its page; who recorded it and who last changed it, and when (T5).',
+      'Edit opens the journal form; Delete asks first (T5: anyone can edit or delete, and the history says who did).',
+      'Turn on <em>Foreign-currency line</em> for an entry with a line in dollars: the rate it used, and that line in both currencies (T4).',
+    ],
+    new: [
+      'T1/T2: a page of its own. The reference is the next number, and can be changed. Date is today; a future date is allowed, with a note (T10), one before the books start isn\'t.',
+      'T3: Debit and Credit per line; typing in one clears the other. "1,250.50" and "1250.5" both work; zero and negatives are refused.',
+      'The totals and the difference update as you type; Save stays off until it balances.',
+      'C16: the account picker, open on the last line — "mo" matches names and codes, grouped by type, archived accounts left out. Arrow keys move the active option, Enter picks it, Escape closes.',
+      'T4: <em>Foreign-currency line</em> puts a line on the USD account: one rate for the entry (the last one used), the line\'s base amount under it, and the entry balancing in cedis.',
+      'On a phone each line stacks: account, memo, then debit and credit.',
+    ],
+    edit: [
+      'The same form, filled in, saving changes to JE-0142 (T5). Its history will record who changed it.',
+    ],
+    delete: [
+      'T5: deleting asks first and says what it does. A locked period (later, T10) would refuse it.',
+    ],
+    opening: [
+      'T9: reached from a step on the dashboard checklist. The balance-sheet accounts, a balance each, as of the day the books start.',
+      'Saved as one opening entry, dated that day; whatever doesn\'t balance goes to Opening balance equity (shown as you type). Coming back here corrects that entry.',
+      'Entries can\'t be dated before this day (T10).',
+    ],
+    account: [
+      'T8: in place of the placeholder on an account\'s page (G9). Debit, credit and the running balance after each entry, newest first, with a date range and pages like the list.',
+      'A reference opens its entry.',
+    ],
+  };
+
+  /* ---------- screens ---------- */
+
+  const URLS = { list: '/transactions', entry: '/transactions/142', new: '/transactions/new', edit: '/transactions/142/edit', delete: '/transactions/142', opening: '/transactions/opening', account: '/accounts/2' };
+
+  function render() {
+    const { screen } = state;
+    const shown = { list: 'list', entry: 'entry', delete: 'entry', new: 'form', edit: 'form', opening: 'opening', account: 'account' }[screen];
+
+    for (const id of ['list', 'entry', 'form', 'opening', 'account']) $(`#${id}-screen`).hidden = id !== shown;
+    $('#delete-dialog').hidden = screen !== 'delete';
+    $('#nav-transactions').toggleAttribute('aria-current', shown !== 'account');
+    $('#nav-accounts').toggleAttribute('aria-current', shown === 'account');
+    $('#url').textContent = state.state === 'filtered' && screen === 'list' ? '/transactions?from=2026-10-01&to=2026-10-31&account=4000' : URLS[screen];
+
+    renderList();
+    renderEntry();
+    renderForm();
+    renderOpening();
+    renderAccount();
+
+    $('#notes-body').innerHTML = NOTES[screen].map(note => `<p>${note}</p>`).join('');
+    document.body.classList.toggle('no-notes', !state.notes);
+    $('#notes').hidden = !state.notes;
+  }
+
+  function go(screen) {
+    state.screen = screen;
+    $(`input[name="screen"][value="${screen}"]`).checked = true;
+    render();
+  }
+
+  $('#controls').addEventListener('change', event => {
+    const { name, value, checked, type } = event.target;
+    if (!(name in state)) return;
+    state[name] = type === 'checkbox' ? checked : value;
+    render();
+  });
+
+  document.addEventListener('click', event => {
+    const target = event.target.closest('[data-goto]');
+    if (target) { event.preventDefault(); go(target.dataset.goto); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

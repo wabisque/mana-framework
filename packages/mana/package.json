@@ -1,0 +1,88 @@
+{
+  "name": "@mana-js/mana",
+  "version": "0.2.0",
+  "description": "A framework for creating web client applications",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wabisque/mana-framework.git",
+    "directory": "packages/mana"
+  },
+  "type": "module",
+  "main": "build/index.js",
+  "files": [
+    "build",
+    "dist/*.js",
+    "src"
+  ],
+  "bin": {
+    "mana-tsc": "build/bin/mana-tsc.js"
+  },
+  "imports": {
+    "#utilities/*": "./build/utilities/*.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./build/index.d.ts",
+      "default": "./build/index.js"
+    },
+    "./client": {
+      "types": "./build/utilities/client.d.ts"
+    },
+    "./compiler": {
+      "types": "./build/utilities/compiler.d.ts",
+      "default": "./build/utilities/compiler.js"
+    },
+    "./dist/*": "./dist/*",
+    "./vite": {
+      "types": "./build/utilities/vite.d.ts",
+      "default": "./build/utilities/vite.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b && rolldown -c rolldown.config.ts",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mana",
+    "framework",
+    "web",
+    "browser",
+    "client",
+    "application",
+    "app",
+    "frontend"
+  ],
+  "author": "Innova GHX",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "bugs": {
+    "url": "https://github.com/wabisque/mana-framework/issues"
+  },
+  "homepage": "https://github.com/wabisque/mana-framework/tree/main/packages/mana#readme",
+  "dependencies": {
+    "@mana-js/compiler": "0.2.0",
+    "@mana-js/events": "0.2.0",
+    "@mana-js/parser": "0.2.0",
+    "@mana-js/reactivity": "0.2.0",
+    "@mana-js/router": "0.2.0",
+    "@mana-js/runtime": "0.2.0",
+    "@mana-js/store": "0.2.0"
+  },
+  "devDependencies": {
+    "@mana-js/testing": "0.2.0"
+  },
+  "peerDependencies": {
+    "typescript": "~7.0.2"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  }
+}

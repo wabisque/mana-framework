@@ -280,6 +280,8 @@ Mana leaves Innova GHX (`@ighx`) to stand on its own, and its modules become pac
 | M13 | How does a new app start? | Decided 2026-11-30; done, not published | mana-project is a runnable starter; kits None, Auth, Organisations are laid over it at `@mana:` markers by `npm create mana@latest` (`create-mana`); each kit built and tested from packed packages. [log](decisions.md#m13--a-starter-and-npm-create-manalatest) |
 | M14 | Can Mana render on a server? | Decided 2026-12-05; done, not published | `renderToString()` in `@mana-js/runtime`: the same entities into a tree written as HTML, proved against jsdom's page. [log](decisions.md#m14--rendering-on-a-server) |
 | M15 | Can CI publish? | Decided 2026-12-05; done, not proved until a tag runs | Trusted publishing (OIDC) instead of a token; `scripts/trust.mjs`. [log](decisions.md#m15--ci-publishes-without-a-token) |
+| M17 | One starter kit? | Decided 2026-12-08; done | Auth is the only kit of `create-mana`; Organisations, None and the Profile page are gone, as in Coven's H65. [log](decisions.md#m17--one-starter-kit-auth) |
+| M18 | A pager for the lists Coven pages? | Asked 2026-12-09; done | `getPage()` and `<Pager>` in the starter; pages asked for by number, never `links.next`. [log](decisions.md#m18--a-pager-for-the-lists-coven-pages) |
 
 ### Out of framework scope
 Left to userland or the ecosystem, matching how Vue itself handles these — worth re-questioning too if any of these turns out to need more thought:
